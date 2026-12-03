@@ -46,6 +46,7 @@ export const GEAR_SETS: Record<string, GearSetData> = (() => {
         legs: val.pieces.legs.replace('res://', '/'),
         cloak: val.pieces.cloak.replace('res://', '/'),
       },
+      setBonuses: val.setBonuses ? [...val.setBonuses] : [],
     };
   }
   return out;

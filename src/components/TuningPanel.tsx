@@ -85,14 +85,15 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        height: 40,
-        padding: '0 10px',
-        backgroundColor: 'rgba(26, 28, 36, 0.7)',
+        minHeight: UITokens.TOUCH_MIN,
+        padding: '4px 10px',
+        backgroundColor: 'rgba(26, 28, 36, 0.78)',
         border: `1px solid ${isDirty ? 'rgba(217, 153, 71, 0.55)' : 'rgba(66, 70, 84, 0.35)'}`,
-        borderRadius: 6,
+        borderRadius: 8,
+        gap: 8,
       }}
     >
-      <span style={{ width: 190, fontSize: 13, color: UITokens.TEXT }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT }}>{label}</span>
       <input
         type="range"
         min={min}
@@ -103,15 +104,16 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           onChange(Number(e.target.value));
           onForceRefresh();
         }}
-        style={{ width: 220, accentColor: UITokens.ACCENT }}
+        style={{ width: 96, flexShrink: 0, accentColor: UITokens.ACCENT }}
       />
       <span
+        className="dstlv-mono"
         style={{
-          width: 90,
+          width: 56,
           textAlign: 'right',
-          fontSize: 12,
+          fontSize: UITokens.FONT_SMALL,
           fontWeight: 700,
-          fontVariantNumeric: 'tabular-nums',
+          flexShrink: 0,
           color: isDirty ? UITokens.ACCENT : UITokens.TEXT_MUTED,
         }}
       >
@@ -208,26 +210,26 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               ['items', 'Items'],
             ] as [RegistryBucket, string][]
           ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setBucket(id)}
-              style={{
-                height: 30,
-                padding: '0 10px',
-                borderRadius: 6,
-                fontSize: 12,
-                fontWeight: 700,
-                backgroundColor:
-                  bucket === id ? 'rgba(217, 153, 71, 0.24)' : 'rgba(26, 28, 36, 0.75)',
-                border: `1px solid ${bucket === id ? UITokens.ACCENT : UITokens.BORDER}`,
-                color: bucket === id ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-                cursor: 'pointer',
-              }}
-            >
-              {label}
-            </button>
-          ))}
+              <button
+                key={id}
+                type="button"
+                onClick={() => setBucket(id)}
+                style={{
+                  minHeight: UITokens.TOUCH_MIN,
+                  padding: '0 10px',
+                  borderRadius: 6,
+                  fontSize: UITokens.FONT_SMALL,
+                  fontWeight: 700,
+                  backgroundColor:
+                    bucket === id ? 'rgba(217, 153, 71, 0.24)' : 'rgba(26, 28, 36, 0.75)',
+                  border: `1px solid ${bucket === id ? UITokens.ACCENT : UITokens.BORDER}`,
+                  color: bucket === id ? UITokens.ACCENT : UITokens.TEXT_MUTED,
+                  cursor: 'pointer',
+                }}
+              >
+                {label}
+              </button>
+            ))}
           <input
             type="text"
             value={search}
@@ -236,13 +238,13 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             style={{
               flex: 1,
               minWidth: 140,
-              height: 30,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 10px',
               backgroundColor: 'rgba(10, 11, 16, 0.8)',
               border: `1px solid ${UITokens.BORDER}`,
               borderRadius: 6,
               color: UITokens.TEXT,
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
             }}
           />
         </div>
@@ -259,14 +261,15 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    height: 40,
-                    padding: '0 10px',
+                    minHeight: UITokens.TOUCH_MIN,
+                    padding: '4px 10px',
                     backgroundColor: 'rgba(26, 28, 36, 0.7)',
                     border: `1px solid ${isDirty ? 'rgba(217, 153, 71, 0.55)' : 'rgba(66, 70, 84, 0.35)'}`,
                     borderRadius: 6,
+                    gap: 8,
                   }}
                 >
-                  <span style={{ width: 200, fontSize: 13, color: UITokens.TEXT }}>{entry.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT }}>{entry.label}</span>
                   <input
                     type="range"
                     min={entry.min}
@@ -277,15 +280,16 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                       sim.setTuningValue(entry.id, Number(e.target.value));
                       onForceRefresh();
                     }}
-                    style={{ width: 220, accentColor: UITokens.ACCENT }}
+                    style={{ width: 96, flexShrink: 0, accentColor: UITokens.ACCENT }}
                   />
                   <span
                     style={{
-                      width: 86,
+                      width: 60,
                       textAlign: 'right',
-                      fontSize: 12,
+                      fontSize: UITokens.FONT_SMALL,
                       fontWeight: 700,
                       fontVariantNumeric: 'tabular-nums',
+                      flexShrink: 0,
                       color: isDirty ? UITokens.ACCENT : UITokens.TEXT_MUTED,
                     }}
                   >
@@ -301,7 +305,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 value={activeSpell.id}
                 onChange={(e) => setSelectedSpellId(e.target.value)}
                 style={{
-                  height: 36,
+                  minHeight: UITokens.TOUCH_MIN,
                   backgroundColor: 'rgba(18, 20, 27, 0.9)',
                   border: `1px solid ${UITokens.BORDER}`,
                   borderRadius: 6,
@@ -344,7 +348,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                         onForceRefresh();
                       }}
                       style={{
-                        height: 32,
+                        minHeight: UITokens.TOUCH_MIN,
                         padding: '0 10px',
                         borderRadius: 6,
                         fontSize: 12,
@@ -369,7 +373,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 value={activeEnemy.id}
                 onChange={(e) => setSelectedEnemyId(e.target.value)}
                 style={{
-                  height: 36,
+                  minHeight: UITokens.TOUCH_MIN,
                   backgroundColor: 'rgba(18, 20, 27, 0.9)',
                   border: `1px solid ${UITokens.BORDER}`,
                   borderRadius: 6,
@@ -401,7 +405,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 value={activeEffect.id}
                 onChange={(e) => setSelectedEffectId(e.target.value)}
                 style={{
-                  height: 36,
+                  minHeight: UITokens.TOUCH_MIN,
                   backgroundColor: 'rgba(18, 20, 27, 0.9)',
                   border: `1px solid ${UITokens.BORDER}`,
                   borderRadius: 6,
@@ -440,7 +444,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               {renderNumberControl('Intellect Base', sim.stats.intellect, 0, 200, 2, typeof sim.overrides.stats.stat_intellect === 'number', (v) => sim.setStatOverride('stat_intellect', v))}
               {renderNumberControl('Haste Rating', sim.stats.haste, 0, 1.2, 0.02, typeof sim.overrides.stats.stat_haste === 'number', (v) => sim.setStatOverride('stat_haste', v))}
               {renderNumberControl('Crit Chance', sim.stats.crit_chance, 0, 0.9, 0.02, typeof sim.overrides.stats.stat_crit === 'number', (v) => sim.setStatOverride('stat_crit', v))}
-              <div style={{ fontSize: 11, color: UITokens.TEXT_MUTED, marginTop: 4 }}>
+              <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, marginTop: 4 }}>
                 Registry Stats Loaded: {Object.keys(StatRegistry).length}
               </div>
             </>
@@ -452,7 +456,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 value={activeItem.id}
                 onChange={(e) => setSelectedItemId(e.target.value)}
                 style={{
-                  height: 36,
+                  minHeight: UITokens.TOUCH_MIN,
                   backgroundColor: 'rgba(18, 20, 27, 0.9)',
                   border: `1px solid ${UITokens.BORDER}`,
                   borderRadius: 6,
@@ -480,7 +484,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                   (v) => sim.setItemOverride(activeItem.id, `stat:${statKey}`, v),
                 ),
               )}
-              <div style={{ fontSize: 11, color: UITokens.TEXT_MUTED, marginTop: 4 }}>
+              <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, marginTop: 4 }}>
                 On-Hit Spell: {activeItem.onHitSpellId ?? 'None'} · Effects:{' '}
                 {activeItem.attachedEffectIds.join(', ') || 'None'}
               </div>
@@ -500,13 +504,13 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           onChange={(e) => setMarkerId(e.target.value)}
           style={{
             flex: 1,
-            height: 34,
+            minHeight: UITokens.TOUCH_MIN,
             backgroundColor: 'rgba(18, 20, 27, 0.9)',
             border: `1px solid ${UITokens.BORDER}`,
             borderRadius: 6,
             color: UITokens.TEXT,
             padding: '0 8px',
-            fontSize: 12,
+            fontSize: UITokens.FONT_SMALL,
           }}
         >
           <option value="">Auto (Rotate Markers)</option>
@@ -519,7 +523,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
       </div>
 
       <div>
-        <div style={{ fontSize: 11, fontWeight: 700, color: UITokens.ACCENT, marginBottom: 6 }}>
+        <div style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.ACCENT, marginBottom: 6 }}>
           SPAWN ENEMY ARCHETYPES
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -533,20 +537,20 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 showMsg(count > 0 ? `Spawned ${count}x ${arch.name}.` : 'Max live enemy cap reached.');
               }}
               style={{
-                height: 44,
-                padding: '0 10px',
+                minHeight: UITokens.TOUCH_MIN + 6,
+                padding: '6px 10px',
                 backgroundColor: 'rgba(28, 30, 38, 0.78)',
                 border: `1px solid ${UITokens.BORDER}`,
                 borderRadius: 8,
                 color: UITokens.TEXT,
-                fontSize: 12,
+                fontSize: UITokens.FONT_SMALL,
                 fontWeight: 700,
                 textAlign: 'left',
                 cursor: 'pointer',
               }}
             >
               <div>{arch.name}{arch.packSize > 1 ? ` (${arch.packSize}x)` : ''}</div>
-              <div style={{ fontSize: 10, color: UITokens.TEXT_MUTED }}>
+              <div style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 500, color: UITokens.TEXT_MUTED }}>
                 HP {arch.maxHp} · {arch.behavior}
               </div>
             </button>
@@ -555,7 +559,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
       </div>
 
       <div>
-        <div style={{ fontSize: 11, fontWeight: 700, color: UITokens.ACCENT, marginBottom: 6 }}>
+        <div style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.ACCENT, marginBottom: 6 }}>
           SANDBOX & TEST LOOT
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -567,7 +571,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg('Cleared all non-dummy enemies.');
             }}
             className="dstlv-btn"
-            style={{ height: 38, padding: '0 12px', fontSize: 12 }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
           >
             Clear Non-Dummies
           </button>
@@ -579,7 +583,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg('Reset vestibule encounter.');
             }}
             className="dstlv-btn"
-            style={{ height: 38, padding: '0 12px', fontSize: 12 }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
           >
             Reset Encounter
           </button>
@@ -591,7 +595,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg('Teleported to next marker.');
             }}
             className="dstlv-btn"
-            style={{ height: 38, padding: '0 12px', fontSize: 12 }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
           >
             Teleport Marker
           </button>
@@ -604,9 +608,9 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             }}
             className="dstlv-btn"
             style={{
-              height: 38,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 12px',
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               borderColor: sim.godMode ? UITokens.DANGER : UITokens.BORDER,
               color: sim.godMode ? UITokens.DANGER : UITokens.TEXT,
             }}
@@ -621,7 +625,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg(`Rolled ${item.display_name}.`);
             }}
             className="dstlv-btn"
-            style={{ height: 38, padding: '0 12px', fontSize: 12, color: '#69b3ff' }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, color: '#69b3ff' }}
           >
             + Roll Rare Item
           </button>
@@ -633,7 +637,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg(`Rolled ${item.display_name}.`);
             }}
             className="dstlv-btn"
-            style={{ height: 38, padding: '0 12px', fontSize: 12, color: '#d178ff' }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, color: '#d178ff' }}
           >
             + Roll Epic Item
           </button>
@@ -648,7 +652,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg(`Equipped ${equipped} registry templates across all 10 slots.`);
             }}
             className="dstlv-btn"
-            style={{ height: 38, padding: '0 12px', fontSize: 12, color: UITokens.ACCENT }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, color: UITokens.ACCENT }}
           >
             Equip Full 10-Slot Kit
           </button>
@@ -662,7 +666,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
     const total = Math.max(dps.totalDamage, 1);
     return (
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
           {[
             ['ROLLING DPS', dps.rollingDps.toFixed(1), UITokens.ACCENT],
             ['ENCOUNTER DPS', dps.encounterDps.toFixed(1), UITokens.TEXT],
@@ -678,7 +682,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 padding: '8px 10px',
               }}
             >
-              <div style={{ fontSize: 10, fontWeight: 700, color: UITokens.TEXT_MUTED }}>{lbl}</div>
+              <div style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.TEXT_MUTED }}>{lbl}</div>
               <div
                 style={{
                   fontSize: 18,
@@ -694,7 +698,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           ))}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: UITokens.TEXT_MUTED }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
           <span>
             Elapsed {dps.combatElapsed.toFixed(1)}s · Casts {dps.castsCompleted}/{dps.castsStarted} (Int:{' '}
             {dps.castsInterrupted})
@@ -707,7 +711,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               showMsg('Reset DPS meter.');
             }}
             className="dstlv-btn"
-            style={{ height: 30, padding: '0 10px', fontSize: 11 }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 10px', fontSize: UITokens.FONT_SMALL, flexShrink: 0 }}
           >
             Reset Meter
           </button>
@@ -717,8 +721,8 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1.8fr 0.6fr 0.7fr 0.7fr 0.9fr 0.7fr',
-              fontSize: 11,
+              gridTemplateColumns: '1.6fr 0.6fr 0.7fr 0.7fr 0.8fr 0.7fr',
+              fontSize: UITokens.FONT_SMALL,
               fontWeight: 700,
               color: UITokens.TEXT_MUTED,
               padding: '0 8px',
@@ -732,7 +736,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             <span style={{ textAlign: 'right' }}>Share</span>
           </div>
           {dps.breakdown.length === 0 ? (
-            <div style={{ fontSize: 13, color: UITokens.TEXT_DIM, padding: '14px 8px' }}>
+            <div style={{ fontSize: UITokens.FONT_BODY, color: UITokens.TEXT_DIM, padding: '14px 8px' }}>
               No damage recorded yet — attack an enemy or Dummy to capture spell breakdown.
             </div>
           ) : (
@@ -744,16 +748,16 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                   key={row.spellId}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: '1.8fr 0.6fr 0.7fr 0.7fr 0.9fr 0.7fr',
+                    gridTemplateColumns: '1.6fr 0.6fr 0.7fr 0.7fr 0.8fr 0.7fr',
                     alignItems: 'center',
                     padding: '6px 8px',
                     backgroundColor: 'rgba(26, 28, 36, 0.68)',
                     borderRadius: 6,
-                    fontSize: 12,
+                    fontSize: UITokens.FONT_SMALL,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  <span style={{ fontWeight: 700, color: UITokens.TEXT }}>{row.spellName}</span>
+                  <span style={{ fontWeight: 700, color: UITokens.TEXT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.spellName}</span>
                   <span style={{ textAlign: 'right', color: UITokens.TEXT_MUTED }}>{row.hits}</span>
                   <span style={{ textAlign: 'right', color: UITokens.CRIT }}>{critPct}%</span>
                   <span style={{ textAlign: 'right', color: UITokens.TEXT_MUTED }}>
@@ -779,7 +783,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           type="button"
           onClick={handleCopyOverrides}
           className="dstlv-btn"
-          style={{ height: 36, padding: '0 12px', fontSize: 12 }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
         >
           Copy Overrides JSON
         </button>
@@ -787,7 +791,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           type="button"
           onClick={handleCopyFullReport}
           className="dstlv-btn"
-          style={{ height: 36, padding: '0 12px', fontSize: 12 }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
         >
           Copy Telemetry Report
         </button>
@@ -799,7 +803,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             setPasteBundle(sim.overrides);
           }}
           className="dstlv-btn"
-          style={{ height: 36, padding: '0 12px', fontSize: 12 }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
         >
           Paste / Edit JSON
         </button>
@@ -811,7 +815,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             showMsg('Reset all registry & physics overrides to master defaults.');
           }}
           className="dstlv-btn"
-          style={{ height: 36, padding: '0 12px', fontSize: 12, color: UITokens.DANGER }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, color: UITokens.DANGER }}
         >
           Reset All Overrides
         </button>
@@ -840,37 +844,35 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
     <div
       style={{
         position: 'absolute',
-        left: 28,
-        right: 28,
-        top: 86,
-        height: 1270,
-        backgroundColor: 'rgba(13, 14, 19, 0.86)',
-        backdropFilter: 'blur(7px)',
+        inset: 8,
+        backgroundColor: 'rgba(13, 14, 19, 0.94)',
+        backdropFilter: 'blur(8px)',
         border: `1.5px solid rgba(217, 153, 71, 0.6)`,
         borderRadius: UITokens.RADIUS_LG,
-        padding: '18px 22px',
+        padding: '12px',
         zIndex: 70,
         display: 'flex',
         flexDirection: 'column',
       }}
     >
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: UITokens.TEXT }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: UITokens.FONT_TITLE, fontWeight: 700, color: UITokens.TEXT }}>
             Dev Inspector · {activeCount} Overrides
           </div>
-          <div style={{ fontSize: 12, color: UITokens.TEXT_MUTED }}>
-            Non-mutating Registry Override Layer · Lv.{sim.level} {sim.spec.display_name}
+          <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
+            Lv.{sim.level} {sim.spec.display_name} · Non-mutating Layer
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
+          aria-label="Close Dev Inspector"
           style={{
-            width: 44,
-            height: 40,
-            backgroundColor: 'rgba(37, 38, 47, 0.78)',
+            minWidth: UITokens.TOUCH_MIN,
+            minHeight: UITokens.TOUCH_MIN,
+            backgroundColor: 'rgba(37, 38, 47, 0.85)',
             border: `1px solid ${UITokens.BORDER}`,
             borderRadius: UITokens.RADIUS_SM,
             color: UITokens.TEXT,
@@ -884,15 +886,15 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
       </div>
 
       {/* Main Tabs */}
-      <div style={{ display: 'flex', gap: 6, marginTop: 10, marginBottom: 10, overflowX: 'auto' }}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10, marginBottom: 10, overflowX: 'auto', flexShrink: 0 }}>
         {(
           [
-            ['registry', 'Registry & Physics'],
-            ['spawner', 'Spawner & Loot'],
+            ['registry', 'Registry'],
+            ['spawner', 'Spawner'],
             ['forge', 'Item Forge'],
-            ['dps', 'DPS Breakdown'],
-            ['benchmark', 'Sim Benchmark'],
-            ['json', 'JSON Export'],
+            ['dps', 'DPS'],
+            ['benchmark', 'Benchmark'],
+            ['json', 'JSON'],
           ] as [DevTab, string][]
         ).map(([id, label]) => (
           <button
@@ -900,14 +902,14 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             type="button"
             onClick={() => setTab(id)}
             style={{
-              flex: 1,
-              height: 36,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 10px',
               borderRadius: 8,
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               fontWeight: 700,
               whiteSpace: 'nowrap',
-              backgroundColor: tab === id ? 'rgba(217, 153, 71, 0.22)' : 'rgba(26, 28, 36, 0.7)',
+              flexShrink: 0,
+              backgroundColor: tab === id ? 'rgba(217, 153, 71, 0.22)' : 'rgba(26, 28, 36, 0.8)',
               border: `1px solid ${tab === id ? UITokens.ACCENT : UITokens.BORDER}`,
               color: tab === id ? UITokens.ACCENT : UITokens.TEXT_MUTED,
               cursor: 'pointer',
@@ -994,7 +996,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 setPasteError(null);
               }}
               className="dstlv-btn"
-              style={{ height: 34, padding: '0 14px', fontSize: 12 }}
+              style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 14px', fontSize: UITokens.FONT_SMALL }}
             >
               Cancel
             </button>
@@ -1010,9 +1012,9 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
               }}
               className="dstlv-btn"
               style={{
-                height: 34,
+                minHeight: UITokens.TOUCH_MIN,
                 padding: '0 14px',
-                fontSize: 12,
+                fontSize: UITokens.FONT_SMALL,
                 color: UITokens.ACCENT,
                 borderColor: UITokens.ACCENT,
               }}
@@ -1030,7 +1032,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
                 showMsg('Replaced simulation overrides from JSON.');
               }}
               className="dstlv-btn"
-              style={{ height: 34, padding: '0 14px', fontSize: 12, color: UITokens.READY }}
+              style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 14px', fontSize: UITokens.FONT_SMALL, color: UITokens.READY }}
             >
               Replace All
             </button>

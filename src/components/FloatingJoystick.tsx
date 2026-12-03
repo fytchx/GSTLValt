@@ -1,12 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { evaluateJoystick, type JoystickEvaluation } from '../engine/joystickMath';
 
 interface FloatingJoystickProps {
   baseRadius: number;
   fullSpeedAt: number;
+  deadzone: number;
+  padSizeScale: number;
   opacity: number;
-  side: 'left' | 'right';
-  scaleFactor: number;
+  haptics: boolean;
   onChange: (evalResult: JoystickEvaluation, active: boolean) => void;
   onJumpTrigger: () => void;
   onDropTrigger: () => void;
@@ -15,46 +16,80 @@ interface FloatingJoystickProps {
 export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
   baseRadius,
   fullSpeedAt,
+  deadzone,
+  padSizeScale,
   opacity,
-  side,
-  scaleFactor,
+  haptics,
   onChange,
   onJumpTrigger,
   onDropTrigger,
 }) => {
   const zoneRef = useRef<HTMLDivElement | null>(null);
+  const outerRef = useRef<SVGCircleElement | null>(null);
+  const innerRef = useRef<SVGCircleElement | null>(null);
+  const knobRef = useRef<SVGCircleElement | null>(null);
+
+  const sizeRef = useRef({ w: 168, h: 210 });
   const pointerIdRef = useRef<number | null>(null);
+  const baseCenterRef = useRef({ x: 84, y: 112 });
   const wasJumpHeldRef = useRef(false);
   const wasDropHeldRef = useRef(false);
 
-  // Left side below the top HUD strip inside 1080x2340 portrait deck
-  const ZONE_W = 472;
-  const ZONE_H = 768;
-  // Scale joystick ring up cleanly for 1080px phone deck while honoring user radius slider
-  const displayRadius = Math.max(124, Math.min(206, baseRadius * 1.82));
-  const defaultCenter = { x: 242, y: 404 };
-  const baseCenterRef = useRef(defaultCenter);
-  const [active, setActive] = useState(false);
-  const [baseCenter, setBaseCenter] = useState(defaultCenter);
-  const [knobCenter, setKnobCenter] = useState(defaultCenter);
-  const [evalState, setEvalState] = useState<JoystickEvaluation>({
-    axisX: 0,
-    rawX: 0,
-    rawY: 0,
-    jumpHeld: false,
-    dropHeld: false,
-  });
+  // True CSS pixel display radius scaled cleanly for 360x780 thumbs (~42..76px)
+  const displayRadius = Math.max(42, Math.min(76, baseRadius * 0.72 * padSizeScale));
+  const maxOffset = Math.max(30, displayRadius * 0.84);
+  const knobRadius = Math.max(18, displayRadius * 0.38);
 
-  const maxOffset = Math.max(82, displayRadius * 0.84);
-  const knobRadius = Math.max(44, displayRadius * 0.36);
+  const syncCircles = (
+    cx: number,
+    cy: number,
+    kx: number,
+    ky: number,
+    active: boolean,
+    jumpHeld: boolean,
+  ) => {
+    outerRef.current?.setAttribute('cx', cx.toFixed(1));
+    outerRef.current?.setAttribute('cy', cy.toFixed(1));
+    outerRef.current?.setAttribute(
+      'stroke',
+      jumpHeld ? 'rgba(217, 153, 71, 0.72)' : 'rgba(184, 138, 82, 0.42)',
+    );
+    innerRef.current?.setAttribute('cx', cx.toFixed(1));
+    innerRef.current?.setAttribute('cy', cy.toFixed(1));
+    knobRef.current?.setAttribute('cx', kx.toFixed(1));
+    knobRef.current?.setAttribute('cy', ky.toFixed(1));
+    knobRef.current?.setAttribute(
+      'fill',
+      active ? 'rgba(217, 153, 71, 0.48)' : 'rgba(176, 134, 78, 0.30)',
+    );
+  };
+
+  useEffect(() => {
+    const el = zoneRef.current;
+    if (!el) return;
+    const syncSize = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 10 && r.height > 10) {
+        sizeRef.current = { w: r.width, h: r.height };
+        if (pointerIdRef.current === null) {
+          const def = { x: r.width * 0.5, y: r.height * 0.54 };
+          baseCenterRef.current = def;
+          syncCircles(def.x, def.y, def.x, def.y, false, false);
+        }
+      }
+    };
+    syncSize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [displayRadius]);
 
   const toLocal = (clientX: number, clientY: number) => {
     const rect = zoneRef.current?.getBoundingClientRect();
-    if (!rect) return defaultCenter;
-    const inv = scaleFactor > 0 ? 1 / scaleFactor : 1;
+    if (!rect) return { x: sizeRef.current.w * 0.5, y: sizeRef.current.h * 0.54 };
     return {
-      x: (clientX - rect.left) * inv,
-      y: (clientY - rect.top) * inv,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
     };
   };
 
@@ -64,25 +99,23 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerIdRef.current = e.pointerId;
     const raw = toLocal(e.clientX, e.clientY);
+    const pad = Math.min(28, sizeRef.current.w * 0.2);
     const pos = {
-      x: Math.max(64, Math.min(ZONE_W - 64, raw.x)),
-      y: Math.max(64, Math.min(ZONE_H - 64, raw.y)),
+      x: Math.max(pad, Math.min(sizeRef.current.w - pad, raw.x)),
+      y: Math.max(pad, Math.min(sizeRef.current.h - pad, raw.y)),
     };
     baseCenterRef.current = pos;
-    setActive(true);
-    setBaseCenter(pos);
-    setKnobCenter(pos);
     wasJumpHeldRef.current = false;
     wasDropHeldRef.current = false;
-    const zero: JoystickEvaluation = {
-      axisX: 0,
-      rawX: 0,
-      rawY: 0,
-      jumpHeld: false,
-      dropHeld: false,
-    };
-    setEvalState(zero);
-    onChange(zero, true);
+    syncCircles(pos.x, pos.y, pos.x, pos.y, true, false);
+    if (haptics && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // Ignore
+      }
+    }
+    onChange({ axisX: 0, rawX: 0, rawY: 0, jumpHeld: false, dropHeld: false }, true);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -92,27 +125,26 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
     let dx = pos.x - nextBase.x;
     let dy = pos.y - nextBase.y;
     const dist = Math.hypot(dx, dy);
+    const pad = Math.min(28, sizeRef.current.w * 0.2);
 
     if (dist > maxOffset && dist > 0.001) {
       const clampedDx = (dx / dist) * maxOffset;
       const clampedDy = (dy / dist) * maxOffset;
       nextBase = {
-        x: Math.max(64, Math.min(ZONE_W - 64, pos.x - clampedDx)),
-        y: Math.max(64, Math.min(ZONE_H - 64, pos.y - clampedDy)),
+        x: Math.max(pad, Math.min(sizeRef.current.w - pad, pos.x - clampedDx)),
+        y: Math.max(pad, Math.min(sizeRef.current.h - pad, pos.y - clampedDy)),
       };
       dx = pos.x - nextBase.x;
       dy = pos.y - nextBase.y;
       baseCenterRef.current = nextBase;
-      setBaseCenter(nextBase);
     }
 
     const clampedDist = Math.hypot(dx, dy);
     const kx = clampedDist > maxOffset ? nextBase.x + (dx / clampedDist) * maxOffset : pos.x;
     const ky = clampedDist > maxOffset ? nextBase.y + (dy / clampedDist) * maxOffset : pos.y;
-    setKnobCenter({ x: kx, y: ky });
 
-    const ev = evaluateJoystick(dx, dy, maxOffset, fullSpeedAt);
-    setEvalState(ev);
+    const ev = evaluateJoystick(dx, dy, maxOffset, fullSpeedAt, deadzone);
+    syncCircles(nextBase.x, nextBase.y, kx, ky, true, ev.jumpHeld);
 
     if (ev.jumpHeld && !wasJumpHeldRef.current) {
       onJumpTrigger();
@@ -127,25 +159,13 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
 
   const endDrag = () => {
     pointerIdRef.current = null;
-    baseCenterRef.current = defaultCenter;
-    setActive(false);
-    setBaseCenter(defaultCenter);
-    setKnobCenter(defaultCenter);
+    const def = { x: sizeRef.current.w * 0.5, y: sizeRef.current.h * 0.54 };
+    baseCenterRef.current = def;
     wasJumpHeldRef.current = false;
     wasDropHeldRef.current = false;
-    const zero: JoystickEvaluation = {
-      axisX: 0,
-      rawX: 0,
-      rawY: 0,
-      jumpHeld: false,
-      dropHeld: false,
-    };
-    setEvalState(zero);
-    onChange(zero, false);
+    syncCircles(def.x, def.y, def.x, def.y, false, false);
+    onChange({ axisX: 0, rawX: 0, rawY: 0, jumpHeld: false, dropHeld: false }, false);
   };
-
-  const center = active ? baseCenter : defaultCenter;
-  const knob = active ? knobCenter : defaultCenter;
 
   return (
     <div
@@ -155,12 +175,10 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       style={{
-        position: 'absolute',
-        left: side === 'left' ? 14 : 594,
-        top: 1554,
-        width: ZONE_W,
-        height: ZONE_H,
-        zIndex: 20,
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: 150,
         touchAction: 'none',
         userSelect: 'none',
         opacity,
@@ -168,35 +186,37 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
       }}
       aria-label="Floating Movement Joystick"
     >
-      <svg width={ZONE_W} height={ZONE_H} style={{ display: 'block', pointerEvents: 'none' }}>
-        {/* Soft translucent inner disc (~35% opacity, no hard borders) */}
+      <svg
+        width="100%"
+        height="100%"
+        style={{ display: 'block', pointerEvents: 'none', overflow: 'visible' }}
+      >
         <circle
-          cx={center.x}
-          cy={center.y}
+          ref={outerRef}
+          cx={84}
+          cy={112}
           r={displayRadius}
           fill="rgba(168, 128, 76, 0.14)"
-          stroke={evalState.jumpHeld ? 'rgba(217, 153, 71, 0.48)' : 'rgba(184, 138, 82, 0.35)'}
-          strokeWidth={3}
+          stroke="rgba(184, 138, 82, 0.42)"
+          strokeWidth={2}
         />
-
-        {/* Soft inner concentric disc */}
         <circle
-          cx={center.x}
-          cy={center.y}
+          ref={innerRef}
+          cx={84}
+          cy={112}
           r={displayRadius * 0.62}
           fill="rgba(168, 128, 76, 0.08)"
-          stroke="rgba(184, 138, 82, 0.18)"
-          strokeWidth={1.5}
+          stroke="rgba(184, 138, 82, 0.22)"
+          strokeWidth={1.2}
         />
-
-        {/* Soft translucent thumb knob */}
         <circle
-          cx={knob.x}
-          cy={knob.y}
+          ref={knobRef}
+          cx={84}
+          cy={112}
           r={knobRadius}
-          fill={active ? 'rgba(217, 153, 71, 0.42)' : 'rgba(176, 134, 78, 0.28)'}
-          stroke={active ? 'rgba(217, 153, 71, 0.65)' : 'rgba(184, 138, 82, 0.38)'}
-          strokeWidth={2}
+          fill="rgba(176, 134, 78, 0.30)"
+          stroke="rgba(217, 153, 71, 0.55)"
+          strokeWidth={1.8}
         />
       </svg>
     </div>

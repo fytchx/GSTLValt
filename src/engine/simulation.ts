@@ -4,13 +4,19 @@ import type {
   AnimState,
   ChamberMarkerDef,
   ChamberPlatformDef,
+  CombatRecapHit,
   DamageEvent,
+  DamageNumberKind,
   DamageNumberSnapshot,
   DamageZoneSnapshot,
+  DeathRecapData,
   DpsMetrics,
   EnemyBehavior,
+  EnemyDebuffSummary,
   EnemySnapshot,
   EnemyTemplateDef,
+  EnemyTier,
+  FastHudTelemetry,
   HudState,
   ItemInstance,
   LootPickupSnapshot,
@@ -26,6 +32,7 @@ import type {
   SpellDef,
   StatBlockData,
   StatModifierEntry,
+  ToastEntry,
   TuningEntry,
   VfxBurstSnapshot,
 } from '../types/game';
@@ -62,12 +69,15 @@ import {
 import {
   createItemInstanceFromTemplate,
   formatItemBonusText,
+  RARITY_MULTIPLIER,
+  rarityColor,
   rollGear,
   rollGold,
   SLOT_ORDER,
 } from './loot';
 import {
   AspectRegistry,
+  BaseItemRegistry,
   ChamberRegistry,
   cloneOverrides,
   countActiveOverrides,
@@ -80,6 +90,7 @@ import {
   resolveSpell,
   resolveSpellId,
   SpellRegistry,
+  spellToAbilityData,
 } from './registry';
 import { SeededRng } from './rng';
 import { applyStatPipeline } from './statPipeline';
@@ -101,7 +112,7 @@ export const ENEMY_HALF_W = 17;
 const SLOT_COUNT = 6;
 const GCD_BASE = 1.5;
 const OUT_OF_COMBAT_TIME = 5.0;
-const RESPAWN_TIME = 1.4;
+const RESPAWN_TIME = 15.0;
 const JUMP_BUFFER_TIME = 0.1;
 const COYOTE_TIME = 0.1;
 const DROP_THROUGH_TIME = 0.2;
@@ -257,6 +268,11 @@ interface PlayerState {
   trailVfxAccum: number;
 
   weaponName: string;
+  weaponKind: 'sword' | 'staff' | 'dagger' | 'bow' | 'greatsword';
+  weaponHasShield: boolean;
+  weaponHoldAngleDeg: number;
+  weaponGripOffset: [number, number];
+  weaponVisualScale: number;
   weaponDamageMin: number;
   weaponDamageMax: number;
   weaponAps: number;
@@ -398,6 +414,7 @@ interface InternalDmgNum {
   text: string;
   color: string;
   crit: boolean;
+  kind: DamageNumberKind;
   age: number;
 }
 
@@ -480,10 +497,16 @@ export class GameSimulation {
   private intentQueue: PlayerIntent[] = [];
   private simEvents: SimEvent[] = [];
 
-  // Toast
+  // Toast & Combat Feedback
   private toastText: string | null = null;
   private toastTimer = 0;
   private toastNonce = 0;
+  private toastQueue: (ToastEntry & { age: number })[] = [];
+  private selectedTargetId: string | null = null;
+  private recentCombatHits: CombatRecapHit[] = [];
+  private deathRecap: DeathRecapData | null = null;
+  private lastLifeStartedAt = 0;
+  private customLoadouts: Record<string, string[]> = {};
 
   // Telemetry & DPS Meter
   private dpsWindow: DpsSample[] = [];
@@ -578,6 +601,11 @@ export class GameSimulation {
       fullPulse: 0,
       trailVfxAccum: 0,
       weaponName: spec.weapon.name,
+      weaponKind: spec.id === 'fire' ? 'staff' : 'sword',
+      weaponHasShield: spec.id !== 'fire',
+      weaponHoldAngleDeg: spec.weapon.holdAngle ?? spec.weapon.rest_angle_deg ?? (spec.id === 'fire' ? 12 : 35),
+      weaponGripOffset: spec.weapon.gripOffset ? [...spec.weapon.gripOffset] as [number, number] : [0, 0],
+      weaponVisualScale: spec.weapon.visualScale ?? (spec.id === 'fire' ? 1.48 : 1.42),
       weaponDamageMin: spec.weapon.damage_min,
       weaponDamageMax: spec.weapon.damage_max,
       weaponAps: spec.weapon.aps,
@@ -620,10 +648,14 @@ export class GameSimulation {
   public get spec(): SpecDefinition { return this.p.spec; }
   public get level(): number { return this.p.level; }
   public setLevel(lvl: number): void {
+    const prev = this.p.level;
     const safe = clamp(Math.round(lvl), 1, 50);
     this.p.level = safe;
     for (const e of this.enemies) e.level = safe;
     this.refreshStats();
+    if (safe > prev) {
+      this.pushToast('level', `Level ${safe} Reached`, `Power & Stamina scaled up`, '#ffd147');
+    }
     this.onSaveDirty?.();
   }
   public get baseStats(): StatBlockData { return this.p.baseStats; }
@@ -676,6 +708,7 @@ export class GameSimulation {
       gold: this.p.gold,
       equipped: structuredClone(this.p.equipped),
       bag: structuredClone(this.p.bag),
+      customLoadouts: structuredClone(this.customLoadouts),
       overrides: cloneOverrides(this.overrides),
     };
   }
@@ -688,6 +721,10 @@ export class GameSimulation {
     this.p.gold = Math.max(0, Math.round(save.gold || 0));
     this.p.equipped = structuredClone(save.equipped ?? {});
     this.p.bag = structuredClone(save.bag ?? []);
+    this.customLoadouts =
+      save.customLoadouts && typeof save.customLoadouts === 'object'
+        ? structuredClone(save.customLoadouts)
+        : {};
     this.setSpec(save.specId || 'guardian', true);
     for (const e of this.enemies) e.level = this.p.level;
   }
@@ -819,9 +856,25 @@ export class GameSimulation {
   private rebuildActiveSpecKeepState(): void {
     const next = getSpec(this.p.spec.id, this.overrides);
     if (!next) return;
+    this.applyCustomLoadoutToSpec(next);
     this.p.spec = next;
     this.p.baseStats = { ...next.stats };
     this.refreshStats();
+  }
+
+  private applyCustomLoadoutToSpec(spec: SpecDefinition): void {
+    const customIds = this.customLoadouts[spec.id];
+    if (!Array.isArray(customIds) || customIds.length !== SLOT_COUNT) return;
+    const aspect = AspectRegistry[spec.id] ?? null;
+    const abilities: AbilityData[] = [];
+    for (const rawId of customIds) {
+      const sp = resolveSpell(rawId, aspect, this.overrides);
+      if (sp) abilities.push(spellToAbilityData(sp, this.overrides));
+    }
+    if (abilities.length === SLOT_COUNT) {
+      spec.abilities = abilities;
+      spec.spellIds = abilities.map((a) => a.spellId);
+    }
   }
 
   // --- Enemy Construction & Spawning ---------------------------------------
@@ -857,7 +910,11 @@ export class GameSimulation {
     if (!tpl) return null;
     const anim = createAnimState();
     anim.twoHanded = tpl.twoHanded;
-    anim.restAngle = tpl.twoHanded ? (-8 * Math.PI) / 180 : (-18 * Math.PI) / 180;
+    const enemyHold = tpl.kind === 'archer' ? 10 : tpl.twoHanded ? 22 : 34;
+    anim.holdAngleRad = (enemyHold * Math.PI) / 180;
+    anim.restAngle = anim.holdAngleRad;
+    anim.visualScale = tpl.kind === 'brute' ? 1.52 : tpl.kind === 'imp' ? 1.1 : 1.34;
+    anim.gripOffset = [0, 0];
     const spell = resolveSpell(tpl.spellId, null, this.overrides);
 
     return {
@@ -965,6 +1022,7 @@ export class GameSimulation {
   public setSpec(specId: string, silent = false): void {
     const next = getSpec(specId, this.overrides);
     if (!next) return;
+    this.applyCustomLoadoutToSpec(next);
     const pl = this.p;
     pl.spec = next;
     pl.baseStats = { ...next.stats };
@@ -990,6 +1048,9 @@ export class GameSimulation {
     pl.dead = false;
     pl.lowHpWarned = false;
     pl.movementLocked = false;
+    this.deathRecap = null;
+    this.recentCombatHits = [];
+    this.lastLifeStartedAt = this.clock;
 
     pl.weaponName = next.weapon.name;
     pl.weaponDamageMin = next.weapon.damage_min;
@@ -998,16 +1059,153 @@ export class GameSimulation {
     pl.weaponRangeTiles = next.weapon.range_tiles;
     pl.weaponSchool = next.weapon.damage_school;
     pl.weaponIsRanged = next.weapon.is_ranged;
+    this.syncEquippedWeaponVisuals();
     const initSwing = 1 / Math.max(effectiveAps(pl.weaponAps, pl.stats, pl.level), 0.05);
     pl.swingTimer = initSwing;
     pl.swingTotal = initSwing;
 
-    pl.anim.restAngle = (next.weapon.rest_angle_deg * Math.PI) / 180;
-    pl.anim.twoHanded = next.weapon.two_handed;
     pl.anim.guardActive = false;
 
     this.captureCombatTuningDefaults();
     if (!silent) this.onSaveDirty?.();
+  }
+
+  private syncEquippedWeaponVisuals(): void {
+    const pl = this.p;
+    const w = pl.spec.weapon;
+    const mh = pl.equipped.main_hand;
+    const oh = pl.equipped.off_hand;
+    const mhBase = mh?.baseItemId ? BaseItemRegistry[mh.baseItemId] : undefined;
+    const wp = mhBase?.weaponProfile;
+
+    let kind: PlayerState['weaponKind'] = pl.spec.id === 'fire' ? 'staff' : 'sword';
+    if (mhBase?.tags.includes('staff')) kind = 'staff';
+    else if (mhBase?.tags.includes('dagger')) kind = 'dagger';
+    else if (mhBase?.tags.includes('greatsword') || mhBase?.tags.includes('two_handed')) kind = 'greatsword';
+    else if (mhBase?.tags.includes('bow')) kind = 'bow';
+    else if (mhBase?.tags.includes('sword')) kind = 'sword';
+    else if (w.main_hand.toLowerCase().includes('staff')) kind = 'staff';
+
+    const holdDeg = wp?.holdAngle ?? wp?.rest_angle_deg ?? w.holdAngle ?? w.rest_angle_deg ?? (kind === 'staff' ? 12 : 35);
+    const grip = wp?.gripOffset ?? w.gripOffset ?? [0, 0];
+    const visScale = wp?.visualScale ?? w.visualScale ?? (kind === 'staff' ? 1.48 : 1.42);
+    const twoHand = wp?.two_handed ?? w.two_handed;
+
+    pl.weaponKind = kind;
+    pl.weaponHasShield = !twoHand && (Boolean(oh) || Boolean(w.off_hand) || pl.spec.id === 'guardian');
+    pl.weaponHoldAngleDeg = holdDeg;
+    pl.weaponGripOffset = [grip[0], grip[1]];
+    pl.weaponVisualScale = visScale;
+
+    pl.anim.holdAngleRad = (holdDeg * Math.PI) / 180;
+    pl.anim.restAngle = pl.anim.holdAngleRad;
+    pl.anim.gripOffset = [grip[0], grip[1]];
+    pl.anim.visualScale = visScale;
+    pl.anim.twoHanded = twoHand;
+  }
+
+  public getClassSpellPool(): {
+    group: 'base' | 'aspect' | 'ultimate';
+    spellId: string;
+    ability: AbilityData;
+    unlocked: boolean;
+    unlockLevel: number;
+    requirement?: string;
+    activeSlot: number | null;
+  }[] {
+    const pl = this.p;
+    const aspect = AspectRegistry[pl.spec.id];
+    const activeIds = pl.spec.abilities.map((a) => a.spellId);
+    const classSet = new Set(aspect?.classSpellIds ?? []);
+    const entries: {
+      group: 'base' | 'aspect' | 'ultimate';
+      spellId: string;
+      unlockLevel: number;
+      requirement?: string;
+      forceGroup?: 'base' | 'aspect' | 'ultimate';
+    }[] = [];
+
+    const seen = new Set<string>();
+    const pushUnique = (
+      spellId: string,
+      unlockLevel: number,
+      requirement?: string,
+      forceGroup?: 'base' | 'aspect' | 'ultimate',
+    ) => {
+      if (seen.has(spellId) || !SpellRegistry[spellId]) return;
+      seen.add(spellId);
+      const grp = forceGroup ?? (classSet.has(spellId) ? 'base' : 'aspect');
+      entries.push({ group: grp, spellId, unlockLevel, requirement, forceGroup });
+    };
+
+    if (pl.spec.id === 'guardian') {
+      pushUnique('spell_heroic_strike', 1, undefined, 'base');
+      pushUnique('spell_interrupt', 1, undefined, 'base');
+      pushUnique('spell_iron_fortress', 1, undefined, 'base');
+      pushUnique('spell_neutral_shield_slam', 1, undefined, 'base');
+      pushUnique('spell_cleave', 1, undefined, 'aspect');
+      pushUnique('spell_slam', 1, undefined, 'aspect');
+      pushUnique('spell_charge', 1, undefined, 'aspect');
+      pushUnique('spell_shield_slam', 1, undefined, 'aspect');
+      pushUnique('spell_battle_shout', 3, 'Requires Level 3', 'aspect');
+      pushUnique('spell_warrior_apotheosis', 1, undefined, 'ultimate');
+    } else {
+      pushUnique('spell_scorch', 1, undefined, 'base');
+      pushUnique('spell_frost_shield', 1, undefined, 'base');
+      pushUnique('spell_neutral_mage_cast', 1, undefined, 'base');
+      pushUnique('spell_neutral_firebolt', 1, undefined, 'base');
+      pushUnique('spell_fireball', 1, undefined, 'aspect');
+      pushUnique('spell_blast_wave', 1, undefined, 'aspect');
+      pushUnique('spell_blazing_trail', 1, undefined, 'aspect');
+      pushUnique('spell_flamestrike', 1, undefined, 'aspect');
+      pushUnique('spell_combustion', 1, undefined, 'ultimate');
+    }
+
+    return entries.map((e) => {
+      const sp = resolveSpell(e.spellId, aspect ?? null, this.overrides)!;
+      const ability = spellToAbilityData(sp, this.overrides);
+      const slotIdx = activeIds.indexOf(e.spellId);
+      const unlocked = pl.level >= e.unlockLevel;
+      return {
+        group: e.group,
+        spellId: e.spellId,
+        ability,
+        unlocked,
+        unlockLevel: e.unlockLevel,
+        requirement: unlocked ? undefined : e.requirement ?? `Requires Level ${e.unlockLevel}`,
+        activeSlot: slotIdx >= 0 ? slotIdx : null,
+      };
+    });
+  }
+
+  public setActiveSlotSpell(slotIndex: number, spellId: string): boolean {
+    if (slotIndex < 0 || slotIndex >= SLOT_COUNT) return false;
+    const pool = this.getClassSpellPool();
+    const candidate = pool.find((p) => p.spellId === spellId);
+    if (!candidate || !candidate.unlocked || candidate.group === 'ultimate') return false;
+
+    const current = this.p.spec.abilities.map((a) => a.spellId);
+    const existingIdx = current.indexOf(spellId);
+    if (existingIdx >= 0 && existingIdx !== slotIndex) {
+      const displaced = current[slotIndex];
+      current[slotIndex] = spellId;
+      current[existingIdx] = displaced;
+    } else {
+      current[slotIndex] = spellId;
+    }
+
+    this.customLoadouts[this.p.spec.id] = current;
+    this.rebuildActiveSpecKeepState();
+    this.pushToast('info', `${candidate.ability.name}`, `Assigned to Slot ${slotIndex + 1}`, '#d99947');
+    this.onSaveDirty?.();
+    return true;
+  }
+
+  public resetSpecLoadout(): void {
+    delete this.customLoadouts[this.p.spec.id];
+    this.rebuildActiveSpecKeepState();
+    this.pushToast('info', 'Loadout Reset', `${this.p.spec.display_name} restored to default slots`, '#d99947');
+    this.onSaveDirty?.();
   }
 
   public cycleSpec(): void {
@@ -1033,6 +1231,7 @@ export class GameSimulation {
     this.p.equipped[item.slot] = item;
     const beforeMax = this.p.stats.max_hp;
     this.refreshStats();
+    this.syncEquippedWeaponVisuals();
     this.p.hp = Math.min(
       this.p.hp + Math.max(0, this.p.stats.max_hp - beforeMax),
       this.p.stats.max_hp,
@@ -1054,7 +1253,41 @@ export class GameSimulation {
     delete this.p.equipped[slot];
     this.p.bag.push(prev);
     this.refreshStats();
+    this.syncEquippedWeaponVisuals();
     this.onSaveDirty?.();
+  }
+
+  public salvageItem(itemId: string): number {
+    const idx = this.p.bag.findIndex((i) => i.id === itemId);
+    if (idx < 0) return 0;
+    const [removed] = this.p.bag.splice(idx, 1);
+    const rarityMult = RARITY_MULTIPLIER[removed.rarity] ?? 1;
+    const iLevel = removed.iLevel ?? 1;
+    const goldGain = Math.max(2, Math.round((2 + iLevel * 1.4) * rarityMult));
+    this.p.gold += goldGain;
+    this.pushToast('info', `Salvaged ${removed.display_name}`, `+${goldGain} Gold`, '#d99947');
+    this.emitCue('pickup');
+    this.onSaveDirty?.();
+    return goldGain;
+  }
+
+  public selectTargetEnemy(enemyId: string | null): void {
+    this.selectedTargetId = enemyId;
+  }
+
+  public selectEnemyAtWorldPoint(wx: number, wy: number): EnemySnapshot | null {
+    let best: InternalEnemy | null = null;
+    let bestDist = 72;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const dist = Math.hypot(wx - e.x, wy - (e.y - 36 * (e.scale || 0.85)));
+      if (dist <= bestDist) {
+        best = e;
+        bestDist = dist;
+      }
+    }
+    this.selectedTargetId = best ? best.id : null;
+    return best ? this.toEnemySnapshot(best) : null;
   }
 
   private resolvedEquippedItems(): ItemInstance[] {
@@ -1409,6 +1642,25 @@ export class GameSimulation {
     this.toastNonce += 1;
   }
 
+  public pushToast(
+    kind: ToastEntry['kind'],
+    title: string,
+    subtitle?: string,
+    color = '#d99947',
+  ): void {
+    this.toastQueue.push({
+      id: this.uid('toast'),
+      kind,
+      title,
+      subtitle,
+      color,
+      age: 0,
+    });
+    if (this.toastQueue.length > 3) {
+      this.toastQueue.shift();
+    }
+  }
+
   private beginCast(ability: AbilityData, slotIndex: number, spell: SpellDef): void {
     const pl = this.p;
     pl.castAbility = ability;
@@ -1482,7 +1734,15 @@ export class GameSimulation {
     pl.hp = Math.min(pl.stats.max_hp, pl.hp + heal);
     pl.hpPotionCharges -= 1;
     pl.hpPotionCd = 15.0;
-    this.popText(pl.x, pl.y - 68, `+${heal}`, '#75c785');
+    this.popDamage(pl.x, pl.y - 68, heal, '#5cd675', false, 'heal');
+    this.recordCombatHit({
+      sourceName: 'Health Potion',
+      abilityName: 'Restorative Draught',
+      school: 'Holy',
+      amount: heal,
+      absorbed: 0,
+      kind: 'heal',
+    });
     this.emitCue('ability_ready');
     return true;
   }
@@ -1496,7 +1756,7 @@ export class GameSimulation {
     this.setResource(pl.resource + restore);
     pl.resPotionCharges -= 1;
     pl.resPotionCd = 15.0;
-    this.popText(pl.x, pl.y - 68, `+${restore}`, '#6bb8eb');
+    this.popText(pl.x, pl.y - 68, `+${restore}`, '#6bb8eb', 'heal');
     this.emitCue('ability_ready');
     return true;
   }
@@ -2006,14 +2266,19 @@ export class GameSimulation {
     enemy.hp = Math.max(0, enemy.hp - dealt);
     enemy.flash = 1.0;
     enemy.aggroed = true;
+    if (!evt.isDot) {
+      this.selectedTargetId = enemy.id;
+    }
 
-    const tint = evt.crit ? '#ffcc4d' : schoolHex(evt.school);
+    const numKind: DamageNumberKind = evt.crit ? 'crit' : evt.isDot ? 'dot' : 'normal';
+    const tint = evt.crit ? '#ffd147' : schoolHex(evt.school);
     this.popDamage(
       enemy.x + rollRange(-12, 12, () => this.cosmeticRng.next()),
       enemy.y - (enemy.kind === 'dummy' ? 70 : 96),
       dealt,
       tint,
       evt.crit,
+      numKind,
     );
 
     if (evt.heavyImpact || evt.crit) {
@@ -2164,6 +2429,43 @@ export class GameSimulation {
     }
   }
 
+  private recordCombatHit(hit: Omit<CombatRecapHit, 'id' | 'timeSec'>): void {
+    this.recentCombatHits.push({
+      id: this.uid('hit'),
+      timeSec: Number(this.clock.toFixed(1)),
+      ...hit,
+    });
+    if (this.recentCombatHits.length > 10) {
+      this.recentCombatHits.shift();
+    }
+  }
+
+  public triggerImmediateRespawn(): void {
+    const pl = this.p;
+    if (!pl.dead && !this.deathRecap) return;
+    pl.dead = false;
+    pl.respawnLeft = 0;
+    pl.hp = pl.stats.max_hp;
+    this.setResource(Number(pl.spec.resource.start ?? 0));
+    pl.charges = 0;
+    pl.hpPotionCharges = 3;
+    pl.hpPotionCd = 0;
+    pl.resPotionCharges = 3;
+    pl.resPotionCd = 0;
+    pl.x = pl.spawnX;
+    pl.y = pl.spawnY;
+    pl.vx = 0;
+    pl.vy = 0;
+    pl.movementLocked = false;
+    this.deathRecap = null;
+    this.recentCombatHits = [];
+    this.lastLifeStartedAt = this.clock;
+  }
+
+  public dismissDeathRecap(): void {
+    this.deathRecap = null;
+  }
+
   private damagePlayer(
     amount: number,
     school: string,
@@ -2171,6 +2473,8 @@ export class GameSimulation {
     sourceX?: number,
     heavy = false,
     attackerLevel = 1,
+    sourceName = 'Enemy Attack',
+    abilityName = 'Strike',
   ): void {
     const pl = this.p;
     if (pl.dead || pl.godMode) return;
@@ -2206,11 +2510,12 @@ export class GameSimulation {
       }
     }
 
+    let absorbed = 0;
     if (pl.absorb > 0 && this.clock < pl.absorbUntil) {
-      const absorbed = Math.min(pl.absorb, dmg);
+      absorbed = Math.min(pl.absorb, dmg);
       pl.absorb -= absorbed;
       dmg -= absorbed;
-      this.popDamage(pl.x, pl.y - 72, absorbed, '#73ccff', false);
+      this.popDamage(pl.x, pl.y - 72, absorbed, '#73ccff', false, 'absorb');
       if (pl.absorb <= 0.1) {
         pl.absorb = 0;
         pl.absorbVisualStyle = null;
@@ -2223,6 +2528,17 @@ export class GameSimulation {
       this.setResource(pl.resource + Number(pl.spec.resource.gain_on_damage_taken ?? 0));
     }
     pl.anim.hurt = 1.0;
+
+    if (dmg > 0.2 || absorbed > 0.2) {
+      this.recordCombatHit({
+        sourceName,
+        abilityName,
+        school,
+        amount: Math.round(dmg),
+        absorbed: Math.round(absorbed),
+        kind: 'damage',
+      });
+    }
 
     if (knockbackPx > 0 && typeof sourceX === 'number') {
       const dir = pl.x >= sourceX ? 1 : -1;
@@ -2249,6 +2565,14 @@ export class GameSimulation {
       pl.activeToggles.clear();
       pl.vx = 0;
       pl.movementLocked = true;
+      this.deathRecap = {
+        killerName: sourceName,
+        killingAbility: abilityName,
+        killingSchool: school,
+        killingAmount: Math.max(1, Math.round(dmg)),
+        survivedSec: Math.max(0, Number((this.clock - this.lastLifeStartedAt).toFixed(1))),
+        recentHits: [...this.recentCombatHits].slice(-5).reverse(),
+      };
     }
   }
 
@@ -2317,24 +2641,51 @@ export class GameSimulation {
     amount: number,
     color: string,
     crit: boolean,
+    kind: DamageNumberKind = crit ? 'crit' : 'normal',
   ): void {
     const rounded = Math.round(amount);
-    if (this.settings.damage_number_density === 'low' && !crit) return;
-    if (this.settings.damage_number_density === 'normal' && !crit && rounded < 3) return;
+    if (
+      this.settings.damage_number_density === 'low' &&
+      kind !== 'crit' &&
+      kind !== 'heal' &&
+      kind !== 'absorb'
+    ) {
+      return;
+    }
+    if (
+      this.settings.damage_number_density === 'normal' &&
+      kind === 'dot' &&
+      rounded < 3
+    ) {
+      return;
+    }
+    const text =
+      kind === 'heal'
+        ? `+${rounded}`
+        : kind === 'absorb'
+          ? `(${rounded})`
+          : String(rounded);
     this.damageNumbers.push({
       id: this.uid('dmg'),
       x,
       y,
       vx: rollRange(-55, 55, () => this.cosmeticRng.next()),
       vy: rollRange(-280, -220, () => this.cosmeticRng.next()),
-      text: String(rounded),
+      text,
       color,
       crit,
+      kind,
       age: 0,
     });
   }
 
-  private popText(x: number, y: number, text: string, color: string): void {
+  private popText(
+    x: number,
+    y: number,
+    text: string,
+    color: string,
+    kind: DamageNumberKind = 'normal',
+  ): void {
     this.damageNumbers.push({
       id: this.uid('txt'),
       x,
@@ -2344,6 +2695,7 @@ export class GameSimulation {
       text,
       color,
       crit: false,
+      kind,
       age: 0,
     });
   }
@@ -2397,6 +2749,12 @@ export class GameSimulation {
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) this.toastText = null;
+    }
+    for (let i = this.toastQueue.length - 1; i >= 0; i--) {
+      this.toastQueue[i].age += dt;
+      if (this.toastQueue[i].age >= 3.2) {
+        this.toastQueue.splice(i, 1);
+      }
     }
     if (this.p.readyFlash > 0) this.p.readyFlash = Math.max(0, this.p.readyFlash - dt);
     if (this.p.fullPulse > 0) this.p.fullPulse = Math.max(0, this.p.fullPulse - dt);
@@ -2641,19 +2999,7 @@ export class GameSimulation {
     if (pl.dead) {
       pl.respawnLeft -= delta;
       if (pl.respawnLeft <= 0) {
-        pl.dead = false;
-        pl.hp = pl.stats.max_hp;
-        this.setResource(Number(pl.spec.resource.start ?? 0));
-        pl.charges = 0;
-        pl.hpPotionCharges = 3;
-        pl.hpPotionCd = 0;
-        pl.resPotionCharges = 3;
-        pl.resPotionCd = 0;
-        pl.x = pl.spawnX;
-        pl.y = pl.spawnY;
-        pl.vx = 0;
-        pl.vy = 0;
-        pl.movementLocked = false;
+        this.triggerImmediateRespawn();
       }
       return;
     }
@@ -2919,6 +3265,8 @@ export class GameSimulation {
                 e.x,
                 false,
                 e.level,
+                e.name,
+                spell.name,
               );
             }
           }
@@ -3133,6 +3481,8 @@ export class GameSimulation {
           e.x,
           spell.heavyImpact,
           e.level,
+          e.name,
+          spell.name,
         );
       }
     }
@@ -3264,6 +3614,7 @@ export class GameSimulation {
 
       if (proj.hostile) {
         if (!pl.dead && Math.hypot(pl.x - proj.x, pl.y - 40 - proj.y) <= proj.radius + 26) {
+          const attacker = this.enemies.find((e) => e.id === proj.sourceId);
           this.damagePlayer(
             proj.damage,
             proj.school,
@@ -3271,6 +3622,8 @@ export class GameSimulation {
             proj.x,
             proj.heavyImpact,
             proj.sourceLevel ?? 1,
+            attacker?.name ?? 'Enemy Ranged',
+            proj.spellName,
           );
           this.projectiles.splice(i, 1);
           continue;
@@ -3375,7 +3728,13 @@ export class GameSimulation {
         if (dist <= 26) {
           if (l.item) {
             pl.bag.push(l.item);
-            this.popText(l.x, l.y - 18, `+ ${l.item.display_name}`, '#a8d5ff');
+            this.popText(l.x, l.y - 18, `+ ${l.item.display_name}`, rarityColor(l.item.rarity));
+            this.pushToast(
+              'loot',
+              l.item.display_name,
+              formatItemBonusText(l.item),
+              rarityColor(l.item.rarity),
+            );
           } else if (l.gold > 0) {
             pl.gold += l.gold;
             this.popText(l.x, l.y - 18, `+${l.gold} GOLD`, '#d99947');
@@ -3649,6 +4008,97 @@ export class GameSimulation {
     return this.clock < this.p.absorbUntil ? this.p.absorb : 0;
   }
 
+  private enemyTier(e: InternalEnemy): EnemyTier {
+    if (e.archetypeId.includes('boss')) return 'boss';
+    if (e.isElite || e.kind === 'brute') return 'elite';
+    return 'normal';
+  }
+
+  private enemyDebuffs(e: InternalEnemy): EnemyDebuffSummary[] {
+    const out: EnemyDebuffSummary[] = [];
+    for (const s of e.slows) {
+      const rem = Math.max(0, s.until - this.clock);
+      if (rem <= 0) continue;
+      const eff = resolveEffect(s.effectId, this.overrides);
+      out.push({
+        id: s.effectId,
+        name: eff?.name ?? 'Slowed',
+        remaining: rem,
+        color: eff?.color ?? '#73ccff',
+      });
+    }
+    for (const d of e.dots) {
+      if (d.remaining <= 0) continue;
+      const eff = resolveEffect(d.effectId, this.overrides);
+      out.push({
+        id: d.effectId,
+        name: eff?.name ?? 'Burning',
+        remaining: d.remaining,
+        color: eff?.color ?? '#f27a2e',
+      });
+    }
+    return out;
+  }
+
+  private toEnemySnapshot(e: InternalEnemy): EnemySnapshot {
+    return {
+      id: e.id,
+      archetypeId: e.archetypeId,
+      kind: e.kind,
+      tier: this.enemyTier(e),
+      name: e.name,
+      level: e.level,
+      x: e.x,
+      y: e.y,
+      vx: e.vx,
+      vy: e.vy,
+      facing: e.facing,
+      hp: e.hp,
+      maxHp: e.maxHp,
+      dead: e.dead,
+      isElite: e.isElite,
+      isCasting: e.castLeft > 0,
+      castLabel: e.castLabel,
+      castProgress: e.castTotal > 0 ? clamp(1 - e.castLeft / e.castTotal, 0, 1) : 0,
+      aggroed: e.aggroed,
+      slowed: e.slows.length > 0,
+      burning: e.dots.length > 0,
+      debuffs: this.enemyDebuffs(e),
+      flash: e.flash,
+      gearSpec: e.gearSpec,
+      bodyTint: e.bodyTint,
+      scale: e.scale,
+      anim: e.anim,
+    };
+  }
+
+  public getFastHudTelemetry(): FastHudTelemetry {
+    const pl = this.p;
+    const readyFlashSlots: number[] = [];
+    const cooldownFracs: number[] = [];
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const tot = this.cooldownTotal(i);
+      const cd = pl.cooldowns[i] ?? 0;
+      cooldownFracs.push(tot > 0 && cd > 0 ? clamp(cd / tot, 0, 1) : 0);
+      readyFlashSlots.push(cd <= 0.001 && pl.readyFlash > 0 ? clamp(pl.readyFlash / 0.35, 0, 1) : 0);
+    }
+    const ultTot = this.ultCooldownTotal();
+    return {
+      isCasting: pl.castAbility !== null,
+      castProgress: pl.castTotal > 0 ? clamp(1 - pl.castLeft / pl.castTotal, 0, 1) : 0,
+      gcdFrac: pl.gcdLeft > 0 && pl.gcdTotal > 0 ? clamp(1 - pl.gcdLeft / pl.gcdTotal, 0, 1) : 0,
+      swingFrac: pl.swingTotal > 0 ? clamp(1 - pl.swingTimer / pl.swingTotal, 0, 1) : 0,
+      hpPotionCdFrac: pl.hpPotionCd > 0 ? clamp(pl.hpPotionCd / 15.0, 0, 1) : 0,
+      resPotionCdFrac: pl.resPotionCd > 0 ? clamp(pl.resPotionCd / 15.0, 0, 1) : 0,
+      cooldownFracs,
+      cooldownsLeft: [...pl.cooldowns],
+      ultCooldownFrac: ultTot > 0 && pl.ultCooldown > 0 ? clamp(pl.ultCooldown / ultTot, 0, 1) : 0,
+      ultCooldownLeft: pl.ultCooldown,
+      readyFlashSlots,
+      playerReadyFlash: pl.readyFlash,
+    };
+  }
+
   public getHudState(): HudState {
     const pl = this.p;
     const buffs = Object.values(pl.activeEffects)
@@ -3677,6 +4127,10 @@ export class GameSimulation {
       this.pickups.length +
       this.damageNumbers.length +
       this.vfxBursts.length;
+
+    const selectedEnemy = this.selectedTargetId
+      ? this.enemies.find((e) => e.id === this.selectedTargetId) ?? null
+      : null;
 
     const playerSnap: PlayerSnapshot = {
       id: pl.id,
@@ -3730,6 +4184,11 @@ export class GameSimulation {
       resPotionCd: pl.resPotionCd,
       resPotionCdTotal: 15.0,
       weaponName: pl.weaponName,
+      weaponKind: pl.weaponKind,
+      weaponHasShield: pl.weaponHasShield,
+      weaponHoldAngleDeg: pl.weaponHoldAngleDeg,
+      weaponGripOffset: pl.weaponGripOffset,
+      weaponVisualScale: pl.weaponVisualScale,
       weaponIsRanged: pl.weaponIsRanged,
       weaponAps: effectiveAps(pl.weaponAps, pl.stats, pl.level),
       weaponDps: this.weaponDps(),
@@ -3747,6 +4206,16 @@ export class GameSimulation {
     return {
       tick: this.tick,
       player: playerSnap,
+      selectedTargetId: selectedEnemy ? selectedEnemy.id : null,
+      targetEnemy: selectedEnemy ? this.toEnemySnapshot(selectedEnemy) : null,
+      deathRecap: this.deathRecap ? structuredClone(this.deathRecap) : null,
+      toasts: this.toastQueue.map(({ id, kind, title, subtitle, color }) => ({
+        id,
+        kind,
+        title,
+        subtitle,
+        color,
+      })),
       cameraX: this.cameraX,
       shakeOffsetX: this.shakeOffsetX,
       shakeOffsetY: this.shakeOffsetY,
@@ -3771,6 +4240,8 @@ export class GameSimulation {
       facing: 1 | -1;
       specId: string;
       gearTier: number;
+      weaponKind: PlayerSnapshot['weaponKind'];
+      weaponHasShield: boolean;
       dead: boolean;
       hurtFlash: number;
       anim: AnimState;
@@ -3788,6 +4259,7 @@ export class GameSimulation {
       absorbVisualStyle: 'frost_bubble' | 'arcane_ward' | null;
       blazingTrailActive: boolean;
     };
+    selectedTargetId: string | null;
     cameraX: number;
     shakeOffsetX: number;
     shakeOffsetY: number;
@@ -3807,6 +4279,8 @@ export class GameSimulation {
         facing: pl.facing,
         specId: pl.spec.id,
         gearTier: pl.gearTier,
+        weaponKind: pl.weaponKind,
+        weaponHasShield: pl.weaponHasShield,
         dead: pl.dead,
         hurtFlash: pl.anim.hurt,
         anim: pl.anim,
@@ -3824,36 +4298,12 @@ export class GameSimulation {
         absorbVisualStyle: this.absorbRemaining() > 0 ? pl.absorbVisualStyle : null,
         blazingTrailActive: pl.activeToggles.has('spell_blazing_trail'),
       },
+      selectedTargetId: this.selectedTargetId,
       cameraX: this.cameraX,
       shakeOffsetX: this.shakeOffsetX,
       shakeOffsetY: this.shakeOffsetY,
       shakeRot: this.shakeRot,
-      enemies: this.enemies.map((e) => ({
-        id: e.id,
-        archetypeId: e.archetypeId,
-        kind: e.kind,
-        name: e.name,
-        x: e.x,
-        y: e.y,
-        vx: e.vx,
-        vy: e.vy,
-        facing: e.facing,
-        hp: e.hp,
-        maxHp: e.maxHp,
-        dead: e.dead,
-        isElite: e.isElite,
-        isCasting: e.castLeft > 0,
-        castLabel: e.castLabel,
-        castProgress: e.castTotal > 0 ? clamp(1 - e.castLeft / e.castTotal, 0, 1) : 0,
-        aggroed: e.aggroed,
-        slowed: e.slows.length > 0,
-        burning: e.dots.length > 0,
-        flash: e.flash,
-        gearSpec: e.gearSpec,
-        bodyTint: e.bodyTint,
-        scale: e.scale,
-        anim: e.anim,
-      })),
+      enemies: this.enemies.map((e) => this.toEnemySnapshot(e)),
       projectiles: this.projectiles.map((p) => ({
         id: p.id,
         x: p.x,
@@ -3888,7 +4338,13 @@ export class GameSimulation {
         text: d.text,
         color: d.color,
         crit: d.crit,
-        scale: d.crit ? lerp(1.5, 1.0, clamp(d.age / 0.16, 0, 1)) : 1.0,
+        kind: d.kind,
+        scale:
+          d.kind === 'crit'
+            ? lerp(1.55, 1.05, clamp(d.age / 0.16, 0, 1))
+            : d.kind === 'dot'
+              ? 0.86
+              : 1.0,
         alpha: 1 - Math.pow(clamp((d.age / 0.78 - 0.55) / 0.45, 0, 1), 2),
       })),
       vfxBursts: this.vfxBursts.map((b) => ({

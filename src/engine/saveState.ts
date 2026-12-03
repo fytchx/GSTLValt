@@ -11,6 +11,7 @@ export function createDefaultSave(): SavePayloadV1 {
     gold: 0,
     equipped: {},
     bag: [],
+    customLoadouts: {},
     overrides: createEmptyOverrides(),
   };
 }
@@ -30,6 +31,10 @@ export function loadSaveState(): SavePayloadV1 {
       gold: typeof parsed.gold === 'number' && Number.isFinite(parsed.gold) ? Math.max(0, Math.round(parsed.gold)) : 0,
       equipped: (parsed.equipped ?? {}) as Partial<Record<LootSlot, ItemInstance>>,
       bag: Array.isArray(parsed.bag) ? (parsed.bag as ItemInstance[]) : [],
+      customLoadouts:
+        parsed.customLoadouts && typeof parsed.customLoadouts === 'object'
+          ? (parsed.customLoadouts as Record<string, string[]>)
+          : {},
       overrides: cloneOverrides(parsed.overrides as Partial<OverrideStore>),
     };
   } catch {

@@ -32,6 +32,7 @@ export function evaluateJoystick(
   dy: number,
   maxOffset: number,
   fullSpeedAt = DEFAULT_FULL_SPEED_AT,
+  deadzone = TINY_DEADZONE,
 ): JoystickEvaluation {
   if (maxOffset <= 0) {
     return { axisX: 0, rawX: 0, rawY: 0, jumpHeld: false, dropHeld: false };
@@ -47,17 +48,18 @@ export function evaluateJoystick(
     length = 1.0;
   }
 
-  if (length <= TINY_DEADZONE) {
+  const dz = Math.max(0, Math.min(0.35, deadzone));
+  if (length <= dz) {
     return { axisX: 0, rawX: 0, rawY: 0, jumpHeld: false, dropHeld: false };
   }
 
-  const rampCap = Math.max(fullSpeedAt, TINY_DEADZONE + 0.001);
+  const rampCap = Math.max(fullSpeedAt, dz + 0.001);
   // Radial pull magnitude drives the 0..10% -> 0..100% speed ramp so diagonal
   // upward jumps keep full horizontal speed instead of dropping to cos(45deg).
   const speedRatio = length >= rampCap ? 1.0 : clamp(length / rampCap, 0, 1);
 
   let axisX = 0;
-  if (Math.abs(rawX) > TINY_DEADZONE) {
+  if (Math.abs(rawX) > dz) {
     axisX = Math.sign(rawX) * speedRatio;
   }
 

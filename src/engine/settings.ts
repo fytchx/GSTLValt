@@ -1,13 +1,48 @@
-import type { SettingOptionDef, SettingsState } from '../types/game';
+import type {
+  HudGroupId,
+  HudGroupLayout,
+  HudLayoutMap,
+  SettingOptionDef,
+  SettingsState,
+} from '../types/game';
 import { clamp } from './combatMath';
 
-const STORAGE_KEY = 'dstlv_settings_v1';
+const STORAGE_KEY = 'dstlv_settings_v2';
+
+export const HUD_GROUP_LABELS: Record<HudGroupId, string> = {
+  hud_strip: 'HUD Strip',
+  joystick_zone: 'Joystick Zone',
+  stats: 'Stats Readout',
+  ability_grid: 'Ability Grid',
+  ultimate: 'Ultimate (Apotheosis)',
+  navigation: 'Navigation Row',
+};
+
+export const HUD_GROUP_ORDER: HudGroupId[] = [
+  'hud_strip',
+  'joystick_zone',
+  'stats',
+  'ability_grid',
+  'ultimate',
+  'navigation',
+];
+
+export function defaultHudLayout(): HudLayoutMap {
+  return {
+    hud_strip: { x: 0, y: 0, scale: 1, spacing: 8, opacity: 1, z: 22 },
+    joystick_zone: { x: 0, y: 0, scale: 1, spacing: 8, opacity: 0.75, z: 20 },
+    stats: { x: 0, y: 0, scale: 1, spacing: 4, opacity: 0.52, z: 12 },
+    ability_grid: { x: 0, y: 0, scale: 1, spacing: 6, opacity: 1, z: 25 },
+    ultimate: { x: 0, y: 0, scale: 1, spacing: 6, opacity: 1, z: 26 },
+    navigation: { x: 0, y: 0, scale: 1, spacing: 6, opacity: 1, z: 27 },
+  };
+}
 
 export const SETTING_SECTIONS: SettingOptionDef['section'][] = [
   'Controls',
   'Interface',
-  'Audio',
   'Performance',
+  'Audio',
   'Developer',
 ];
 
@@ -38,22 +73,33 @@ export const SETTING_OPTIONS: SettingOptionDef[] = [
     section: 'Controls',
     label: 'Joystick radius',
     type: 'range',
-    min: 56,
-    max: 128,
-    step: 4,
+    min: 44,
+    max: 96,
+    step: 2,
     format: 'px',
     default: 84,
   },
   {
     id: 'full_speed_at',
     section: 'Controls',
-    label: 'Full speed at',
+    label: 'Full-speed threshold',
     type: 'range',
     min: 0.05,
     max: 0.40,
     step: 0.01,
     format: 'pct',
     default: 0.10,
+  },
+  {
+    id: 'joystick_deadzone',
+    section: 'Controls',
+    label: 'Joystick deadzone',
+    type: 'range',
+    min: 0.0,
+    max: 0.20,
+    step: 0.01,
+    format: 'pct',
+    default: 0.02,
   },
   {
     id: 'pad_size',
@@ -116,35 +162,6 @@ export const SETTING_OPTIONS: SettingOptionDef[] = [
     type: 'toggle',
     default: false,
   },
-  {
-    id: 'damage_number_density',
-    section: 'Interface',
-    label: 'Damage numbers',
-    type: 'choice',
-    choices: ['Low', 'Normal', 'High'],
-    values: ['low', 'normal', 'high'],
-    default: 'normal',
-  },
-
-  // Audio
-  {
-    id: 'master_muted',
-    section: 'Audio',
-    label: 'Mute audio cues',
-    type: 'toggle',
-    default: false,
-  },
-  {
-    id: 'cue_volume',
-    section: 'Audio',
-    label: 'Cue volume',
-    type: 'range',
-    min: 0,
-    max: 1,
-    step: 0.05,
-    format: 'pct',
-    default: 0.75,
-  },
 
   // Performance
   {
@@ -174,6 +191,35 @@ export const SETTING_OPTIONS: SettingOptionDef[] = [
     values: [32, 64, 128],
     default: 64,
   },
+  {
+    id: 'damage_number_density',
+    section: 'Performance',
+    label: 'Damage number density',
+    type: 'choice',
+    choices: ['Low', 'Normal', 'High'],
+    values: ['low', 'normal', 'high'],
+    default: 'normal',
+  },
+
+  // Audio
+  {
+    id: 'master_muted',
+    section: 'Audio',
+    label: 'Mute audio cues',
+    type: 'toggle',
+    default: false,
+  },
+  {
+    id: 'cue_volume',
+    section: 'Audio',
+    label: 'Cue volume',
+    type: 'range',
+    min: 0,
+    max: 1,
+    step: 0.05,
+    format: 'pct',
+    default: 0.75,
+  },
 
   // Developer
   {
@@ -186,7 +232,7 @@ export const SETTING_OPTIONS: SettingOptionDef[] = [
   {
     id: 'tuning_panel',
     section: 'Developer',
-    label: 'Dev tool button',
+    label: 'Dev Inspector button',
     type: 'toggle',
     default: true,
   },
@@ -197,7 +243,23 @@ export function defaultSettings(): SettingsState {
   for (const opt of SETTING_OPTIONS) {
     state[opt.id] = opt.default;
   }
+  state.hud_layout = defaultHudLayout();
   return state as unknown as SettingsState;
+}
+
+function coerceHudGroup(
+  raw: Partial<HudGroupLayout> | undefined,
+  fallback: HudGroupLayout,
+): HudGroupLayout {
+  if (!raw || typeof raw !== 'object') return { ...fallback };
+  return {
+    x: clamp(Number(raw.x ?? fallback.x) || 0, -120, 120),
+    y: clamp(Number(raw.y ?? fallback.y) || 0, -120, 120),
+    scale: clamp(Number(raw.scale ?? fallback.scale) || 1, 0.7, 1.35),
+    spacing: clamp(Number(raw.spacing ?? fallback.spacing) || 0, 0, 20),
+    opacity: clamp(Number(raw.opacity ?? fallback.opacity) || 1, 0.2, 1),
+    z: Math.round(clamp(Number(raw.z ?? fallback.z) || 1, 1, 40)),
+  };
 }
 
 function coerceOption(opt: SettingOptionDef, raw: unknown): string | number | boolean {
@@ -224,7 +286,7 @@ export function loadSettings(): SettingsState {
   try {
     const storage = window.localStorage;
     if (!storage) return base;
-    const raw = storage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY) ?? storage.getItem('dstlv_settings_v1');
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const next: Record<string, unknown> = { ...base };
@@ -233,6 +295,13 @@ export function loadSettings(): SettingsState {
         next[opt.id] = coerceOption(opt, parsed[opt.id]);
       }
     }
+    const baseLayout = defaultHudLayout();
+    const rawLayout = (parsed.hud_layout ?? {}) as Partial<Record<HudGroupId, Partial<HudGroupLayout>>>;
+    const mergedLayout = {} as HudLayoutMap;
+    for (const id of HUD_GROUP_ORDER) {
+      mergedLayout[id] = coerceHudGroup(rawLayout[id], baseLayout[id]);
+    }
+    next.hud_layout = mergedLayout;
     return next as unknown as SettingsState;
   } catch {
     return base;

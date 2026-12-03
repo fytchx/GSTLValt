@@ -7,6 +7,7 @@ import itemsRaw from '../../data/items.json';
 import neutralBaselinesRaw from '../../data/neutral_baselines.json';
 import spellsRaw from '../../data/spells.json';
 import statsRaw from '../../data/stats.json';
+import talentsRaw from '../../data/talents.json';
 import uniquesRaw from '../../data/uniques.json';
 import vestibuleRaw from '../../data/chambers/vestibule.json';
 import type {
@@ -29,6 +30,7 @@ import type {
   SpecDefinition,
   SpellDef,
   StatDef,
+  TalentNodeDef,
   UniqueItemDef,
 } from '../types/game';
 
@@ -55,11 +57,11 @@ export const SpellRegistry: Readonly<Record<string, SpellDef>> = deepFreeze(
 );
 
 export const ItemRegistry: Readonly<Record<string, ItemTemplateDef>> = deepFreeze(
-  structuredClone(itemsRaw as Record<string, ItemTemplateDef>),
+  structuredClone(itemsRaw as unknown as Record<string, ItemTemplateDef>),
 );
 
 export const BaseItemRegistry: Readonly<Record<string, BaseItemDef>> = deepFreeze(
-  structuredClone(baseItemsRaw as Record<string, BaseItemDef>),
+  structuredClone(baseItemsRaw as unknown as Record<string, BaseItemDef>),
 );
 
 export const AffixRegistry: Readonly<Record<string, AffixDef>> = deepFreeze(
@@ -75,12 +77,16 @@ export const EnemyRegistry: Readonly<Record<string, EnemyTemplateDef>> = deepFre
 );
 
 export const AspectRegistry: Readonly<Record<string, AspectDef>> = deepFreeze(
-  structuredClone(aspectsRaw as Record<string, AspectDef>),
+  structuredClone(aspectsRaw as unknown as Record<string, AspectDef>),
 );
 
 export const ChamberRegistry: Readonly<Record<string, ChamberBlueprint>> = deepFreeze({
   vestibule: structuredClone(vestibuleRaw as ChamberBlueprint),
 });
+
+export const TalentRegistry: Readonly<Record<string, readonly TalentNodeDef[]>> = deepFreeze(
+  structuredClone(talentsRaw as Record<string, TalentNodeDef[]>),
+);
 
 const neutralData = neutralBaselinesRaw as NeutralBaselineData;
 

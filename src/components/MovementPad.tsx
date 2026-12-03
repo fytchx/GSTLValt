@@ -4,9 +4,7 @@ import { UITokens } from '../theme/tokens';
 interface MovementPadProps {
   padSizeScale: number;
   opacity: number;
-  side: 'left' | 'right';
   haptics: boolean;
-  scaleFactor: number;
   onChange: (axisX: number, jumpHeld: boolean, active: boolean) => void;
   onJumpTrigger: () => void;
   onDropTrigger: () => void;
@@ -17,9 +15,7 @@ const ARROWS = ['↖', '↑', '↗', '←', '', '→', '↙', '↓', '↘'];
 export const MovementPad: React.FC<MovementPadProps> = ({
   padSizeScale,
   opacity,
-  side,
   haptics,
-  scaleFactor,
   onChange,
   onJumpTrigger,
   onDropTrigger,
@@ -29,19 +25,17 @@ export const MovementPad: React.FC<MovementPadProps> = ({
   const [region, setRegion] = useState<[number, number]>([1, 1]);
   const regionRef = useRef<[number, number]>([1, 1]);
 
-  const size = 400 * padSizeScale;
-  const left = side === 'right' ? 1080 - size - 24 : 24;
-  const top = 2340 - size - 24;
+  // Ensure each 3x3 cell stays comfortably >= 44px on mobile
+  const size = Math.max(134, Math.min(184, Math.round(144 * padSizeScale)));
 
   const cellAt = (clientX: number, clientY: number): [number, number] | null => {
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return null;
-    const inv = scaleFactor > 0 ? 1 / scaleFactor : 1;
-    const lx = (clientX - rect.left) * inv;
-    const ly = (clientY - rect.top) * inv;
-    if (lx < 0 || ly < 0 || lx > size || ly > size) return null;
-    const cx = Math.max(0, Math.min(2, Math.floor(lx / (size / 3))));
-    const cy = Math.max(0, Math.min(2, Math.floor(ly / (size / 3))));
+    const lx = clientX - rect.left;
+    const ly = clientY - rect.top;
+    if (lx < 0 || ly < 0 || lx > rect.width || ly > rect.height) return null;
+    const cx = Math.max(0, Math.min(2, Math.floor(lx / (rect.width / 3))));
+    const cy = Math.max(0, Math.min(2, Math.floor(ly / (rect.height / 3))));
     return [cx, cy];
   };
 
@@ -74,65 +68,74 @@ export const MovementPad: React.FC<MovementPadProps> = ({
 
   return (
     <div
-      ref={ref}
-      onPointerDown={(e) => {
-        if (pointerIdRef.current !== null) return;
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        pointerIdRef.current = e.pointerId;
-        const c = cellAt(e.clientX, e.clientY);
-        if (c) applyCell(c);
-      }}
-      onPointerMove={(e) => {
-        if (pointerIdRef.current !== e.pointerId) return;
-        const c = cellAt(e.clientX, e.clientY);
-        if (c) applyCell(c);
-        else release();
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
       style={{
-        position: 'absolute',
-        left,
-        top,
-        width: size,
-        height: size,
-        opacity,
-        backgroundColor: 'rgba(10, 13, 18, 0.35)',
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, 1fr)',
-        gridTemplateRows: 'repeat(3, 1fr)',
-        border: `2px solid rgba(158, 173, 209, 0.22)`,
-        touchAction: 'none',
-        userSelect: 'none',
-        cursor: 'pointer',
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
       }}
-      aria-label="Eight-way Movement Pad"
     >
-      {ARROWS.map((arrow, idx) => {
-        const cx = idx % 3;
-        const cy = Math.floor(idx / 3);
-        const isActive = region[0] === cx && region[1] === cy && !(cx === 1 && cy === 1);
-        return (
-          <div
-            key={idx}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRight: cx < 2 ? '2px solid rgba(158, 173, 209, 0.22)' : 'none',
-              borderBottom: cy < 2 ? '2px solid rgba(158, 173, 209, 0.22)' : 'none',
-              backgroundColor: isActive ? 'rgba(217, 153, 71, 0.30)' : 'transparent',
-              color: isActive ? UITokens.ACCENT : 'rgba(204, 214, 235, 0.55)',
-              fontSize: 24,
-              fontWeight: 700,
-              pointerEvents: 'none',
-            }}
-          >
-            {arrow}
-          </div>
-        );
-      })}
+      <div
+        ref={ref}
+        onPointerDown={(e) => {
+          if (pointerIdRef.current !== null) return;
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pointerIdRef.current = e.pointerId;
+          const c = cellAt(e.clientX, e.clientY);
+          if (c) applyCell(c);
+        }}
+        onPointerMove={(e) => {
+          if (pointerIdRef.current !== e.pointerId) return;
+          const c = cellAt(e.clientX, e.clientY);
+          if (c) applyCell(c);
+          else release();
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        style={{
+          width: size,
+          height: size,
+          opacity,
+          backgroundColor: 'rgba(10, 13, 18, 0.42)',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateRows: 'repeat(3, 1fr)',
+          border: '1.5px solid rgba(184, 138, 82, 0.36)',
+          borderRadius: 10,
+          touchAction: 'none',
+          userSelect: 'none',
+          cursor: 'pointer',
+          overflow: 'hidden',
+        }}
+        aria-label="Eight-way Movement Pad"
+      >
+        {ARROWS.map((arrow, idx) => {
+          const cx = idx % 3;
+          const cy = Math.floor(idx / 3);
+          const isActive = region[0] === cx && region[1] === cy && !(cx === 1 && cy === 1);
+          return (
+            <div
+              key={idx}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRight: cx < 2 ? '1px solid rgba(158, 173, 209, 0.22)' : 'none',
+                borderBottom: cy < 2 ? '1px solid rgba(158, 173, 209, 0.22)' : 'none',
+                backgroundColor: isActive ? 'rgba(217, 153, 71, 0.30)' : 'transparent',
+                color: isActive ? UITokens.ACCENT : 'rgba(204, 214, 235, 0.65)',
+                fontSize: 16,
+                fontWeight: 700,
+                pointerEvents: 'none',
+              }}
+            >
+              {arrow}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };

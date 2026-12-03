@@ -59,7 +59,7 @@ const numCellStyle: React.CSSProperties = {
 
 const headerCellStyle: React.CSSProperties = {
   textAlign: 'right',
-  fontSize: 10,
+  fontSize: UITokens.FONT_SMALL,
   fontWeight: 700,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
@@ -255,7 +255,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
         <div
           style={{
             padding: '6px 10px',
-            fontSize: 11,
+            fontSize: UITokens.FONT_SMALL,
             fontWeight: 700,
             color: UITokens.ACCENT,
             borderBottom: '1px solid rgba(66, 70, 84, 0.45)',
@@ -348,7 +348,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
             border: '1px solid rgba(66, 70, 84, 0.55)',
             borderRadius: 6,
             backgroundColor: 'rgba(14, 16, 22, 0.85)',
@@ -365,10 +365,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
               key={k}
               style={{
                 padding: '7px 10px',
-                borderRight: i < 4 ? '1px solid rgba(66, 70, 84, 0.35)' : 'none',
+                borderBottom: i < 4 ? '1px solid rgba(66, 70, 84, 0.35)' : 'none',
               }}
             >
-              <div style={{ fontSize: 10, color: UITokens.TEXT_MUTED, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, textTransform: 'uppercase' }}>
                 {k}
               </div>
               <div
@@ -397,14 +397,16 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: 8,
+            overflowX: 'auto',
           }}
         >
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: '105px 1fr 70px 1fr 70px',
+              minWidth: 460,
               gap: 10,
-              fontSize: 10,
+              fontSize: UITokens.FONT_SMALL,
               fontWeight: 700,
               textTransform: 'uppercase',
               color: UITokens.TEXT_MUTED,
@@ -431,9 +433,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '105px 1fr 70px 1fr 70px',
+                  minWidth: 460,
                   gap: 10,
                   alignItems: 'center',
-                  fontSize: 12,
+                  fontSize: UITokens.FONT_SMALL,
                 }}
               >
                 <span style={{ fontWeight: 700, color: UITokens.TEXT }}>{w.label}</span>
@@ -563,10 +566,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
               type="button"
               onClick={() => setMode(id)}
               style={{
-                height: 30,
+                minHeight: UITokens.TOUCH_MIN,
                 padding: '0 10px',
                 borderRadius: 5,
-                fontSize: 11,
+                fontSize: UITokens.FONT_SMALL,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 cursor: 'pointer',
@@ -586,10 +589,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             value={mode === 'weights' && classChoice === 'all' ? 'warrior' : classChoice}
             onChange={(e) => setClassChoice(e.target.value as ClassChoice)}
             style={{
-              height: 30,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 8px',
               borderRadius: 5,
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               backgroundColor: 'rgba(12, 14, 19, 0.9)',
               color: UITokens.TEXT,
               border: `1px solid ${UITokens.BORDER}`,
@@ -609,10 +612,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             value={enemyArchetype}
             onChange={(e) => setEnemyArchetype(e.target.value as EnemyArchetypeId)}
             style={{
-              height: 30,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 8px',
               borderRadius: 5,
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               backgroundColor: 'rgba(12, 14, 19, 0.9)',
               color: UITokens.TEXT,
               border: `1px solid ${UITokens.BORDER}`,
@@ -632,7 +635,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
-                fontSize: 11,
+                fontSize: UITokens.FONT_SMALL,
                 color: UITokens.TEXT_MUTED,
               }}
             >
@@ -646,11 +649,11 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
                   setLevel(Math.max(1, Math.min(50, Number(e.target.value) || 1)))
                 }
                 style={{
-                  width: 50,
-                  height: 30,
+                  width: 54,
+                  minHeight: UITokens.TOUCH_MIN,
                   padding: '0 6px',
                   borderRadius: 5,
-                  fontSize: 12,
+                  fontSize: UITokens.FONT_SMALL,
                   fontFamily: 'monospace',
                   backgroundColor: 'rgba(12, 14, 19, 0.9)',
                   color: UITokens.TEXT,
@@ -666,10 +669,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             value={iterations}
             onChange={(e) => setIterations(Number(e.target.value))}
             style={{
-              height: 30,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 8px',
               borderRadius: 5,
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               fontFamily: 'monospace',
               backgroundColor: 'rgba(12, 14, 19, 0.9)',
               color: UITokens.TEXT,
@@ -689,7 +692,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: 4,
-              fontSize: 11,
+              fontSize: UITokens.FONT_SMALL,
               color: UITokens.TEXT_MUTED,
             }}
           >
@@ -699,11 +702,11 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
               value={seed}
               onChange={(e) => setSeed(Number(e.target.value) || 1)}
               style={{
-                width: 82,
-                height: 30,
+                width: 88,
+                minHeight: UITokens.TOUCH_MIN,
                 padding: '0 6px',
                 borderRadius: 5,
-                fontSize: 11,
+                fontSize: UITokens.FONT_SMALL,
                 fontFamily: 'monospace',
                 backgroundColor: 'rgba(12, 14, 19, 0.9)',
                 color: UITokens.TEXT,
@@ -718,10 +721,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             value={gearMode}
             onChange={(e) => setGearMode(e.target.value as GearLoadoutMode)}
             style={{
-              height: 30,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 8px',
               borderRadius: 5,
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               backgroundColor: 'rgba(12, 14, 19, 0.9)',
               color: gearMode === 'neutral' ? UITokens.TEXT : UITokens.ACCENT,
               border: `1px solid ${gearMode === 'neutral' ? UITokens.BORDER : UITokens.ACCENT}`,
@@ -740,10 +743,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
               value={forgedRarity}
               onChange={(e) => setForgedRarity(e.target.value as LootRarity)}
               style={{
-                height: 30,
+                minHeight: UITokens.TOUCH_MIN,
                 padding: '0 8px',
                 borderRadius: 5,
-                fontSize: 12,
+                fontSize: UITokens.FONT_SMALL,
                 backgroundColor: 'rgba(12, 14, 19, 0.9)',
                 color: UITokens.TEXT,
                 border: `1px solid ${UITokens.BORDER}`,
@@ -762,8 +765,9 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 5,
-              fontSize: 11,
+              gap: 6,
+              minHeight: UITokens.TOUCH_MIN,
+              fontSize: UITokens.FONT_SMALL,
               color: activeOverridesCount > 0 ? UITokens.ACCENT : UITokens.TEXT_MUTED,
               cursor: 'pointer',
               whiteSpace: 'nowrap',
@@ -779,15 +783,15 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
         </div>
 
         {/* Right Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flexShrink: 0 }}>
           <button
             type="button"
             onClick={runSimulation}
             className="dstlv-btn"
             style={{
-              height: 30,
+              minHeight: UITokens.TOUCH_MIN,
               padding: '0 12px',
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               fontWeight: 700,
               whiteSpace: 'nowrap',
               color: '#11131a',
@@ -801,7 +805,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             type="button"
             onClick={() => void handleExport('csv')}
             className="dstlv-btn"
-            style={{ height: 30, padding: '0 10px', fontSize: 11, whiteSpace: 'nowrap' }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 10px', fontSize: UITokens.FONT_SMALL, whiteSpace: 'nowrap' }}
           >
             Export CSV
           </button>
@@ -809,7 +813,7 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
             type="button"
             onClick={() => void handleExport('json')}
             className="dstlv-btn"
-            style={{ height: 30, padding: '0 10px', fontSize: 11, whiteSpace: 'nowrap' }}
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 10px', fontSize: UITokens.FONT_SMALL, whiteSpace: 'nowrap' }}
           >
             Export JSON
           </button>
@@ -892,9 +896,9 @@ const EmptyBenchmarkState: React.FC<{
       onClick={onRun}
       className="dstlv-btn"
       style={{
-        height: 32,
+        minHeight: UITokens.TOUCH_MIN,
         padding: '0 14px',
-        fontSize: 12,
+        fontSize: UITokens.FONT_SMALL,
         fontWeight: 700,
         color: '#11131a',
         backgroundColor: UITokens.ACCENT,

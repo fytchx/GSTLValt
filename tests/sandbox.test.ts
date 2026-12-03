@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { armorMitigation, CRIT_MULTIPLIER } from '../src/engine/combatMath';
+import { computeWeaponPoseTransform, playTemplate } from '../src/engine/animator';
+import { armorMitigation, CRIT_MULTIPLIER, TILE } from '../src/engine/combatMath';
+import { evaluateJoystick } from '../src/engine/joystickMath';
 import {
   filterEligibleAffixes,
   forgeModularItem,
@@ -13,6 +15,7 @@ import {
   ItemRegistry,
   resolveSpell,
   SpellRegistry,
+  TalentRegistry,
   UniqueRegistry,
 } from '../src/engine/registry';
 import { defaultSettings } from '../src/engine/settings';
@@ -227,6 +230,120 @@ runTest('all 6 enemy archetypes spawn cleanly and 10-slot equipment + procs accu
   const dps = sim.getDpsMetrics();
   assert.ok(dps.totalDamage > 0);
   assert.ok(dps.breakdown.length > 0);
+});
+
+runTest('weapon visualScale, holdAngle, and gripOffset do NOT change hit range or damage', () => {
+  const simSmall = new GameSimulation(defaultSettings(), undefined, 0x3333);
+  const simGiant = new GameSimulation(defaultSettings(), undefined, 0x3333);
+  simSmall.setSpec('guardian');
+  simGiant.setSpec('guardian');
+
+  // Verify rest pose reflects weapon holdAngle & visualScale cleanly
+  const restSnap = simSmall.getHudState().player;
+  assert.equal(restSnap.weaponKind, 'sword');
+  assert.ok(Math.abs(restSnap.weaponHoldAngleDeg - 35) < 0.01);
+  assert.ok(restSnap.weaponVisualScale >= 1.3 && restSnap.weaponVisualScale <= 1.6);
+
+  // Check attack animation computes additive offsets from rest pose
+  const tfIdle = computeWeaponPoseTransform(restSnap.anim);
+  assert.ok(Math.abs(tfIdle.weaponWorldAngleRad - (35 * Math.PI) / 180) < 0.08);
+  playTemplate(restSnap.anim, 'slash_quick', 1.0, false);
+  const tfAttackStart = computeWeaponPoseTransform(restSnap.anim);
+  assert.notEqual(tfAttackStart.weaponWorldAngleRad, tfIdle.weaponWorldAngleRad);
+
+  // Override visualScale enormously on simGiant's equipped sword
+  const smallSword = forgeModularItem({
+    slot: 'main_hand',
+    baseItemId: 'base_longsword',
+    iLevel: 10,
+    rarity: 'rare',
+    seed: 101,
+  });
+  const hugeVisualSword = structuredClone(smallSword);
+  hugeVisualSword.statOverrides = { visualScale: 3.5, holdAngle: 80 };
+
+  simSmall.bag.push(smallSword);
+  simSmall.equipItem(smallSword);
+  simGiant.bag.push(hugeVisualSword);
+  simGiant.equipItem(hugeVisualSword);
+
+  // Position dummy slightly outside 2.0-tile sword melee range (2.0 * 64 = 128px)
+  const dummySmall = simSmall.enemies.find((e) => e.archetypeId === 'enemy_training_dummy')!;
+  const dummyGiant = simGiant.enemies.find((e) => e.archetypeId === 'enemy_training_dummy')!;
+  const outOfRangeX = simSmall.px + 2.0 * TILE + 24;
+  dummySmall.x = outOfRangeX;
+  dummyGiant.x = outOfRangeX;
+  dummySmall.y = simSmall.py;
+  dummyGiant.y = simGiant.py;
+
+  // Neither should hit out of range regardless of oversized weapon visuals
+  assert.equal(simSmall.tryActivate(0), false, 'normal sword cannot hit out of range');
+  assert.equal(simGiant.tryActivate(0), false, 'oversized visual weapon cannot extend hit range');
+
+  // Inside range, identical combat stats deal identical Heroic Strike damage
+  dummySmall.x = simSmall.px + 60;
+  dummyGiant.x = simGiant.px + 60;
+  assert.equal(simSmall.tryActivate(0), true);
+  assert.equal(simGiant.tryActivate(0), true);
+  for (let i = 0; i < 60; i++) {
+    simSmall.step(1 / 60);
+    simGiant.step(1 / 60);
+  }
+  assert.equal(
+    Math.round(simSmall.getDpsMetrics().totalDamage * 100),
+    Math.round(simGiant.getDpsMetrics().totalDamage * 100),
+  );
+});
+
+runTest('Wave 1 features: talents registry, customLoadouts, salvageItem, deadzone, deathRecap', () => {
+  assert.ok((TalentRegistry.guardian?.length ?? 0) >= 5);
+  assert.ok((TalentRegistry.fire?.length ?? 0) >= 5);
+
+  // Joystick deadzone filters micro jitter
+  const dz = evaluateJoystick(4, 0, 50, 0.1, 0.15);
+  assert.equal(dz.axisX, 0);
+
+  const sim = new GameSimulation(defaultSettings(), undefined, 0x4444);
+  sim.setSpec('guardian');
+  const pool = sim.getClassSpellPool();
+  const lockedShout = pool.find((e) => e.spellId === 'spell_battle_shout');
+  assert.equal(lockedShout?.unlocked, false);
+  assert.equal(lockedShout?.requirement, 'Requires Level 3');
+
+  // Swap unlocked spell into slot 0 and persist via save payload
+  assert.equal(sim.setActiveSlotSpell(0, 'spell_cleave'), true);
+  const saved = sim.exportSaveState();
+  assert.equal(saved.customLoadouts?.guardian?.[0], 'spell_cleave');
+
+  const sim2 = new GameSimulation(defaultSettings(), undefined, 0x4444);
+  sim2.hydrateSaveState(saved);
+  assert.equal(sim2.abilityAt(0)?.spellId, 'spell_cleave');
+
+  // Salvage grants gold and removes item from bag
+  const bagItem = forgeModularItem({ slot: 'ring_1', baseItemId: 'base_iron_band', iLevel: 5, rarity: 'rare', seed: 12 });
+  sim.bag.push(bagItem);
+  const goldBefore = sim.gold;
+  const gained = sim.salvageItem(bagItem.id);
+  assert.ok(gained > 0);
+  assert.equal(sim.gold, goldBefore + gained);
+
+  // Death recap records killing blow from live enemy hit and supports immediate respawn
+  sim.godMode = false;
+  sim.spawnArchetype('enemy_vault_brute');
+  const brute = sim.enemies.find((e) => e.archetypeId === 'enemy_vault_brute' && !e.dead)!;
+  brute.x = sim.px + 30;
+  brute.y = sim.py;
+  brute.aggroed = true;
+  sim.hp = 5;
+  for (let i = 0; i < 240 && !sim.getHudState().player.isDead; i++) {
+    sim.step(1 / 60);
+  }
+  const hudDead = sim.getHudState();
+  assert.equal(hudDead.player.isDead, true);
+  assert.ok(hudDead.deathRecap !== null);
+  assert.ok(hudDead.deathRecap.killingAmount > 0);
+  sim.triggerImmediateRespawn();
+  assert.equal(sim.getHudState().player.isDead, false);
 });
 
 console.log('ALL SANDBOX TESTS PASSED');

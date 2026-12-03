@@ -89,7 +89,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
       {/* Top Selectors */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: UITokens.TEXT_MUTED }}>Slot</span>
+          <span style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.TEXT_MUTED }}>Slot</span>
           <select
             value={slot}
             onChange={(e) => {
@@ -101,13 +101,13 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
               setUniqueId(firstUniq?.id ?? '');
             }}
             style={{
-              height: 34,
+              minHeight: UITokens.TOUCH_MIN,
               backgroundColor: 'rgba(18, 20, 27, 0.92)',
               border: `1px solid ${UITokens.BORDER}`,
               borderRadius: 6,
               color: UITokens.TEXT,
               padding: '0 8px',
-              fontSize: 12,
+              fontSize: UITokens.FONT_SMALL,
               fontWeight: 700,
             }}
           >
@@ -120,7 +120,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
         </label>
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: UITokens.TEXT_MUTED }}>
+          <span style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.TEXT_MUTED }}>
             {rarity === 'unique' ? 'Unique Blueprint' : 'Base Item'}
           </span>
           {rarity === 'unique' ? (
@@ -128,13 +128,13 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
               value={activeUniqueId}
               onChange={(e) => setUniqueId(e.target.value)}
               style={{
-                height: 34,
+                minHeight: UITokens.TOUCH_MIN,
                 backgroundColor: 'rgba(18, 20, 27, 0.92)',
                 border: `1px solid #ff8b3d`,
                 borderRadius: 6,
                 color: '#ff8b3d',
                 padding: '0 8px',
-                fontSize: 12,
+                fontSize: UITokens.FONT_SMALL,
                 fontWeight: 700,
               }}
             >
@@ -149,13 +149,13 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
               value={activeBaseId}
               onChange={(e) => setBaseItemId(e.target.value)}
               style={{
-                height: 34,
+                minHeight: UITokens.TOUCH_MIN,
                 backgroundColor: 'rgba(18, 20, 27, 0.92)',
                 border: `1px solid ${UITokens.BORDER}`,
                 borderRadius: 6,
                 color: UITokens.TEXT,
                 padding: '0 8px',
-                fontSize: 12,
+                fontSize: UITokens.FONT_SMALL,
                 fontWeight: 700,
               }}
             >
@@ -170,7 +170,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
       </div>
 
       {/* Rarity Buttons */}
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {RARITIES.map((r) => {
           const active = rarity === r;
           const rCol = rarityColor(r);
@@ -180,10 +180,10 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
               type="button"
               onClick={() => setRarity(r)}
               style={{
-                flex: 1,
-                height: 30,
+                flex: '1 1 56px',
+                minHeight: UITokens.TOUCH_MIN,
                 borderRadius: 6,
-                fontSize: 11,
+                fontSize: UITokens.FONT_SMALL,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 backgroundColor: active ? 'rgba(217, 153, 71, 0.16)' : 'rgba(24, 26, 34, 0.72)',
@@ -199,9 +199,9 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
       </div>
 
       {/* iLevel, Seed & Hybrid-Spec Override */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr auto', gap: 8, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, color: UITokens.TEXT_MUTED }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.TEXT_MUTED }}>
             <span>Item Level</span>
             <span style={{ color: UITokens.ACCENT, fontVariantNumeric: 'tabular-nums' }}>{iLevel}</span>
           </div>
@@ -216,51 +216,50 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
           />
         </label>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: UITokens.TEXT_MUTED }}>Seed</span>
-          <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <label style={{ flex: 1, minWidth: 110, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.TEXT_MUTED }}>Seed</span>
             <input
               type="number"
               value={seed}
               onChange={(e) => setSeed(Math.max(1, Number(e.target.value) || 1))}
               style={{
                 width: '100%',
-                height: 30,
+                minHeight: UITokens.TOUCH_MIN,
                 backgroundColor: 'rgba(10, 11, 16, 0.85)',
                 border: `1px solid ${UITokens.BORDER}`,
                 borderRadius: 6,
                 color: UITokens.TEXT,
                 padding: '0 8px',
-                fontSize: 12,
+                fontSize: UITokens.FONT_SMALL,
                 fontVariantNumeric: 'tabular-nums',
               }}
             />
-            <button
-              type="button"
-              onClick={() => setSeed(Math.floor(1000 + Math.random() * 89000))}
-              className="dstlv-btn"
-              style={{ height: 30, padding: '0 8px', fontSize: 11, whiteSpace: 'nowrap' }}
-            >
-              Reroll
-            </button>
-          </div>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => setHybridOverride((v) => !v)}
-          className="dstlv-btn"
-          style={{
-            height: 30,
-            padding: '0 10px',
-            fontSize: 11,
-            whiteSpace: 'nowrap',
-            borderColor: hybridOverride ? UITokens.ACCENT : UITokens.BORDER,
-            color: hybridOverride ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-          }}
-        >
-          Hybrid: {hybridOverride ? 'ON' : 'OFF'}
-        </button>
+          </label>
+          <button
+            type="button"
+            onClick={() => setSeed(Math.floor(1000 + Math.random() * 89000))}
+            className="dstlv-btn"
+            style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, whiteSpace: 'nowrap' }}
+          >
+            Reroll
+          </button>
+          <button
+            type="button"
+            onClick={() => setHybridOverride((v) => !v)}
+            className="dstlv-btn"
+            style={{
+              minHeight: UITokens.TOUCH_MIN,
+              padding: '0 10px',
+              fontSize: UITokens.FONT_SMALL,
+              whiteSpace: 'nowrap',
+              borderColor: hybridOverride ? UITokens.ACCENT : UITokens.BORDER,
+              color: hybridOverride ? UITokens.ACCENT : UITokens.TEXT_MUTED,
+            }}
+          >
+            Hybrid: {hybridOverride ? 'ON' : 'OFF'}
+          </button>
+        </div>
       </div>
 
       {/* Live Preview Card (Single-level elevation) */}
@@ -279,14 +278,14 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
           <span style={{ fontSize: 15, fontWeight: 700, color: rarityColor(previewItem.rarity) }}>
             {previewItem.display_name}
           </span>
-          <span style={{ fontSize: 11, color: UITokens.TEXT_MUTED, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, fontVariantNumeric: 'tabular-nums' }}>
             {SLOT_LABELS[previewItem.slot]} · iLvl {previewItem.iLevel} · {rarityLabel(previewItem.rarity)}
           </span>
         </div>
 
         {/* iLevel Budget Gauge */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, color: UITokens.TEXT_MUTED, whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, whiteSpace: 'nowrap' }}>
             iLevel Budget
           </span>
           <div
@@ -306,12 +305,12 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
               }}
             />
           </div>
-          <span style={{ fontSize: 11, color: UITokens.TEXT, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT, fontVariantNumeric: 'tabular-nums' }}>
             {previewItem.budgetUsed ?? 0} / {previewItem.budgetMax ?? 0}
           </span>
         </div>
 
-        <div style={{ fontSize: 12, color: UITokens.TEXT, fontVariantNumeric: 'tabular-nums' }}>
+        <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT, fontVariantNumeric: 'tabular-nums' }}>
           {formatItemBonusText(previewItem)}
         </div>
 
@@ -323,7 +322,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  fontSize: 11,
+                  fontSize: UITokens.FONT_SMALL,
                   color: UITokens.TEXT_MUTED,
                   fontVariantNumeric: 'tabular-nums',
                 }}
@@ -340,12 +339,12 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
         )}
 
         {previewItem.uniqueHook && (
-          <div style={{ fontSize: 12, color: '#ff8b3d', borderTop: `1px solid rgba(255,139,61,0.35)`, paddingTop: 6 }}>
+          <div style={{ fontSize: UITokens.FONT_SMALL, color: '#ff8b3d', borderTop: `1px solid rgba(255,139,61,0.35)`, paddingTop: 6 }}>
             {previewItem.uniqueHook.description}
           </div>
         )}
 
-        <div style={{ fontSize: 10, color: UITokens.TEXT_DIM }}>
+        <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_DIM }}>
           Tags: {(previewItem.tags ?? []).join(' · ')} · Eligible Pool: {eligibleAffixCount} affixes
         </div>
       </div>
@@ -360,7 +359,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
             onToast(`Forged ${previewItem.display_name} to Bag.`);
           }}
           className="dstlv-btn"
-          style={{ height: 34, padding: '0 12px', fontSize: 12 }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL }}
         >
           Forge to Bag
         </button>
@@ -372,7 +371,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
             onToast(`Forged and equipped ${previewItem.display_name}.`);
           }}
           className="dstlv-btn"
-          style={{ height: 34, padding: '0 12px', fontSize: 12, color: UITokens.ACCENT, borderColor: UITokens.ACCENT }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, color: UITokens.ACCENT, borderColor: UITokens.ACCENT }}
         >
           Forge & Equip
         </button>
@@ -393,7 +392,7 @@ export const ItemForgeTab: React.FC<ItemForgeTabProps> = ({ sim, onForceRefresh,
             onToast(`Equipped 10-slot iLvl ${iLevel} ${rarityLabel(rarity)} kit for ${sim.spec.display_name}.`);
           }}
           className="dstlv-btn"
-          style={{ height: 34, padding: '0 12px', fontSize: 12, color: UITokens.READY }}
+          style={{ minHeight: UITokens.TOUCH_MIN, padding: '0 12px', fontSize: UITokens.FONT_SMALL, color: UITokens.READY }}
         >
           Equip 10-Slot iLvl {iLevel} Kit
         </button>

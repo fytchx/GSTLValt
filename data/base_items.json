@@ -16,7 +16,10 @@
       "range_tiles": 1.2,
       "damage_school": "Physical",
       "is_ranged": false,
-      "rest_angle_deg": -18,
+      "rest_angle_deg": 35,
+      "holdAngle": 35,
+      "gripOffset": [0, 0],
+      "visualScale": 1.42,
       "two_handed": false
     }
   },
@@ -39,7 +42,10 @@
       "range_tiles": 5.0,
       "damage_school": "Fire",
       "is_ranged": true,
-      "rest_angle_deg": -8,
+      "rest_angle_deg": 12,
+      "holdAngle": 12,
+      "gripOffset": [0, 4],
+      "visualScale": 1.48,
       "two_handed": true
     }
   },
@@ -60,7 +66,10 @@
       "range_tiles": 1.15,
       "damage_school": "Physical",
       "is_ranged": false,
-      "rest_angle_deg": -16,
+      "rest_angle_deg": 32,
+      "holdAngle": 32,
+      "gripOffset": [0, 0],
+      "visualScale": 1.35,
       "two_handed": false
     }
   },
@@ -73,7 +82,20 @@
     "baseArmor": 14,
     "armorPerLevel": 2.4,
     "baseWeaponDps": 2,
-    "weaponDpsPerLevel": 0.3
+    "weaponDpsPerLevel": 0.3,
+    "weaponProfile": {
+      "damage_min": 0,
+      "damage_max": 0,
+      "aps": 1.0,
+      "range_tiles": 1.0,
+      "damage_school": "Physical",
+      "is_ranged": false,
+      "rest_angle_deg": 0,
+      "holdAngle": 0,
+      "gripOffset": [0, 0],
+      "visualScale": 1.35,
+      "two_handed": false
+    }
   },
   "base_spell_tome": {
     "id": "base_spell_tome",

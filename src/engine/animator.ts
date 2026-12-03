@@ -4,19 +4,27 @@ import { clamp, lerp, moveToward } from './combatMath';
 export interface AnimTemplate {
   duration: number;
   impact: number;
+  /** Additive angular offset from weapon rest pose (radians; negative = cock back/up, positive = swing forward/down). */
   from: number;
   peak: number;
   follow: number;
 }
 
 export const ANIM_TEMPLATES: Record<string, AnimTemplate> = {
-  slash_quick: { duration: 0.26, impact: 0.45, from: 1.05, peak: -2.05, follow: 0.90 },
-  slash_wide: { duration: 0.34, impact: 0.50, from: 1.45, peak: -2.55, follow: 1.20 },
-  slam_overhead: { duration: 0.40, impact: 0.58, from: -2.30, peak: 0.55, follow: -0.25 },
-  cast_point: { duration: 0.28, impact: 0.35, from: -0.40, peak: -1.35, follow: -0.55 },
-  cast_raise: { duration: 0.30, impact: 0.40, from: -0.30, peak: -2.45, follow: -2.20 },
-  dash: { duration: 0.24, impact: 0.30, from: -0.10, peak: -1.60, follow: -1.05 },
+  slash_quick: { duration: 0.26, impact: 0.45, from: -0.95, peak: 1.45, follow: 0.45 },
+  slash_wide: { duration: 0.34, impact: 0.50, from: -1.15, peak: 1.65, follow: 0.55 },
+  slash_heavy: { duration: 0.36, impact: 0.52, from: -1.25, peak: 1.75, follow: 0.60 },
+  slam_overhead: { duration: 0.40, impact: 0.58, from: -1.35, peak: 1.85, follow: 0.40 },
+  cast_point: { duration: 0.28, impact: 0.35, from: -0.20, peak: 0.52, follow: 0.16 },
+  cast_raise: { duration: 0.30, impact: 0.40, from: -0.25, peak: 0.36, follow: 0.12 },
+  dash: { duration: 0.24, impact: 0.30, from: 0.20, peak: 0.85, follow: 0.30 },
 };
+
+export interface WeaponPoseTransform {
+  weaponWorldAngleRad: number;
+  gripOffset: [number, number];
+  visualScale: number;
+}
 
 export function createPose(): AnimPose {
   return {
@@ -25,7 +33,7 @@ export function createPose(): AnimPose {
     torsoRot: 0,
     headRot: 0,
     armLRot: 0,
-    armRRot: 0,
+    armRRot: -0.32,
     legLRot: 0,
     legRRot: 0,
     bootLRot: 0,
@@ -35,6 +43,7 @@ export function createPose(): AnimPose {
 }
 
 export function createAnimState(): AnimState {
+  const defaultHold = (35 * Math.PI) / 180;
   return {
     idleTime: 0,
     stride: 0,
@@ -57,7 +66,10 @@ export function createAnimState(): AnimState {
     abilityAnim: '',
     shootBlend: 0,
     hurt: 0,
-    restAngle: (-18 * Math.PI) / 180,
+    restAngle: defaultHold,
+    holdAngleRad: defaultHold,
+    gripOffset: [0, 0],
+    visualScale: 1.42,
     twoHanded: false,
     cloakVel: 0,
     pose: createPose(),
@@ -132,6 +144,25 @@ export function releaseCastAnim(anim: AnimState): void {
   anim.castTemplate = 'cast_raise';
 }
 
+/**
+ * Computes weapon orientation directly from rest holdAngle + additive swing/cast/movement offsets.
+ * Rest pose sits cleanly at holdAngleRad forward from vertical; attacks always offset relative to rest pose.
+ */
+export function computeWeaponPoseTransform(anim: AnimState): WeaponPoseTransform {
+  const swayOffset =
+    Math.sin(anim.idleTime * 1.7) * 0.025 * (1 - anim.runBlend) +
+    Math.sin(anim.stride) * 0.14 * anim.runBlend +
+    0.08 * anim.runBlend +
+    0.06 * anim.airBlend;
+  const castOffset = anim.castBlend * 0.18 + anim.shootBlend * 0.28;
+  const attackOffset = anim.swingAngle * anim.swingBlend;
+  return {
+    weaponWorldAngleRad: anim.holdAngleRad + swayOffset + castOffset + attackOffset,
+    gripOffset: anim.gripOffset ?? [0, 0],
+    visualScale: anim.visualScale ?? 1.4,
+  };
+}
+
 export function stepAnim(
   anim: AnimState,
   delta: number,
@@ -169,7 +200,7 @@ export function stepAnim(
     anim.shootBlend = moveToward(anim.shootBlend, 0, delta / 0.40);
   }
 
-  // Active swing / ability template progression
+  // Active swing / ability additive progression (smoothly blends back toward 0 rest offset)
   if (anim.swingBlend > 0 && anim.swingDuration > 0) {
     anim.swingElapsed += delta;
     const tImpact = anim.swingDuration * anim.swingImpact;
@@ -181,9 +212,13 @@ export function stepAnim(
       const p = clamp((anim.swingElapsed - tImpact) / Math.max(tFollow, 0.001), 0, 1);
       anim.swingAngle = lerp(anim.swingPeak, anim.swingFollow, sineEaseInOut(p));
     } else {
-      anim.swingBlend = 0;
-      anim.abilityActive = false;
-      anim.abilityAnim = '';
+      anim.swingBlend = moveToward(anim.swingBlend, 0, delta / 0.09);
+      if (anim.swingBlend <= 0.01) {
+        anim.swingBlend = 0;
+        anim.swingAngle = 0;
+        anim.abilityActive = false;
+        anim.abilityAnim = '';
+      }
     }
   }
 
@@ -217,7 +252,7 @@ export function stepAnim(
   pose.bootLRot = -pose.legLRot * 0.35;
   pose.bootRRot = -pose.legRRot * 0.35;
 
-  // Damped cape spring follower reacting to horizontal speed, jump/fall, and flutter
+  // Damped cape spring follower
   const speedDrag = clamp((vx * facing) / Math.max(maxSpeed, 1), -1.2, 1.2);
   const targetCloak =
     0.06 +
@@ -231,15 +266,18 @@ export function stepAnim(
   anim.cloakVel += cloakAccel * Math.min(delta, 0.05);
   pose.cloakRot = clamp(pose.cloakRot + anim.cloakVel * Math.min(delta, 0.05), -0.65, 0.95);
 
-  const armLBase = lerp(-Math.sin(anim.stride) * 0.55 * anim.runBlend, -0.95, anim.airBlend);
-  pose.armLRot = lerp(armLBase, -2.15, anim.guardBlend);
+  // Off-arm (Shield / Balance)
+  const armLBase = lerp(-0.18 - Math.sin(anim.stride) * 0.42 * anim.runBlend, -0.78, anim.airBlend);
+  pose.armLRot = lerp(armLBase, -1.25, anim.guardBlend);
 
-  const armRBase = lerp(Math.sin(anim.stride) * 0.5 * anim.runBlend, -0.75, anim.airBlend) + anim.restAngle;
-  pose.armRRot = lerp(armRBase, anim.swingAngle, anim.swingBlend * 0.9);
-  pose.armRRot = lerp(pose.armRRot, -2.45, anim.castBlend * 0.9);
+  // Weapon arm: held comfortably forward/ready, responding to additive swingOffset & cast
+  const armRRest = anim.twoHanded ? -0.45 : -0.32;
+  const armRStride = Math.sin(anim.stride) * 0.32 * anim.runBlend;
+  const armRAir = lerp(armRRest + armRStride, -0.72, anim.airBlend);
+  const armRSwing = armRAir + (anim.swingAngle * 0.72) * anim.swingBlend;
+  pose.armRRot = lerp(armRSwing, -1.55, anim.castBlend * 0.85) - anim.shootBlend * 0.52;
 
-  if (anim.twoHanded && anim.swingBlend < 0.5) {
-    pose.armLRot = lerp(pose.armLRot, pose.armRRot * 0.55 - 0.10, 0.75);
+  if (anim.twoHanded && anim.swingBlend < 0.4) {
+    pose.armLRot = lerp(pose.armLRot, pose.armRRot * 0.65 - 0.15, 0.65);
   }
-  pose.armRRot -= anim.shootBlend * 0.9;
 }

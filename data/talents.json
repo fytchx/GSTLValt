@@ -1,0 +1,116 @@
+{
+  "guardian": [
+    {
+      "id": "g_t1_vanguard",
+      "specId": "guardian",
+      "tier": 1,
+      "title": "Vanguard Stance",
+      "unlockLevel": 1,
+      "iconSpellId": "spell_heroic_strike",
+      "iconKind": "sword",
+      "school": "Physical",
+      "summary": "Heroic Strike and Cleave generate Rage cleanly while melee hits build Resolve tempo."
+    },
+    {
+      "id": "g_t1_aegis",
+      "specId": "guardian",
+      "tier": 1,
+      "title": "Bronze Aegis",
+      "unlockLevel": 1,
+      "iconSpellId": "spell_iron_fortress",
+      "iconKind": "shield",
+      "school": "Holy",
+      "summary": "Iron Fortress reinforces guard posture, cutting incoming damage by 40% while bracing."
+    },
+    {
+      "id": "g_t2_momentum",
+      "specId": "guardian",
+      "tier": 2,
+      "title": "Crushing Momentum",
+      "unlockLevel": 5,
+      "iconSpellId": "spell_charge",
+      "iconKind": "dash",
+      "school": "Physical",
+      "summary": "Charge closes distance across dungeon ledges and interrupts priority enemy casts."
+    },
+    {
+      "id": "g_t2_retaliation",
+      "specId": "guardian",
+      "tier": 2,
+      "title": "Crucible Counter",
+      "unlockLevel": 10,
+      "iconSpellId": "spell_slam",
+      "iconKind": "hammer",
+      "school": "Fire",
+      "summary": "Pairs with heavy armor and Unique Retaliation hooks to punish melee attackers."
+    },
+    {
+      "id": "g_t3_apotheosis",
+      "specId": "guardian",
+      "tier": 3,
+      "title": "Vanguard Apotheosis",
+      "unlockLevel": 20,
+      "iconSpellId": "spell_warrior_apotheosis",
+      "iconKind": "ult",
+      "school": "Holy",
+      "summary": "Unleashes Titan endurance, Strength amplification, and shockwave knockback."
+    }
+  ],
+  "fire": [
+    {
+      "id": "f_t1_kindle",
+      "specId": "fire",
+      "tier": 1,
+      "title": "Kindling Conduit",
+      "unlockLevel": 1,
+      "iconSpellId": "spell_scorch",
+      "iconKind": "flame",
+      "school": "Fire",
+      "summary": "Scorch weaves mobile casts while moving to build up to 3 Hot Streak Omens."
+    },
+    {
+      "id": "f_t1_ward",
+      "specId": "fire",
+      "tier": 1,
+      "title": "Frost-Glass Ward",
+      "unlockLevel": 1,
+      "iconSpellId": "spell_frost_shield",
+      "iconKind": "barrier",
+      "school": "Frost",
+      "summary": "Frost Shield surrounds you in a crystalline absorb barrier equal to 30% Max HP."
+    },
+    {
+      "id": "f_t2_instant_pyro",
+      "specId": "fire",
+      "tier": 2,
+      "title": "Flash Pyromancy",
+      "unlockLevel": 5,
+      "iconSpellId": "spell_fireball",
+      "iconKind": "fireball",
+      "school": "Fire",
+      "summary": "With Hot Streak active, Fireball launches instantly with amplified Spell Power scaling."
+    },
+    {
+      "id": "f_t2_conflagrate",
+      "specId": "fire",
+      "tier": 2,
+      "title": "Scorching Zones",
+      "unlockLevel": 10,
+      "iconSpellId": "spell_flamestrike",
+      "iconKind": "zone",
+      "school": "Fire",
+      "summary": "Flamestrike and Blast Wave control packs with sustained ground ticks and Daze slows."
+    },
+    {
+      "id": "f_t3_phoenix",
+      "specId": "fire",
+      "tier": 3,
+      "title": "Phoenix Combustion",
+      "unlockLevel": 20,
+      "iconSpellId": "spell_combustion",
+      "iconKind": "ult",
+      "school": "Fire",
+      "summary": "Ignites +20% Haste, +20% Crit Chance, and fills 3 Hot Streak Omens on Apotheosis."
+    }
+  ]
+}

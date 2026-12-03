@@ -38,7 +38,10 @@
       "range_tiles": 1.15,
       "damage_school": "Physical",
       "is_ranged": false,
-      "rest_angle_deg": -18.0,
+      "rest_angle_deg": 35.0,
+      "holdAngle": 35.0,
+      "gripOffset": [0, 0],
+      "visualScale": 1.42,
       "two_handed": false,
       "main_hand": "Sword",
       "off_hand": "Shield"
@@ -234,7 +237,10 @@
       "range_tiles": 4.5,
       "damage_school": "Fire",
       "is_ranged": true,
-      "rest_angle_deg": -8.0,
+      "rest_angle_deg": 12.0,
+      "holdAngle": 12.0,
+      "gripOffset": [0, 4],
+      "visualScale": 1.48,
       "two_handed": true,
       "main_hand": "Staff",
       "off_hand": ""

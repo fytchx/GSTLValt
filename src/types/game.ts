@@ -212,9 +212,24 @@ export interface WeaponData {
   damage_school: string;
   is_ranged: boolean;
   rest_angle_deg: number;
+  holdAngle?: number;
+  gripOffset?: [number, number];
+  visualScale?: number;
   two_handed: boolean;
   main_hand: string;
   off_hand: string;
+}
+
+export interface TalentNodeDef {
+  id: string;
+  specId: string;
+  tier: number;
+  title: string;
+  unlockLevel: number;
+  iconSpellId?: string;
+  iconKind: string;
+  school: string;
+  summary: string;
 }
 
 export interface ResourceConfig {
@@ -269,6 +284,11 @@ export interface SpecDefinition {
   passives: string[];
 }
 
+export interface GearSetBonusDef {
+  pieces: number;
+  label: string;
+}
+
 export interface GearSetData {
   name: string;
   pieces: {
@@ -277,6 +297,7 @@ export interface GearSetData {
     legs: string;
     cloak: string;
   };
+  setBonuses?: GearSetBonusDef[];
 }
 
 export interface GearTierData {
@@ -352,6 +373,9 @@ export interface BaseItemDef {
     damage_school: string;
     is_ranged: boolean;
     rest_angle_deg: number;
+    holdAngle?: number;
+    gripOffset?: [number, number];
+    visualScale?: number;
     two_handed: boolean;
   };
 }
@@ -404,6 +428,9 @@ export interface ItemTemplateDef {
     damage_school: string;
     is_ranged: boolean;
     rest_angle_deg: number;
+    holdAngle?: number;
+    gripOffset?: [number, number];
+    visualScale?: number;
     two_handed: boolean;
   };
   attachedEffectIds: string[];
@@ -552,11 +579,31 @@ export type SimEvent =
   | { type: 'cue'; cue: string }
   | { type: 'toast'; text: string };
 
+export type HudGroupId =
+  | 'hud_strip'
+  | 'joystick_zone'
+  | 'stats'
+  | 'ability_grid'
+  | 'ultimate'
+  | 'navigation';
+
+export interface HudGroupLayout {
+  x: number;
+  y: number;
+  scale: number;
+  spacing: number;
+  opacity: number;
+  z: number;
+}
+
+export type HudLayoutMap = Record<HudGroupId, HudGroupLayout>;
+
 export interface SettingsState {
   control_mode: ControlMode;
   run_speed: number;
   joystick_radius: number;
   full_speed_at: number;
+  joystick_deadzone: number;
   pad_size: number;
   pad_opacity: number;
   pad_side: PadSide;
@@ -572,6 +619,7 @@ export interface SettingsState {
   particle_cap: 32 | 64 | 128;
   perf_overlay: boolean;
   tuning_panel: boolean;
+  hud_layout: HudLayoutMap;
 }
 
 export interface SettingOptionDef {
@@ -638,6 +686,9 @@ export interface AnimState {
   shootBlend: number;
   hurt: number;
   restAngle: number;
+  holdAngleRad: number;
+  gripOffset: [number, number];
+  visualScale: number;
   twoHanded: boolean;
   cloakVel: number;
   pose: AnimPose;
@@ -693,6 +744,11 @@ export interface PlayerSnapshot {
   resPotionCd: number;
   resPotionCdTotal: number;
   weaponName: string;
+  weaponKind: 'sword' | 'staff' | 'dagger' | 'bow' | 'greatsword';
+  weaponHasShield: boolean;
+  weaponHoldAngleDeg: number;
+  weaponGripOffset: [number, number];
+  weaponVisualScale: number;
   weaponIsRanged: boolean;
   weaponAps: number;
   weaponDps: number;
@@ -707,10 +763,20 @@ export interface PlayerSnapshot {
   anim: AnimState;
 }
 
+export type EnemyTier = 'normal' | 'elite' | 'boss';
+
+export interface EnemyDebuffSummary {
+  id: string;
+  name: string;
+  remaining: number;
+  color: string;
+}
+
 export interface EnemySnapshot {
   id: string;
   archetypeId: string;
   kind: 'dummy' | 'melee' | 'ranged' | 'archer' | 'brute' | 'imp';
+  tier: EnemyTier;
   name: string;
   level?: number;
   x: number;
@@ -728,6 +794,7 @@ export interface EnemySnapshot {
   aggroed: boolean;
   slowed: boolean;
   burning: boolean;
+  debuffs: EnemyDebuffSummary[];
   flash: number;
   gearSpec: string;
   bodyTint: string;
@@ -765,6 +832,8 @@ export interface LootPickupSnapshot {
   gold: number;
 }
 
+export type DamageNumberKind = 'normal' | 'crit' | 'dot' | 'heal' | 'absorb';
+
 export interface DamageNumberSnapshot {
   id: string;
   x: number;
@@ -772,6 +841,7 @@ export interface DamageNumberSnapshot {
   text: string;
   color: string;
   crit: boolean;
+  kind: DamageNumberKind;
   scale: number;
   alpha: number;
 }
@@ -787,9 +857,56 @@ export interface VfxBurstSnapshot {
   radius?: number;
 }
 
+export interface CombatRecapHit {
+  id: string;
+  sourceName: string;
+  abilityName: string;
+  school: string;
+  amount: number;
+  absorbed: number;
+  kind: 'damage' | 'heal';
+  timeSec: number;
+}
+
+export interface DeathRecapData {
+  killerName: string;
+  killingAbility: string;
+  killingSchool: string;
+  killingAmount: number;
+  survivedSec: number;
+  recentHits: CombatRecapHit[];
+}
+
+export interface ToastEntry {
+  id: string;
+  kind: 'loot' | 'level' | 'info';
+  title: string;
+  subtitle?: string;
+  color: string;
+}
+
+export interface FastHudTelemetry {
+  isCasting: boolean;
+  castProgress: number;
+  gcdFrac: number;
+  swingFrac: number;
+  hpPotionCdFrac: number;
+  resPotionCdFrac: number;
+  cooldownFracs: number[];
+  cooldownsLeft: number[];
+  ultCooldownFrac: number;
+  ultCooldownLeft: number;
+  readyFlashSlots: number[];
+  playerReadyFlash: number;
+}
+
 export interface HudState {
   tick: number;
   player: PlayerSnapshot;
+  selectedTargetId: string | null;
+  targetEnemy: EnemySnapshot | null;
+  deathRecap: DeathRecapData | null;
+  toasts: ToastEntry[];
   cameraX: number;
   shakeOffsetX: number;
   shakeOffsetY: number;
@@ -814,6 +931,7 @@ export interface SavePayloadV1 {
   gold: number;
   equipped: Partial<Record<LootSlot, ItemInstance>>;
   bag: ItemInstance[];
+  customLoadouts?: Record<string, string[]>;
   overrides: OverrideStore;
 }
 
