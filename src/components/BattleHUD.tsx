@@ -187,6 +187,12 @@ export const BattleHUD: React.FC = () => {
     refreshHud();
   };
 
+  // Preserve the existing keyboard ultimate shortcut; the on-screen ULT remains a visual placeholder.
+  const activateUlt = () => {
+    safeSimRef.current.tryActivateUlt();
+    refreshHud();
+  };
+
   const updateCombatLayout = (group: keyof CombatLayout['groups'], patch: Partial<CombatLayout['groups'][typeof group]>) => {
     setCombatLayout((current) => {
       const next = { ...current, groups: { ...current.groups, [group]: { ...current.groups[group], ...patch } } };
@@ -268,6 +274,8 @@ export const BattleHUD: React.FC = () => {
         sim.input.keyboardDownHeld = true;
       } else if (!e.repeat && e.key >= '1' && e.key <= '6') {
         activateSlot(Number(e.key) - 1);
+      } else if (!e.repeat && (e.key === '7' || key === 'r')) {
+        activateUlt();
       } else if (!e.repeat && key === 'q') {
         sim.cycleSpec();
         setPassivesOpen(false);
