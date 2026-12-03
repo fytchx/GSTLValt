@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 16" width="232" height="16">
+  <defs>
+    <!-- Neutral Luminance Gradient (Base fill uses currentColor if inlined, or neutral mid-gray for CSS filter/blend tinting) -->
+    <linearGradient id="fill-vert" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e8e8e8"/>
+      <stop offset="22%" stop-color="#b8b8b8"/>
+      <stop offset="65%" stop-color="#7a7a7a"/>
+      <stop offset="100%" stop-color="#3d3d3d"/>
+    </linearGradient>
+    <linearGradient id="fill-sheen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.28"/>
+      <stop offset="15%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="85%" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.32"/>
+    </linearGradient>
+    <pattern id="fill-grain" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6h12M6 0v12" stroke="#ffffff" stroke-opacity="0.06" stroke-width="0.5"/>
+      <circle cx="3" cy="3" r="0.6" fill="#000000" fill-opacity="0.18"/>
+      <circle cx="9" cy="8" r="0.6" fill="#ffffff" fill-opacity="0.14"/>
+    </pattern>
+  </defs>
+  <!-- Base Neutral Fill -->
+  <rect x="0" y="0" width="232" height="16" fill="url(#fill-vert)"/>
+  <rect x="0" y="0" width="232" height="16" fill="url(#fill-sheen)"/>
+  <rect x="0" y="0" width="232" height="16" fill="url(#fill-grain)"/>
+  <!-- Top Specular Edge & Bottom Shadow -->
+  <line x1="0" y1="1" x2="232" y2="1" stroke="#ffffff" stroke-width="1" stroke-opacity="0.45"/>
+  <line x1="0" y1="15" x2="232" y2="15" stroke="#000000" stroke-width="1.2" stroke-opacity="0.55"/>
+</svg>

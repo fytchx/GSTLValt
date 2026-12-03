@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 28" width="260" height="28">
+
+  <defs>
+    <!-- Aged Gold Linear Gradients -->
+    <linearGradient id="gold-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ebd088"/>
+      <stop offset="25%" stop-color="#c49a45"/>
+      <stop offset="70%" stop-color="#876321"/>
+      <stop offset="100%" stop-color="#4a340d"/>
+    </linearGradient>
+    <linearGradient id="gold-h" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5e4312"/>
+      <stop offset="20%" stop-color="#c49a45"/>
+      <stop offset="50%" stop-color="#ebd088"/>
+      <stop offset="80%" stop-color="#c49a45"/>
+      <stop offset="100%" stop-color="#5e4312"/>
+    </linearGradient>
+    <linearGradient id="gold-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2da99"/>
+      <stop offset="35%" stop-color="#b88e3d"/>
+      <stop offset="75%" stop-color="#6e4f16"/>
+      <stop offset="100%" stop-color="#3b2808"/>
+    </linearGradient>
+    <linearGradient id="gold-glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff0bd"/>
+      <stop offset="40%" stop-color="#d9ad4e"/>
+      <stop offset="100%" stop-color="#7a5718"/>
+    </linearGradient>
+
+    <!-- Weathered Bronze Gradients -->
+    <linearGradient id="bronze-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bd9566"/>
+      <stop offset="30%" stop-color="#876138"/>
+      <stop offset="75%" stop-color="#52381c"/>
+      <stop offset="100%" stop-color="#2e1d0d"/>
+    </linearGradient>
+    <linearGradient id="bronze-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c9a273"/>
+      <stop offset="45%" stop-color="#7d5832"/>
+      <stop offset="100%" stop-color="#382410"/>
+    </linearGradient>
+
+    <!-- Dark Iron & Charcoal Stone Gradients -->
+    <linearGradient id="iron-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#292b30"/>
+      <stop offset="15%" stop-color="#1b1c20"/>
+      <stop offset="85%" stop-color="#131417"/>
+      <stop offset="100%" stop-color="#0b0c0e"/>
+    </linearGradient>
+    <linearGradient id="iron-active" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3d3424"/>
+      <stop offset="30%" stop-color="#26221b"/>
+      <stop offset="85%" stop-color="#171614"/>
+      <stop offset="100%" stop-color="#100f0d"/>
+    </linearGradient>
+    <radialGradient id="recess-bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#1d1e22" stop-opacity="0.96"/>
+      <stop offset="70%" stop-color="#121316" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0.99"/>
+    </radialGradient>
+    <radialGradient id="amber-sheen" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#e8b84b" stop-opacity="0.22"/>
+      <stop offset="70%" stop-color="#8c6218" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle Carved Stone / Leather Micro-Pattern -->
+    <pattern id="stone-grain" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 8h16M8 0v16" stroke="#ffffff" stroke-opacity="0.018" stroke-width="0.5"/>
+      <path d="M2 2l2 2M12 10l2 2M4 13l1-1M13 3l-1 1" stroke="#000000" stroke-opacity="0.22" stroke-width="0.75"/>
+    </pattern>
+
+    <!-- Lightweight Inset Shadow Filter -->
+    <filter id="inset-shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.85"/>
+    </filter>
+  </defs>
+
+  <!-- Transparent Window Mask / Cutout Frame (Center x=14..246, y=6..22 stays completely transparent) -->
+  <!-- Outer Frame Path with Hollow Center (evenodd) -->
+  <path fill-rule="evenodd" d="M8,3 L252,3 L257,14 L252,25 L8,25 L3,14 Z M14,6 L246,6 L246,22 L14,22 Z" fill="url(#gold-v)" stroke="#171004" stroke-width="1"/>
+  <!-- Inner Bevel Shadow Rim around Transparent Well -->
+  <rect x="13.5" y="5.5" width="233" height="17" fill="none" stroke="#080604" stroke-width="1.4"/>
+  <!-- Top Edge Specular Highlight -->
+  <polyline points="9,4.2 251,4.2" fill="none" stroke="#f5df9e" stroke-width="0.8" stroke-opacity="0.85"/>
+  
+  <!-- Left & Right Ornate End Caps -->
+  <polygon points="1,14 9,2 15,6 15,22 9,26" fill="url(#gold-diag)" stroke="#1c1203" stroke-width="0.9"/>
+  <polygon points="5,14 9,10 13,14 9,18" fill="url(#gold-glow)" stroke="#1c1203" stroke-width="0.6"/>
+  
+  <polygon points="259,14 251,2 245,6 245,22 251,26" fill="url(#gold-diag)" stroke="#1c1203" stroke-width="0.9"/>
+  <polygon points="255,14 251,10 247,14 251,18" fill="url(#gold-glow)" stroke="#1c1203" stroke-width="0.6"/>
+
+  <!-- Subtle Tick Marks Overlay -->
+  <line x1="72" y1="6" x2="72" y2="8.5" stroke="#1f1404" stroke-width="0.9" stroke-opacity="0.6"/>
+  <line x1="130" y1="6" x2="130" y2="9.5" stroke="#1f1404" stroke-width="1" stroke-opacity="0.7"/>
+  <line x1="188" y1="6" x2="188" y2="8.5" stroke="#1f1404" stroke-width="0.9" stroke-opacity="0.6"/>
+</svg>
