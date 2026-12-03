@@ -1,0 +1,20 @@
+{
+  "1": {
+    "name": "Tarnished Iron",
+    "tint": [0.78, 0.76, 0.72],
+    "weapon_tint": [0.76, 0.77, 0.80],
+    "glow": 0.0
+  },
+  "2": {
+    "name": "Forged / Runed",
+    "tint": [1.0, 1.0, 1.02],
+    "weapon_tint": [0.96, 0.98, 1.04],
+    "glow": 0.28
+  },
+  "3": {
+    "name": "Heroic",
+    "tint": [1.18, 1.14, 1.22],
+    "weapon_tint": [1.45, 1.36, 1.30],
+    "glow": 0.85
+  }
+}

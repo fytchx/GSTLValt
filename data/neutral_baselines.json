@@ -1,0 +1,173 @@
+{
+  "classes": {
+    "warrior": {
+      "id": "warrior",
+      "displayName": "Warrior",
+      "baseHp": 100,
+      "hpPerLevel": 10,
+      "resourceKind": "rage",
+      "resourceMax": 100,
+      "resourceStart": 25,
+      "resourceRegenPerSec": 0,
+      "gcd": 1.0,
+      "attributePointsPerLevel": 3,
+      "primaryStatId": "stat_might",
+      "allocationWeights": {
+        "stat_might": 2,
+        "stat_stamina": 1
+      },
+      "startingAttributes": {
+        "stat_might": 8,
+        "stat_agility": 3,
+        "stat_intellect": 1,
+        "stat_stamina": 3
+      },
+      "statAffinities": {
+        "mightWeaponPct": 0.015,
+        "agiWeaponPct": 0.004,
+        "intSpellPct": 0,
+        "agiCritRating": 0.25
+      },
+      "baseArmor": 15,
+      "baseCritRating": 0,
+      "baseHasteRating": 0,
+      "weaponBasePower": 10,
+      "weaponPowerPerLevel": 0.9,
+      "spellBasePower": 6,
+      "spellPowerPerLevel": 0.6,
+      "rotationSpellIds": [
+        "spell_neutral_shield_slam",
+        "spell_neutral_warrior_strike"
+      ]
+    },
+    "rogue": {
+      "id": "rogue",
+      "displayName": "Rogue",
+      "baseHp": 100,
+      "hpPerLevel": 10,
+      "resourceKind": "energy",
+      "resourceMax": 100,
+      "resourceStart": 100,
+      "resourceRegenPerSec": 10,
+      "gcd": 1.0,
+      "attributePointsPerLevel": 3,
+      "primaryStatId": "stat_agility",
+      "allocationWeights": {
+        "stat_agility": 2,
+        "stat_stamina": 1
+      },
+      "startingAttributes": {
+        "stat_might": 3,
+        "stat_agility": 8,
+        "stat_intellect": 2,
+        "stat_stamina": 2
+      },
+      "statAffinities": {
+        "mightWeaponPct": 0.005,
+        "agiWeaponPct": 0.015,
+        "intSpellPct": 0,
+        "agiCritRating": 0.35
+      },
+      "baseArmor": 8,
+      "baseCritRating": 0,
+      "baseHasteRating": 0,
+      "weaponBasePower": 10,
+      "weaponPowerPerLevel": 0.9,
+      "spellBasePower": 6,
+      "spellPowerPerLevel": 0.6,
+      "rotationSpellIds": [
+        "spell_neutral_shadow_slash",
+        "spell_neutral_rogue_strike"
+      ]
+    },
+    "mage": {
+      "id": "mage",
+      "displayName": "Mage",
+      "baseHp": 100,
+      "hpPerLevel": 10,
+      "resourceKind": "mana",
+      "resourceMax": 100,
+      "resourceStart": 100,
+      "resourceRegenPerSec": 7,
+      "gcd": 1.0,
+      "attributePointsPerLevel": 3,
+      "primaryStatId": "stat_intellect",
+      "allocationWeights": {
+        "stat_intellect": 2,
+        "stat_stamina": 1
+      },
+      "startingAttributes": {
+        "stat_might": 1,
+        "stat_agility": 3,
+        "stat_intellect": 9,
+        "stat_stamina": 2
+      },
+      "statAffinities": {
+        "mightWeaponPct": 0,
+        "agiWeaponPct": 0,
+        "intSpellPct": 0.015,
+        "agiCritRating": 0.15
+      },
+      "baseArmor": 5,
+      "baseCritRating": 0,
+      "baseHasteRating": 0,
+      "weaponBasePower": 6,
+      "weaponPowerPerLevel": 0.6,
+      "spellBasePower": 10,
+      "spellPowerPerLevel": 0.9,
+      "rotationSpellIds": [
+        "spell_neutral_firebolt",
+        "spell_neutral_mage_cast"
+      ]
+    }
+  },
+  "enemyFormula": {
+    "hpBase": 40,
+    "hpPerLevel": 15,
+    "dmgBase": 6,
+    "dmgPerLevel": 2.5,
+    "armorPerLevel": 10
+  },
+  "enemyArchetypes": {
+    "Swarm": {
+      "id": "Swarm",
+      "displayName": "Swarm",
+      "hpMult": 0.6,
+      "dmgMult": 0.7,
+      "armorMult": 0.5,
+      "attackInterval": 1.4
+    },
+    "Standard": {
+      "id": "Standard",
+      "displayName": "Standard",
+      "hpMult": 1.0,
+      "dmgMult": 1.0,
+      "armorMult": 1.0,
+      "attackInterval": 2.0
+    },
+    "Caster": {
+      "id": "Caster",
+      "displayName": "Caster",
+      "hpMult": 0.85,
+      "dmgMult": 1.2,
+      "armorMult": 0.6,
+      "attackInterval": 2.2
+    },
+    "Brute": {
+      "id": "Brute",
+      "displayName": "Brute",
+      "hpMult": 1.8,
+      "dmgMult": 1.35,
+      "armorMult": 1.5,
+      "attackInterval": 2.8
+    },
+    "Boss": {
+      "id": "Boss",
+      "displayName": "Boss",
+      "hpMult": 4.0,
+      "dmgMult": 1.6,
+      "armorMult": 1.8,
+      "attackInterval": 2.4
+    }
+  }
+}

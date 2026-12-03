@@ -1,0 +1,173 @@
+{
+  "stat_max_hp": {
+    "id": "stat_max_hp",
+    "displayName": "Max Health",
+    "shortLabel": "HP",
+    "format": "flat",
+    "defaultBase": 280,
+    "min": 50,
+    "max": 5000,
+    "description": "Maximum health pool before shield absorption."
+  },
+  "stat_armor": {
+    "id": "stat_armor",
+    "displayName": "Armor",
+    "shortLabel": "ARM",
+    "format": "flat",
+    "defaultBase": 30,
+    "min": 0,
+    "max": 1000,
+    "description": "Reduces incoming damage via 100 / (100 + armor)."
+  },
+  "stat_strength": {
+    "id": "stat_strength",
+    "displayName": "Strength",
+    "shortLabel": "STR",
+    "format": "flat",
+    "defaultBase": 10,
+    "min": 0,
+    "max": 500,
+    "description": "Increases physical ability and weapon damage by 1% per point."
+  },
+  "stat_intellect": {
+    "id": "stat_intellect",
+    "displayName": "Intellect",
+    "shortLabel": "INT",
+    "format": "flat",
+    "defaultBase": 10,
+    "min": 0,
+    "max": 500,
+    "description": "Increases spell damage and mana scaling by 1% per point."
+  },
+  "stat_stamina": {
+    "id": "stat_stamina",
+    "displayName": "Stamina",
+    "shortLabel": "STA",
+    "format": "flat",
+    "defaultBase": 16,
+    "min": 0,
+    "max": 500,
+    "hpPerPoint": 10,
+    "description": "Grants +10 Max Health per bonus point from equipment and buffs."
+  },
+  "stat_haste": {
+    "id": "stat_haste",
+    "displayName": "Haste",
+    "shortLabel": "HASTE",
+    "format": "pct",
+    "defaultBase": 0.05,
+    "min": 0,
+    "max": 1.5,
+    "description": "Speeds up cast times, global cooldown, attack speed, and haste-scaled cooldowns."
+  },
+  "stat_crit": {
+    "id": "stat_crit",
+    "displayName": "Critical Strike",
+    "shortLabel": "CRIT",
+    "format": "pct",
+    "defaultBase": 0.1,
+    "min": 0,
+    "max": 0.9,
+    "description": "Chance for attacks and spells to strike for 1.6x damage."
+  },
+  "stat_move_speed": {
+    "id": "stat_move_speed",
+    "displayName": "Move Speed",
+    "shortLabel": "SPD",
+    "format": "pct",
+    "defaultBase": 0,
+    "min": -0.7,
+    "max": 2.0,
+    "description": "Additive bonus to base movement speed before slow caps."
+  },
+  "stat_fire_res": {
+    "id": "stat_fire_res",
+    "displayName": "Fire Resistance",
+    "shortLabel": "FRES",
+    "format": "pct",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 0.75,
+    "description": "Percentage reduction against Fire damage."
+  },
+  "stat_phys_res": {
+    "id": "stat_phys_res",
+    "displayName": "Physical Resistance",
+    "shortLabel": "PRES",
+    "format": "pct",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 0.75,
+    "description": "Percentage reduction against Physical damage."
+  },
+  "stat_weapon_dps": {
+    "id": "stat_weapon_dps",
+    "displayName": "Weapon Power (DPS)",
+    "shortLabel": "WDPS",
+    "format": "flat",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 500,
+    "description": "Bonus weapon damage per second added to auto-attacks."
+  },
+  "stat_might": {
+    "id": "stat_might",
+    "displayName": "Might",
+    "shortLabel": "MIGHT",
+    "format": "flat",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 2000,
+    "description": "Primary physical attribute scaling Weapon Power for martial archetypes."
+  },
+  "stat_agility": {
+    "id": "stat_agility",
+    "displayName": "Agility",
+    "shortLabel": "AGI",
+    "format": "flat",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 2000,
+    "description": "Primary finesse attribute scaling Rogue Weapon Power and precision."
+  },
+  "stat_crit_rating": {
+    "id": "stat_crit_rating",
+    "displayName": "Crit Rating",
+    "shortLabel": "CRIT-R",
+    "format": "flat",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 5000,
+    "description": "Level-normalized critical strike rating via CritRating / (CritRating + 25 * Level)."
+  },
+  "stat_haste_rating": {
+    "id": "stat_haste_rating",
+    "displayName": "Haste Rating",
+    "shortLabel": "HASTE-R",
+    "format": "flat",
+    "defaultBase": 0,
+    "min": 0,
+    "max": 5000,
+    "description": "Level-normalized haste rating via HasteRating / (25 * Level) reducing cooldowns and GCD."
+  },
+  "stat_weapon_power": {
+    "id": "stat_weapon_power",
+    "displayName": "Weapon Damage",
+    "shortLabel": "WPN",
+    "format": "flat",
+    "defaultBase": 10,
+    "min": 1,
+    "max": 5000,
+    "description": "Baseline weapon damage used by neutral physical strikes and martial skills."
+  },
+  "stat_spell_power": {
+    "id": "stat_spell_power",
+    "displayName": "Spell Power",
+    "shortLabel": "SPWR",
+    "format": "flat",
+    "defaultBase": 10,
+    "min": 1,
+    "max": 5000,
+    "description": "Baseline spell power used by neutral caster spells and periodic burns."
+  }
+}

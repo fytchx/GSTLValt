@@ -1,0 +1,20 @@
+{
+  "guardian": {
+    "name": "Guardian Plate",
+    "pieces": {
+      "helm": "res://assets/gear/guardian/helm.png",
+      "chest": "res://assets/gear/guardian/chest.png",
+      "legs": "res://assets/gear/guardian/legs.png",
+      "cloak": "res://assets/gear/guardian/cloak.png"
+    }
+  },
+  "fire": {
+    "name": "Emberweave Robes",
+    "pieces": {
+      "helm": "res://assets/gear/fire/helm.png",
+      "chest": "res://assets/gear/fire/chest.png",
+      "legs": "res://assets/gear/fire/legs.png",
+      "cloak": "res://assets/gear/fire/cloak.png"
+    }
+  }
+}

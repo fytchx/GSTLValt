@@ -1,0 +1,9 @@
+# Godot 4
+.godot/
+/android/
+/build/
+export_credentials.cfg
+
+# OS / editor noise
+.DS_Store
+*.tmp

@@ -1,0 +1,176 @@
+{
+  "item_iron_broadsword": {
+    "id": "item_iron_broadsword",
+    "name": "Ironroot Broadsword",
+    "slot": "main_hand",
+    "rarity": "uncommon",
+    "baseStats": { "strength": 5, "stamina": 3 },
+    "weaponDps": 8,
+    "weaponProfile": {
+      "damage_min": 9,
+      "damage_max": 14,
+      "aps": 1.9,
+      "range_tiles": 1.15,
+      "damage_school": "Physical",
+      "is_ranged": false,
+      "rest_angle_deg": -18,
+      "two_handed": false
+    },
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["weapon", "sword", "melee"]
+  },
+  "item_ember_staff": {
+    "id": "item_ember_staff",
+    "name": "Ember-Core Staff",
+    "slot": "main_hand",
+    "rarity": "uncommon",
+    "baseStats": { "intellect": 6, "crit": 0.02 },
+    "weaponDps": 7,
+    "weaponProfile": {
+      "damage_min": 7,
+      "damage_max": 11,
+      "aps": 1.6,
+      "range_tiles": 5.0,
+      "damage_school": "Fire",
+      "is_ranged": true,
+      "rest_angle_deg": -8,
+      "two_handed": true
+    },
+    "attachedEffectIds": [],
+    "onHitSpellId": "spell_ember_spark_proc",
+    "tags": ["weapon", "staff", "ranged"]
+  },
+  "item_cinder_blade": {
+    "id": "item_cinder_blade",
+    "name": "Cinder-Forged Blade",
+    "slot": "main_hand",
+    "rarity": "rare",
+    "baseStats": { "strength": 8, "crit": 0.03 },
+    "weaponDps": 12,
+    "attachedEffectIds": ["effect_proc_ember_spark"],
+    "onHitSpellId": "spell_ember_spark_proc",
+    "tags": ["weapon", "sword", "fire"]
+  },
+  "item_rime_wand": {
+    "id": "item_rime_wand",
+    "name": "Leyglass Wand",
+    "slot": "main_hand",
+    "rarity": "rare",
+    "baseStats": { "intellect": 9, "haste": 0.04 },
+    "weaponDps": 11,
+    "attachedEffectIds": ["effect_proc_frost_chill"],
+    "onHitSpellId": "spell_frost_chill_proc",
+    "tags": ["weapon", "wand", "frost"]
+  },
+  "item_guardian_bulwark": {
+    "id": "item_guardian_bulwark",
+    "name": "Vaultguard Bulwark",
+    "slot": "off_hand",
+    "rarity": "uncommon",
+    "baseStats": { "armor": 18, "stamina": 5 },
+    "weaponDps": 4,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["off_hand", "shield"]
+  },
+  "item_pyre_tome": {
+    "id": "item_pyre_tome",
+    "name": "Ashen Grimoire",
+    "slot": "off_hand",
+    "rarity": "rare",
+    "baseStats": { "intellect": 7, "haste": 0.03, "crit": 0.02 },
+    "weaponDps": 7,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["off_hand", "tome"]
+  },
+  "item_helm_guardian": {
+    "id": "item_helm_guardian",
+    "name": "Ironcrest Sallet",
+    "slot": "helm",
+    "rarity": "uncommon",
+    "baseStats": { "armor": 14, "stamina": 5, "strength": 4 },
+    "weaponDps": 0,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["armor", "helm"]
+  },
+  "item_chest_guard_guardian": {
+    "id": "item_chest_guard_guardian",
+    "name": "Guardian Chestguard",
+    "slot": "chest",
+    "rarity": "rare",
+    "baseStats": { "armor": 24, "stamina": 8, "strength": 6 },
+    "weaponDps": 0,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["armor", "chest"]
+  },
+  "item_legs_guardian": {
+    "id": "item_legs_guardian",
+    "name": "Vaultplate Greaves",
+    "slot": "legs",
+    "rarity": "uncommon",
+    "baseStats": { "armor": 16, "stamina": 6 },
+    "weaponDps": 0,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["armor", "legs"]
+  },
+  "item_cloak_cinder": {
+    "id": "item_cloak_cinder",
+    "name": "Sootfall Mantle",
+    "slot": "cloak",
+    "rarity": "rare",
+    "baseStats": { "armor": 8, "move_speed_pct": 0.06, "haste": 0.03 },
+    "weaponDps": 0,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["armor", "cloak"]
+  },
+  "item_ring_ember": {
+    "id": "item_ring_ember",
+    "name": "Ring of Cinders",
+    "slot": "ring_1",
+    "rarity": "rare",
+    "baseStats": { "crit": 0.04, "intellect": 5, "strength": 5 },
+    "weaponDps": 0,
+    "attachedEffectIds": ["effect_ring_haste"],
+    "onHitSpellId": null,
+    "tags": ["jewelry", "ring"]
+  },
+  "item_ring_iron": {
+    "id": "item_ring_iron",
+    "name": "Dreadspire Signet",
+    "slot": "ring_2",
+    "rarity": "uncommon",
+    "baseStats": { "stamina": 5, "haste": 0.03, "armor": 8 },
+    "weaponDps": 0,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["jewelry", "ring"]
+  },
+  "item_amulet_ley": {
+    "id": "item_amulet_ley",
+    "name": "Ley-Vault Talisman",
+    "slot": "amulet",
+    "rarity": "rare",
+    "baseStats": { "intellect": 7, "strength": 7, "haste": 0.04, "stamina": 5 },
+    "weaponDps": 0,
+    "attachedEffectIds": [],
+    "onHitSpellId": null,
+    "tags": ["jewelry", "amulet"]
+  },
+  "item_trinket_brazier": {
+    "id": "item_trinket_brazier",
+    "name": "Brazier Emberstone",
+    "slot": "trinket",
+    "rarity": "epic",
+    "baseStats": { "crit": 0.05, "haste": 0.04 },
+    "weaponDps": 0,
+    "attachedEffectIds": ["effect_trinket_fury", "effect_proc_ember_spark"],
+    "onHitSpellId": "spell_ember_spark_proc",
+    "tags": ["jewelry", "trinket"]
+  }
+}

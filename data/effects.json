@@ -1,0 +1,195 @@
+{
+  "effect_iron_fortress": {
+    "id": "effect_iron_fortress",
+    "name": "Iron Fortress",
+    "kind": "damage_taken_mod",
+    "duration": 5.0,
+    "damageTakenMult": 0.6,
+    "guardPose": true,
+    "statModifiers": {
+      "stat_armor": { "mode": "add", "value": 30 }
+    },
+    "color": "#8cb8e6",
+    "description": "Reduces all damage taken by 40% and raises shield guard for 5s."
+  },
+  "effect_battle_shout": {
+    "id": "effect_battle_shout",
+    "name": "Battle Shout",
+    "kind": "stat_mod",
+    "duration": 12.0,
+    "statModifiers": {
+      "stat_strength": { "mode": "add", "value": 8 },
+      "stat_max_hp": { "mode": "add", "value": 30 }
+    },
+    "color": "#e8b44a",
+    "description": "Increases Strength by 8 and Max Health by 30 for 12s."
+  },
+  "effect_vanguard_apotheosis": {
+    "id": "effect_vanguard_apotheosis",
+    "name": "Avatar of Iron",
+    "kind": "stat_mod",
+    "duration": 10.0,
+    "statModifiers": {
+      "stat_strength": { "mode": "add", "value": 16 },
+      "stat_haste": { "mode": "add", "value": 0.2 },
+      "stat_max_hp": { "mode": "add", "value": 75 }
+    },
+    "damageTakenMult": 0.85,
+    "color": "#f0c966",
+    "description": "Surges with Strength (+16), Haste (+20%), +75 Max HP, and 15% damage reduction for 10s."
+  },
+  "effect_combustion": {
+    "id": "effect_combustion",
+    "name": "Combustion",
+    "kind": "stat_mod",
+    "duration": 10.0,
+    "statModifiers": {
+      "stat_haste": { "mode": "add", "value": 0.2 },
+      "stat_crit": { "mode": "add", "value": 0.2 }
+    },
+    "color": "#ff7a33",
+    "description": "Grants +20% Haste and +20% Critical Strike for 10s."
+  },
+  "effect_frost_shield": {
+    "id": "effect_frost_shield",
+    "name": "Frost Shield",
+    "kind": "absorb_shield",
+    "duration": 8.0,
+    "absorbPctMaxHp": 0.3,
+    "absorbFlat": 0,
+    "visualStyle": "frost_bubble",
+    "color": "#73ccff",
+    "description": "Surrounds the mage in an icy barrier absorbing 30% Max HP for 8s."
+  },
+  "effect_blazing_trail_speed": {
+    "id": "effect_blazing_trail_speed",
+    "name": "Blazing Trail",
+    "kind": "stat_mod",
+    "duration": 0,
+    "isToggleEffect": true,
+    "statModifiers": {
+      "stat_move_speed": { "mode": "add", "value": 0.6 }
+    },
+    "color": "#ff8833",
+    "description": "Increases movement speed by 60% while toggled active."
+  },
+  "effect_blazing_trail_drain": {
+    "id": "effect_blazing_trail_drain",
+    "name": "Cauterizing Burn",
+    "kind": "hp_drain_toggle",
+    "duration": 0,
+    "isToggleEffect": true,
+    "drainPctMaxHpPerSec": 0.015,
+    "autoOffBelowHpPct": 0.15,
+    "color": "#ff5522",
+    "description": "Drains 1.5% Max HP per second; deactivates automatically below 15% HP."
+  },
+  "effect_daze_slow": {
+    "id": "effect_daze_slow",
+    "name": "Dazed",
+    "kind": "slow",
+    "duration": 3.0,
+    "slowAmount": 0.3,
+    "color": "#f29b4b",
+    "description": "Slows target movement speed by 30% for 3s."
+  },
+  "effect_burn": {
+    "id": "effect_burn",
+    "name": "Ignite Burn",
+    "kind": "dot",
+    "duration": 4.0,
+    "tickInterval": 1.0,
+    "damageMin": 4.0,
+    "damageMax": 6.0,
+    "school": "Fire",
+    "scaleWithPrimary": true,
+    "color": "#ff7a33",
+    "description": "Burns the target for Fire damage every 1s for 4s."
+  },
+  "effect_frost_bite": {
+    "id": "effect_frost_bite",
+    "name": "Frost Bite",
+    "kind": "slow",
+    "duration": 2.5,
+    "slowAmount": 0.25,
+    "color": "#73ccff",
+    "description": "Chills enemy movement by 25% for 2.5s."
+  },
+  "effect_guaranteed_crit": {
+    "id": "effect_guaranteed_crit",
+    "name": "Firestarter Focus",
+    "kind": "guaranteed_crit",
+    "duration": 8.0,
+    "consumeOnCrit": true,
+    "color": "#ffcc4d",
+    "description": "Your next direct spell or attack is guaranteed to critically strike."
+  },
+  "effect_proc_ember_spark": {
+    "id": "effect_proc_ember_spark",
+    "name": "Ember Spark",
+    "kind": "on_hit_proc",
+    "duration": 0,
+    "procChance": 0.25,
+    "triggerSpellId": "spell_ember_spark_proc",
+    "internalCooldown": 1.0,
+    "color": "#ff9a3c",
+    "description": "25% chance on hit to unleash an Ember Spark."
+  },
+  "effect_proc_frost_chill": {
+    "id": "effect_proc_frost_chill",
+    "name": "Rime Edge",
+    "kind": "on_hit_proc",
+    "duration": 0,
+    "procChance": 0.3,
+    "triggerSpellId": "spell_frost_chill_proc",
+    "internalCooldown": 1.5,
+    "color": "#73ccff",
+    "description": "30% chance on hit to blast the enemy with Rime Edge, chilling them."
+  },
+  "effect_ring_haste": {
+    "id": "effect_ring_haste",
+    "name": "Ley-Thread Quicken",
+    "kind": "stat_mod",
+    "duration": 0,
+    "statModifiers": {
+      "stat_haste": { "mode": "add", "value": 0.04 }
+    },
+    "color": "#9e85f2",
+    "description": "Passively increases Haste by 4%."
+  },
+  "effect_trinket_fury": {
+    "id": "effect_trinket_fury",
+    "name": "Brazier Core",
+    "kind": "stat_mod",
+    "duration": 0,
+    "statModifiers": {
+      "stat_crit": { "mode": "add", "value": 0.04 }
+    },
+    "color": "#ffcc4d",
+    "description": "Passively increases Critical Strike chance by 4%."
+  },
+  "effect_shield_slam_dr": {
+    "id": "effect_shield_slam_dr",
+    "name": "Shield Wall Slam",
+    "kind": "damage_taken_mod",
+    "duration": 2.0,
+    "damageTakenMult": 0.8,
+    "guardPose": true,
+    "color": "#8cb8e6",
+    "description": "Reduces incoming damage by 20% for 2s after Shield Slam."
+  },
+  "effect_firebolt_burn": {
+    "id": "effect_firebolt_burn",
+    "name": "Firebolt Burn",
+    "kind": "dot",
+    "duration": 3.0,
+    "tickInterval": 1.0,
+    "damageMin": 0,
+    "damageMax": 0,
+    "spellPowerCoeff": 0.5,
+    "school": "Fire",
+    "scaleWithPrimary": false,
+    "color": "#ff7a33",
+    "description": "Burns the target for 0.5x Spell Power total over 3s."
+  }
+}
