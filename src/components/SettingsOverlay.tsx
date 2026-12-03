@@ -114,7 +114,7 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
           ] as [keyof typeof selectedLayout,string,number,number,number][]).map(([key,label,min,max,step])=>(
             <div key={key} style={{display:'grid',gridTemplateColumns:'112px 1fr 48px',alignItems:'center',gap:8,minHeight:34}}>
               <span style={{fontSize:12,color:UITokens.TEXT}}>{label}</span>
-              <input type="range" min={min} max={max} step={step} value={selectedLayout[key]} onChange={(e)=>onCombatLayoutChange(layoutGroup,{[key]:Number(e.target.value)})} style={{width:'100%',accentColor:UITokens.ACCENT}}/>
+              <input type="range" min={min} max={max} step={step} value={selectedLayout[key]} onChange={(e)=>onCombatLayoutChange(layoutGroup,{[key]:Number(e.target.value)} as Partial<CombatLayout['groups'][keyof CombatLayout['groups']]>)} style={{width:'100%',accentColor:UITokens.ACCENT}}/>
               <span style={{fontSize:11,color:UITokens.TEXT_MUTED,textAlign:'right',fontVariantNumeric:'tabular-nums'}}>{Number(selectedLayout[key]).toFixed(key==='scale'||key==='opacity'?2:0)}</span>
             </div>
           ))}
