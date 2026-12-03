@@ -682,6 +682,16 @@ export interface PlayerSnapshot {
   abilityCharges: number[];
   abilityChargeMaxes: number[];
   gcdLeft: number;
+  gcdTotal: number;
+  swingProgress: number;
+  hpPotionCharges: number;
+  hpPotionMax: number;
+  hpPotionCd: number;
+  hpPotionCdTotal: number;
+  resPotionCharges: number;
+  resPotionMax: number;
+  resPotionCd: number;
+  resPotionCdTotal: number;
   weaponName: string;
   weaponIsRanged: boolean;
   weaponAps: number;

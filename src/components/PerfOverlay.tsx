@@ -18,12 +18,13 @@ export const PerfOverlay: React.FC<PerfOverlayProps> = ({
     <div
       style={{
         position: 'absolute',
-        left: 548,
-        top: 96,
-        width: 156,
-        padding: '6px 10px',
+        right: 20,
+        top: 108,
+        width: 196,
+        padding: '8px 12px',
         backgroundColor: 'rgba(10, 11, 15, 0.82)',
         border: `1px solid ${UITokens.BORDER}`,
+        borderRadius: 8,
         pointerEvents: 'none',
         zIndex: 55,
       }}

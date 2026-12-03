@@ -6,9 +6,10 @@ import {
   statWeightsToCsv,
   telemetryRowsToCsv,
   type BatchTelemetryRow,
+  type GearLoadoutMode,
   type StatSensitivityResult,
 } from '../src/engine/headlessSim';
-import type { EnemyArchetypeId, NeutralClassId } from '../src/types/game';
+import type { EnemyArchetypeId, LootRarity, NeutralClassId } from '../src/types/game';
 
 type CliMode = 'duel' | 'sweep' | 'weights' | 'all';
 type CliFormat = 'table' | 'json' | 'csv';
@@ -45,7 +46,7 @@ function renderBar(pct: number, maxAbs: number, width = 18): string {
 function printTelemetryTable(title: string, rows: BatchTelemetryRow[]): void {
   console.log(`\n=== ${title} ===`);
   const header = [
-    padRight('Matchup', 26),
+    padRight('Matchup', 34),
     padLeft('Win%', 7),
     padLeft('AvgTTK', 8),
     padLeft('Min/Max', 12),
@@ -62,7 +63,7 @@ function printTelemetryTable(title: string, rows: BatchTelemetryRow[]): void {
     const minMax = `${r.minTtk.toFixed(1)}/${r.maxTtk.toFixed(1)}s`;
     console.log(
       [
-        padRight(r.label, 26),
+        padRight(r.label, 34),
         padLeft(`${r.winRatePct.toFixed(1)}%`, 7),
         padLeft(`${r.avgTtk.toFixed(2)}s`, 8),
         padLeft(minMax, 12),
@@ -119,6 +120,12 @@ function main(): void {
   const iterations = Math.max(1, Number(parseArg('iterations', '1000')) || 1000);
   const seed = Number(parseArg('seed', String(0x13572468))) || 0x13572468;
   const format = parseArg('format', 'table') as CliFormat;
+  const gearArg = parseArg('gear', 'neutral');
+  const rarityArg = parseArg('rarity', 'rare') as LootRarity;
+
+  const gearMode: GearLoadoutMode = gearArg === 'forged' ? 'forged' : 'neutral';
+  const validRarities: LootRarity[] = ['normal', 'magic', 'rare', 'epic', 'unique'];
+  const forgedRarity: LootRarity = validRarities.includes(rarityArg) ? rarityArg : 'rare';
 
   const enemyArchetype: EnemyArchetypeId = VALID_ARCHETYPES.includes(enemyArg)
     ? enemyArg
@@ -143,6 +150,9 @@ function main(): void {
           level,
           iterations,
           seed,
+          gearMode,
+          forgedRarity,
+          includeUniqueInForged: forgedRarity === 'unique',
         }),
       );
     }
@@ -157,6 +167,9 @@ function main(): void {
           levels: DEFAULT_SWEEP_LEVELS,
           iterations,
           seed,
+          gearMode,
+          forgedRarity,
+          includeUniqueInForged: forgedRarity === 'unique',
         }),
       );
     }
@@ -171,6 +184,9 @@ function main(): void {
           level,
           iterations,
           seed,
+          gearMode,
+          forgedRarity,
+          includeUniqueInForged: forgedRarity === 'unique',
         }),
       );
     }
@@ -185,6 +201,8 @@ function main(): void {
           level,
           iterations,
           seed,
+          gearMode,
+          forgedRarity,
           duels: duelRows,
           sweeps: sweepResults,
           statWeights: sensitivityResults,

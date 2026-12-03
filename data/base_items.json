@@ -1,0 +1,212 @@
+{
+  "base_longsword": {
+    "id": "base_longsword",
+    "name": "Ironroot Longsword",
+    "slot": "main_hand",
+    "slotWeight": 1.4,
+    "tags": ["weapon", "weapon_melee", "martial", "sword"],
+    "baseArmor": 0,
+    "armorPerLevel": 0,
+    "baseWeaponDps": 6,
+    "weaponDpsPerLevel": 1.35,
+    "weaponProfile": {
+      "damage_min": 9,
+      "damage_max": 14,
+      "aps": 1.9,
+      "range_tiles": 1.2,
+      "damage_school": "Physical",
+      "is_ranged": false,
+      "rest_angle_deg": -18,
+      "two_handed": false
+    }
+  },
+  "base_runestaff": {
+    "id": "base_runestaff",
+    "name": "Leyvault Runestaff",
+    "slot": "main_hand",
+    "slotWeight": 1.4,
+    "tags": ["weapon", "weapon_staff", "caster", "staff"],
+    "baseArmor": 0,
+    "armorPerLevel": 0,
+    "baseWeaponDps": 4,
+    "weaponDpsPerLevel": 0.9,
+    "baseSpellPower": 6,
+    "spellPowerPerLevel": 1.3,
+    "weaponProfile": {
+      "damage_min": 7,
+      "damage_max": 11,
+      "aps": 1.6,
+      "range_tiles": 5.0,
+      "damage_school": "Fire",
+      "is_ranged": true,
+      "rest_angle_deg": -8,
+      "two_handed": true
+    }
+  },
+  "base_shadow_dagger": {
+    "id": "base_shadow_dagger",
+    "name": "Vaultfang Stiletto",
+    "slot": "main_hand",
+    "slotWeight": 1.3,
+    "tags": ["weapon", "weapon_dagger", "leather_finesse", "martial"],
+    "baseArmor": 0,
+    "armorPerLevel": 0,
+    "baseWeaponDps": 5,
+    "weaponDpsPerLevel": 1.25,
+    "weaponProfile": {
+      "damage_min": 8,
+      "damage_max": 12,
+      "aps": 2.2,
+      "range_tiles": 1.15,
+      "damage_school": "Physical",
+      "is_ranged": false,
+      "rest_angle_deg": -16,
+      "two_handed": false
+    }
+  },
+  "base_heater_shield": {
+    "id": "base_heater_shield",
+    "name": "Vaultguard Shield",
+    "slot": "off_hand",
+    "slotWeight": 1.0,
+    "tags": ["off_hand", "shield", "plate_heavy", "martial"],
+    "baseArmor": 14,
+    "armorPerLevel": 2.4,
+    "baseWeaponDps": 2,
+    "weaponDpsPerLevel": 0.3
+  },
+  "base_spell_tome": {
+    "id": "base_spell_tome",
+    "name": "Ley-Bound Grimoire",
+    "slot": "off_hand",
+    "slotWeight": 1.0,
+    "tags": ["off_hand", "tome", "cloth_arcane", "caster"],
+    "baseArmor": 4,
+    "armorPerLevel": 0.7,
+    "baseWeaponDps": 2,
+    "weaponDpsPerLevel": 0.25,
+    "baseSpellPower": 5,
+    "spellPowerPerLevel": 1.0
+  },
+  "base_plate_helm": {
+    "id": "base_plate_helm",
+    "name": "Dreadspire Greathelm",
+    "slot": "helm",
+    "slotWeight": 1.1,
+    "tags": ["armor", "helm", "plate_heavy", "martial"],
+    "baseArmor": 12,
+    "armorPerLevel": 2.1,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_arcane_cowl": {
+    "id": "base_arcane_cowl",
+    "name": "Emberweave Hood",
+    "slot": "helm",
+    "slotWeight": 1.05,
+    "tags": ["armor", "helm", "cloth_arcane", "caster"],
+    "baseArmor": 5,
+    "armorPerLevel": 0.9,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_plate_cuirass": {
+    "id": "base_plate_cuirass",
+    "name": "Bulwark Breastplate",
+    "slot": "chest",
+    "slotWeight": 1.35,
+    "tags": ["armor", "chest", "plate_heavy", "martial"],
+    "baseArmor": 20,
+    "armorPerLevel": 3.2,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_arcane_vestments": {
+    "id": "base_arcane_vestments",
+    "name": "Spellwoven Vestments",
+    "slot": "chest",
+    "slotWeight": 1.3,
+    "tags": ["armor", "chest", "cloth_arcane", "caster"],
+    "baseArmor": 8,
+    "armorPerLevel": 1.4,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_plate_greaves": {
+    "id": "base_plate_greaves",
+    "name": "Bastion Greaves",
+    "slot": "legs",
+    "slotWeight": 1.15,
+    "tags": ["armor", "legs", "plate_heavy", "martial"],
+    "baseArmor": 14,
+    "armorPerLevel": 2.3,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_finesse_leggings": {
+    "id": "base_finesse_leggings",
+    "name": "Gloomstalker Leggings",
+    "slot": "legs",
+    "slotWeight": 1.1,
+    "tags": ["armor", "legs", "leather_finesse", "universal"],
+    "baseArmor": 8,
+    "armorPerLevel": 1.5,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_sootfall_cloak": {
+    "id": "base_sootfall_cloak",
+    "name": "Sootfall Mantle",
+    "slot": "cloak",
+    "slotWeight": 0.85,
+    "tags": ["armor", "cloak", "universal"],
+    "baseArmor": 6,
+    "armorPerLevel": 1.0,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_iron_band": {
+    "id": "base_iron_band",
+    "name": "Vault-Forged Ring",
+    "slot": "ring_1",
+    "slotWeight": 0.75,
+    "tags": ["jewelry", "ring", "universal"],
+    "baseArmor": 2,
+    "armorPerLevel": 0.35,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_signet_ring": {
+    "id": "base_signet_ring",
+    "name": "Runed Signet",
+    "slot": "ring_2",
+    "slotWeight": 0.75,
+    "tags": ["jewelry", "ring", "universal"],
+    "baseArmor": 2,
+    "armorPerLevel": 0.35,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_ley_amulet": {
+    "id": "base_ley_amulet",
+    "name": "Ley-Stone Talisman",
+    "slot": "amulet",
+    "slotWeight": 0.9,
+    "tags": ["jewelry", "amulet", "universal"],
+    "baseArmor": 0,
+    "armorPerLevel": 0,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  },
+  "base_ember_trinket": {
+    "id": "base_ember_trinket",
+    "name": "Brazier Idol",
+    "slot": "trinket",
+    "slotWeight": 1.0,
+    "tags": ["jewelry", "trinket", "universal"],
+    "baseArmor": 0,
+    "armorPerLevel": 0,
+    "baseWeaponDps": 0,
+    "weaponDpsPerLevel": 0
+  }
+}

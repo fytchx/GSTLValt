@@ -2,10 +2,15 @@ export const UITokens = {
   // Surfaces & lines
   BG: '#0e0f13',
   SURFACE: '#1a1b21',
+  DARK_IRON: '#17181d',
+  CHARCOAL: '#1d1e25',
   SURFACE_RAISED: '#25262f',
   SURFACE_PRESSED: '#302e33',
   BORDER: '#424654',
   BORDER_STRONG: '#6b7082',
+  BRONZE: '#8c6330',
+  BRONZE_BRIGHT: '#d99947',
+  BRONZE_DIM: 'rgba(140, 99, 48, 0.42)',
 
   // Text
   TEXT: '#e8ebf2',
@@ -19,6 +24,7 @@ export const UITokens = {
   HEALTH_MISS: '#3d1f1f',
   RAGE: '#cc4a30',
   MANA: '#4d7ddb',
+  CAST_PURPLE: '#9855e8',
   SHIELD: '#ccb86b',
   FIRE: '#f27a2e',
   PHYSICAL: '#d9dbe6',

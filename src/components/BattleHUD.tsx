@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArenaCanvas } from '../canvas/ArenaCanvas';
+import { NAV_ICON_PATHS } from '../data/iconCatalog';
 import { cueBus } from '../engine/cueBus';
 import { loadSaveState, persistSaveState } from '../engine/saveState';
 import { loadSettings, saveSettings } from '../engine/settings';
@@ -12,8 +13,17 @@ import { MovementPad } from './MovementPad';
 import { PassivesOverlay } from './PassivesOverlay';
 import { PerfOverlay } from './PerfOverlay';
 import { SettingsOverlay } from './SettingsOverlay';
+import { SkillTreeOverlay } from './SkillTreeOverlay';
 import { StaircaseHotbar } from './StaircaseHotbar';
 import { TuningPanel } from './TuningPanel';
+
+const DESIGN_W = 1080;
+const DESIGN_H = 2340;
+const ARENA_H = 1451; // 62% of 2340
+const DECK_TOP = 1451;
+const DECK_H = 889; // 38% of 2340
+const GLOBE_SIZE = 130; // ~12% of 1080
+const GLOBE_TOP = DECK_TOP - Math.round(GLOBE_SIZE / 3); // 1408 (upper third overlaps game view)
 
 function hudSignature(h: HudState): string {
   const p = h.player;
@@ -24,17 +34,24 @@ function hudSignature(h: HudState): string {
   const equippedCount = Object.keys(h.equipped).length;
   return [
     p.specId,
+    p.level ?? 1,
     Math.round(p.hp),
     Math.round(p.maxHp),
     Math.floor(p.resource),
+    Math.round(p.resourceMax),
     Math.round(p.absorbRemaining),
     p.charges,
-    p.isCasting ? Math.round(p.castProgress * 25) : -1,
+    p.isCasting ? Math.round(p.castProgress * 30) : -1,
     p.isDead ? 1 : 0,
     p.autoTarget ? 1 : 0,
     p.godMode ? 1 : 0,
     p.gearTier,
-    p.gcdLeft > 0 ? Math.round(p.gcdLeft * 20) : 0,
+    p.gcdLeft > 0 ? Math.round(p.gcdLeft * 25) : 0,
+    Math.round(p.swingProgress * 20),
+    p.hpPotionCharges,
+    p.hpPotionCd > 0 ? Math.round(p.hpPotionCd * 10) : 0,
+    p.resPotionCharges,
+    p.resPotionCd > 0 ? Math.round(p.resPotionCd * 10) : 0,
     cds,
     p.ultCooldown > 0 ? Math.round(p.ultCooldown * 10) : 0,
     charges,
@@ -52,6 +69,20 @@ function hudSignature(h: HudState): string {
     h.liveVfxCount,
     h.entityCount,
   ].join('|');
+}
+
+function circularCooldownPath(cx: number, cy: number, r: number, fraction: number): string {
+  if (fraction >= 0.999) {
+    return `M ${cx} ${cy} m -${r}, 0 a ${r},${r} 0 1,0 ${r * 2},0 a ${r},${r} 0 1,0 -${r * 2},0`;
+  }
+  const startAngle = -Math.PI / 2;
+  const endAngle = startAngle + Math.PI * 2 * fraction;
+  const x1 = cx + Math.cos(startAngle) * r;
+  const y1 = cy + Math.sin(startAngle) * r;
+  const x2 = cx + Math.cos(endAngle) * r;
+  const y2 = cy + Math.sin(endAngle) * r;
+  const largeArc = fraction > 0.5 ? 1 : 0;
+  return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
 }
 
 export const BattleHUD: React.FC = () => {
@@ -74,6 +105,7 @@ export const BattleHUD: React.FC = () => {
   const lastSigRef = useRef<string>(hudSignature(hud));
 
   const [passivesOpen, setPassivesOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [bagTab, setBagTab] = useState<'equip' | 'bag'>('equip');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -81,7 +113,7 @@ export const BattleHUD: React.FC = () => {
   const [flashSlot, setFlashSlot] = useState<number | null>(null);
   const [perf, setPerf] = useState({ fps: 60, frameMs: 16.7 });
 
-  const anyPopupOpen = passivesOpen || bagOpen || settingsOpen || tuningOpen;
+  const anyPopupOpen = passivesOpen || skillsOpen || bagOpen || settingsOpen || tuningOpen;
   const anyPopupOpenRef = useRef(anyPopupOpen);
   anyPopupOpenRef.current = anyPopupOpen;
 
@@ -94,19 +126,18 @@ export const BattleHUD: React.FC = () => {
     }
   };
 
-  // Keep CueBus synced with Audio settings
   useEffect(() => {
     cueBus.muted = settings.master_muted;
     cueBus.volume = settings.cue_volume;
   }, [settings.master_muted, settings.cue_volume]);
 
-  // Viewport scale so 720x1280 portrait fits cleanly in any browser window
-  const [scale, setScale] = useState(1);
+  // Responsive uniform scaling for 1080x2340 portrait viewport
+  const [scale, setScale] = useState(0.4);
   useEffect(() => {
     const updateScale = () => {
-      const sx = (window.innerWidth - 12) / 720;
-      const sy = (window.innerHeight - 12) / 1280;
-      setScale(Math.max(0.25, Math.min(1, sx, sy)));
+      const sx = window.innerWidth / DESIGN_W;
+      const sy = window.innerHeight / DESIGN_H;
+      setScale(Math.max(0.18, Math.min(1, sx, sy)));
     };
     updateScale();
     window.addEventListener('resize', updateScale);
@@ -139,47 +170,47 @@ export const BattleHUD: React.FC = () => {
     safeSimRef.current.applySettings(defaults);
   };
 
-  const openPanel = (panel: 'equip' | 'bag' | 'spells' | 'settings' | 'dev') => {
+  const closeAllPanels = () => {
+    setBagOpen(false);
+    setPassivesOpen(false);
+    setSkillsOpen(false);
+    setSettingsOpen(false);
+    setTuningOpen(false);
+  };
+
+  const openPanel = (panel: 'equip' | 'bag' | 'spells' | 'skills' | 'settings' | 'dev') => {
     if (panel === 'equip' || panel === 'bag') {
       if (bagOpen && bagTab === panel) {
         setBagOpen(false);
       } else {
+        closeAllPanels();
         setBagTab(panel);
         setBagOpen(true);
-        setPassivesOpen(false);
-        setSettingsOpen(false);
-        setTuningOpen(false);
       }
       return;
     }
     if (panel === 'spells') {
       const next = !passivesOpen;
+      closeAllPanels();
       setPassivesOpen(next);
-      if (next) {
-        setBagOpen(false);
-        setSettingsOpen(false);
-        setTuningOpen(false);
-      }
+      return;
+    }
+    if (panel === 'skills') {
+      const next = !skillsOpen;
+      closeAllPanels();
+      setSkillsOpen(next);
       return;
     }
     if (panel === 'settings') {
       const next = !settingsOpen;
+      closeAllPanels();
       setSettingsOpen(next);
-      if (next) {
-        setBagOpen(false);
-        setPassivesOpen(false);
-        setTuningOpen(false);
-      }
       return;
     }
     if (panel === 'dev') {
       const next = !tuningOpen;
+      closeAllPanels();
       setTuningOpen(next);
-      if (next) {
-        setBagOpen(false);
-        setPassivesOpen(false);
-        setSettingsOpen(false);
-      }
     }
   };
 
@@ -201,7 +232,6 @@ export const BattleHUD: React.FC = () => {
     refreshHud();
   };
 
-  // Main simulation loop with pause-in-menus & queued audio cue drain
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -251,7 +281,6 @@ export const BattleHUD: React.FC = () => {
     return () => cancelAnimationFrame(rafId);
   }, [safeSimRef]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -277,8 +306,13 @@ export const BattleHUD: React.FC = () => {
         activateUlt();
       } else if (!e.repeat && key === 'q') {
         sim.cycleSpec();
-        setPassivesOpen(false);
-        setBagOpen(false);
+        closeAllPanels();
+        refreshHud();
+      } else if (!e.repeat && key === 'h') {
+        sim.useHpPotion();
+        refreshHud();
+      } else if (!e.repeat && key === 'm') {
+        sim.useResourcePotion();
         refreshHud();
       } else if (!e.repeat && key === 't') {
         sim.toggleAutoTarget();
@@ -289,6 +323,8 @@ export const BattleHUD: React.FC = () => {
         openPanel('bag');
       } else if (!e.repeat && key === 'p') {
         openPanel('spells');
+      } else if (!e.repeat && key === 'n') {
+        openPanel('skills');
       } else if (!e.repeat && key === 'o') {
         openPanel('settings');
       } else if (
@@ -298,10 +334,7 @@ export const BattleHUD: React.FC = () => {
       ) {
         openPanel('dev');
       } else if (e.key === 'Escape') {
-        setTuningOpen(false);
-        setSettingsOpen(false);
-        setBagOpen(false);
-        setPassivesOpen(false);
+        closeAllPanels();
       }
     };
 
@@ -323,7 +356,7 @@ export const BattleHUD: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [bagOpen, bagTab, passivesOpen, safeSimRef, settingsOpen, tuningOpen]);
+  }, [bagOpen, bagTab, passivesOpen, skillsOpen, safeSimRef, settingsOpen, tuningOpen]);
 
   const p = hud.player;
   const hpFrac = Math.max(0, Math.min(1, p.hp / Math.max(p.maxHp, 1)));
@@ -332,22 +365,54 @@ export const BattleHUD: React.FC = () => {
       ? Math.max(0, Math.min(1, p.absorbRemaining / Math.max(p.maxHp, 1)))
       : 0;
   const resFrac = Math.max(0, Math.min(1, p.resource / Math.max(p.resourceMax, 1)));
-  const resColor = p.resourceKind === 'rage' ? UITokens.RAGE : UITokens.MANA;
+  const hpPotionCdFrac =
+    p.hpPotionCdTotal > 0 && p.hpPotionCd > 0
+      ? Math.max(0, Math.min(1, p.hpPotionCd / p.hpPotionCdTotal))
+      : 0;
+  const resPotionCdFrac =
+    p.resPotionCdTotal > 0 && p.resPotionCd > 0
+      ? Math.max(0, Math.min(1, p.resPotionCd / p.resPotionCdTotal))
+      : 0;
 
-  const padLeft = settings.pad_side === 'left';
-  const vitalsLeft = padLeft ? 16 : 404;
-  const panelsLeft = padLeft ? 16 : 344;
-  const hotbarLeft = padLeft ? 398 : 14;
-  const jumpLeft = padLeft ? 320 : 330;
-  const aspectLeft = padLeft ? 398 : 14;
-  const autoLeft = padLeft ? 580 : 200;
+  const gcdSweepFrac =
+    p.gcdLeft > 0 && p.gcdTotal > 0
+      ? Math.max(0, Math.min(1, 1 - p.gcdLeft / p.gcdTotal))
+      : 0;
+  const swingFrac = Math.max(0, Math.min(1, p.swingProgress));
+
+  const navButtons = [
+    {
+      id: 'equip' as const,
+      label: 'Character',
+      icon: NAV_ICON_PATHS.character,
+      active: bagOpen && bagTab === 'equip',
+    },
+    {
+      id: 'bag' as const,
+      label: 'Inventory',
+      icon: NAV_ICON_PATHS.inventory,
+      active: bagOpen && bagTab === 'bag',
+    },
+    {
+      id: 'spells' as const,
+      label: 'Powers',
+      icon: NAV_ICON_PATHS.powers,
+      active: passivesOpen,
+    },
+    {
+      id: 'skills' as const,
+      label: 'Skill Tree',
+      icon: NAV_ICON_PATHS.skillTree,
+      active: skillsOpen,
+    },
+  ];
 
   return (
     <div
       style={{
         width: '100vw',
         height: '100vh',
-        backgroundColor: UITokens.BG,
+        backgroundColor: '#090a0d',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -356,65 +421,161 @@ export const BattleHUD: React.FC = () => {
     >
       <div
         style={{
-          width: 720,
-          height: 1280,
+          width: DESIGN_W,
+          height: DESIGN_H,
           transform: `scale(${scale})`,
           transformOrigin: 'center center',
           position: 'relative',
           backgroundColor: UITokens.BG,
-          boxShadow: '0 24px 80px rgba(0,0,0,0.75)',
+          boxShadow: '0 28px 90px rgba(0,0,0,0.85)',
           overflow: 'hidden',
           flexShrink: 0,
         }}
       >
-        {/* Top 65% Combat Arena — Completely Unobstructed Center */}
-        <ArenaCanvas simRef={safeSimRef} />
+        {/* Top 62% Flat 2D Side-View Dungeon Viewport */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: DESIGN_W,
+            height: ARENA_H,
+            overflow: 'hidden',
+          }}
+        >
+          <ArenaCanvas simRef={safeSimRef} />
+        </div>
+
+        {/* Subtle Top-Left Utility Triggers (keeps center unobstructed & bottom-right strictly 4 nav icons) */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 20,
+            top: 18,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            zIndex: 28,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              safeSimRef.current.cycleSpec();
+              closeAllPanels();
+              refreshHud();
+            }}
+            style={{
+              height: 40,
+              padding: '0 14px',
+              backgroundColor: 'rgba(16, 17, 22, 0.72)',
+              border: `1px solid ${UITokens.BRONZE}`,
+              borderRadius: 8,
+              color: UITokens.ACCENT,
+              fontSize: 13,
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+              cursor: 'pointer',
+            }}
+          >
+            {p.specName.toUpperCase()}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              safeSimRef.current.toggleAutoTarget();
+              refreshHud();
+            }}
+            style={{
+              height: 40,
+              padding: '0 12px',
+              backgroundColor: 'rgba(16, 17, 22, 0.72)',
+              border: '1px solid rgba(110, 114, 130, 0.48)',
+              borderRadius: 8,
+              color: p.autoTarget ? UITokens.TEXT : UITokens.TEXT_MUTED,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {p.autoTarget ? 'Target: Auto' : 'Target: Facing'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openPanel('settings')}
+            style={{
+              height: 40,
+              padding: '0 12px',
+              backgroundColor: settingsOpen ? 'rgba(217, 153, 71, 0.2)' : 'rgba(16, 17, 22, 0.72)',
+              border: `1px solid ${settingsOpen ? UITokens.ACCENT : 'rgba(110, 114, 130, 0.48)'}`,
+              borderRadius: 8,
+              color: settingsOpen ? UITokens.ACCENT : UITokens.TEXT_MUTED,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Settings
+          </button>
+
+          {settings.tuning_panel && (
+            <button
+              type="button"
+              onClick={() => openPanel('dev')}
+              style={{
+                height: 40,
+                padding: '0 12px',
+                backgroundColor: tuningOpen ? 'rgba(217, 153, 71, 0.22)' : 'rgba(16, 17, 22, 0.72)',
+                border: `1px solid ${tuningOpen ? UITokens.ACCENT : 'rgba(140, 99, 48, 0.65)'}`,
+                borderRadius: 8,
+                color: tuningOpen ? UITokens.ACCENT : UITokens.TEXT_MUTED,
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Dev
+            </button>
+          )}
+        </div>
 
         {/* Live DPS Meter Card in Arena Top-Right */}
         {settings.show_dps_meter && (
           <div
             style={{
               position: 'absolute',
-              right: 14,
-              top: 12,
-              minWidth: 204,
-              padding: '7px 10px',
-              backgroundColor: 'rgba(13, 14, 19, 0.72)',
+              right: 20,
+              top: 18,
+              minWidth: 236,
+              padding: '8px 12px',
+              backgroundColor: 'rgba(14, 15, 20, 0.72)',
               backdropFilter: 'blur(4px)',
-              border: `1px solid ${UITokens.BORDER}`,
+              border: `1px solid rgba(140, 99, 48, 0.48)`,
               borderRadius: 10,
-              zIndex: 18,
+              zIndex: 28,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 10,
+              gap: 12,
             }}
           >
             <div style={{ pointerEvents: 'none' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  gap: 6,
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                <span style={{ fontSize: 10, fontWeight: 700, color: UITokens.TEXT_MUTED }}>
+              <div className="dstlv-mono" style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: UITokens.TEXT_MUTED }}>
                   DPS
                 </span>
-                <span style={{ fontSize: 18, fontWeight: 800, color: UITokens.ACCENT }}>
-                  {Math.round(hud.dps.rollingDps)}
+                <span style={{ fontSize: 22, fontWeight: 800, color: UITokens.ACCENT }}>
+                  {Math.round(hud.dps.rollingDps).toLocaleString()}
                 </span>
               </div>
               <div
-                style={{
-                  fontSize: 10,
-                  color: UITokens.TEXT_MUTED,
-                  fontVariantNumeric: 'tabular-nums',
-                  marginTop: 1,
-                }}
+                className="dstlv-mono"
+                style={{ fontSize: 11, color: UITokens.TEXT_MUTED, marginTop: 1 }}
               >
-                PEAK {Math.round(hud.dps.peakDps)} · DMG {Math.round(hud.dps.totalDamage)}
+                PEAK {Math.round(hud.dps.peakDps).toLocaleString()} · DMG{' '}
+                {Math.round(hud.dps.totalDamage).toLocaleString()}
               </div>
             </div>
             <button
@@ -424,13 +585,13 @@ export const BattleHUD: React.FC = () => {
                 refreshHud();
               }}
               style={{
-                height: 24,
-                padding: '0 8px',
-                backgroundColor: 'rgba(37, 38, 47, 0.78)',
+                height: 28,
+                padding: '0 10px',
+                backgroundColor: 'rgba(34, 36, 44, 0.8)',
                 border: `1px solid ${UITokens.BORDER}`,
                 borderRadius: 6,
                 color: UITokens.TEXT_MUTED,
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -455,15 +616,16 @@ export const BattleHUD: React.FC = () => {
           <div
             style={{
               position: 'absolute',
-              left: 120,
-              top: 556,
-              width: 480,
+              left: 160,
+              top: 1290,
+              width: 760,
               textAlign: 'center',
-              fontSize: UITokens.FONT_BODY,
+              fontSize: 22,
               fontWeight: 700,
               color: UITokens.ACCENT,
-              textShadow: '0 2px 6px rgba(0,0,0,0.9)',
+              textShadow: '0 2px 8px rgba(0,0,0,0.92)',
               pointerEvents: 'none',
+              zIndex: 32,
             }}
           >
             {hud.toastText}
@@ -475,256 +637,417 @@ export const BattleHUD: React.FC = () => {
           <div
             style={{
               position: 'absolute',
-              inset: 0,
+              left: 0,
+              top: 0,
+              width: DESIGN_W,
+              height: ARENA_H,
               backgroundColor: 'rgba(13, 5, 8, 0.55)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingBottom: 240,
               pointerEvents: 'none',
-              zIndex: 30,
+              zIndex: 34,
             }}
           >
-            <div style={{ fontSize: UITokens.FONT_DISPLAY, fontWeight: 800, color: UITokens.HEALTH }}>
+            <div className="dstlv-display" style={{ fontSize: 54, fontWeight: 800, color: UITokens.HEALTH }}>
               FALLEN
             </div>
-            <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, marginTop: 8 }}>
+            <div style={{ fontSize: 20, color: UITokens.TEXT_MUTED, marginTop: 10 }}>
               Returning to the chamber entrance…
             </div>
           </div>
         )}
 
-        {/* Bottom 35% Action Console Backdrop */}
+        {/* Bottom 38% Dark-Iron Control Panel with Thin Bronze Trim */}
         <div
+          className="dstlv-dark-iron-deck"
           style={{
             position: 'absolute',
             left: 0,
-            top: 832,
-            width: 720,
-            height: 448,
-            backgroundColor: UITokens.SURFACE,
-            borderTop: `2px solid ${UITokens.BORDER_STRONG}`,
+            top: DECK_TOP,
+            width: DESIGN_W,
+            height: DECK_H,
+            borderTop: `2px solid ${UITokens.BRONZE}`,
+            boxShadow: 'inset 0 1px 0 rgba(217, 153, 71, 0.22)',
+            zIndex: 10,
           }}
         />
 
-        {/* Integrated Display-Only HP & Mana/Rage Strip (Joystick can hover cleanly over at zIndex 20) */}
+        {/* HUD Strip Along Panel's Top Edge: Center Three Stacked Rows (NO glow, NO frames, NO text/icons on bars) */}
+        {/* Row 1: Three small flame icons level with globe tops (y = 1408..1436) */}
         <div
           style={{
             position: 'absolute',
-            left: vitalsLeft,
-            top: 842,
-            width: 300,
+            left: 180,
+            right: 180,
+            top: GLOBE_TOP + 2,
+            height: 28,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 20,
             pointerEvents: 'none',
-            zIndex: 10,
+            zIndex: 22,
           }}
         >
-          {/* HP Bar + Shield Absorb */}
+          {Array.from({ length: Math.max(3, p.chargesMax) }, (_, idx) => {
+            const lit = idx < p.charges;
+            return (
+              <svg
+                key={idx}
+                width={24}
+                height={24}
+                viewBox="0 0 24 24"
+                fill="none"
+                style={{ display: 'block' }}
+              >
+                <path
+                  d="M12.2 2.5C14.1 6.1 17.5 8.5 17.5 13.1C17.5 17.2 14.9 20.5 12 21.3C9.1 20.5 6.5 17.2 6.5 13.1C6.5 10.1 8.1 7.8 9.9 6.1C10.2 7.8 11.1 9.0 12.2 9.6C11.9 7.3 11.7 4.9 12.2 2.5Z"
+                  fill={lit ? '#df732b' : 'rgba(116, 98, 76, 0.34)'}
+                />
+              </svg>
+            );
+          })}
+        </div>
+
+        {/* Row 2: Slim clear purple cast bar level with panel's top edge (y = 1447) */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 196,
+            right: 196,
+            top: DECK_TOP - 4,
+            height: 8,
+            backgroundColor: 'rgba(26, 22, 34, 0.52)',
+            pointerEvents: 'none',
+            zIndex: 22,
+            overflow: 'hidden',
+          }}
+        >
           <div
             style={{
-              height: 22,
-              backgroundColor: UITokens.HEALTH_MISS,
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: 5,
+              width: `${(p.isCasting ? p.castProgress : 0) * 100}%`,
+              height: '100%',
+              backgroundColor: UITokens.CAST_PURPLE,
+            }}
+          />
+        </div>
+
+        {/* Row 3: Discreet 4px auto-attack bar (~35% bronze-grey) with 2px lighter GCD hairline sweeping left-to-right */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 196,
+            right: 196,
+            top: DECK_TOP + 16,
+            height: 4,
+            backgroundColor: 'rgba(156, 138, 114, 0.35)',
+            pointerEvents: 'none',
+            zIndex: 22,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Auto-attack swing fill */}
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: `${swingFrac * 100}%`,
+              backgroundColor: 'rgba(182, 160, 130, 0.42)',
+            }}
+          />
+          {/* 2px lighter hairline sweeping left to right for Global Cooldown */}
+          {gcdSweepFrac > 0 && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 1,
+                height: 2,
+                width: `${gcdSweepFrac * 100}%`,
+                backgroundColor: 'rgba(235, 228, 214, 0.8)',
+              }}
+            />
+          )}
+        </div>
+
+        {/* Far-Left Health Potion Globe (upper third overlaps game view) */}
+        <button
+          type="button"
+          aria-label="Health Potion Globe"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            safeSimRef.current.useHpPotion();
+            refreshHud();
+          }}
+          style={{
+            position: 'absolute',
+            left: 20,
+            top: GLOBE_TOP,
+            width: GLOBE_SIZE,
+            height: GLOBE_SIZE,
+            borderRadius: '50%',
+            backgroundColor: '#1b1113',
+            border: `3px solid ${p.hpPotionCharges > 0 ? '#9c7036' : '#58442a'}`,
+            padding: 0,
+            overflow: 'visible',
+            cursor: 'pointer',
+            outline: 'none',
+            zIndex: 26,
+            touchAction: 'none',
+          }}
+          title={`Health Potion (${p.hpPotionCharges}/${p.hpPotionMax}) — Restores 35% HP [H]`}
+        >
+          <div
+            style={{
               position: 'relative',
+              width: '100%',
+              height: '100%',
+              borderRadius: '50%',
               overflow: 'hidden',
             }}
           >
+            {/* Red health liquid fill */}
             <div
               style={{
-                width: `${hpFrac * 100}%`,
-                height: '100%',
-                backgroundColor: UITokens.HEALTH,
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: `${hpFrac * 100}%`,
+                background: 'linear-gradient(180deg, #cf3f34 0%, #8f1f19 100%)',
               }}
             />
+            {/* Shield absorb fill hint */}
             {shieldFrac > 0 && (
               <div
                 style={{
                   position: 'absolute',
+                  left: 0,
                   right: 0,
                   top: 0,
-                  bottom: 0,
-                  width: `${Math.min(100, shieldFrac * 100)}%`,
-                  backgroundColor: 'rgba(115, 204, 255, 0.52)',
-                  borderLeft: '1.5px solid #c9f0ff',
+                  height: `${Math.min(100, shieldFrac * 100)}%`,
+                  backgroundColor: 'rgba(115, 204, 255, 0.36)',
+                  borderBottom: '1.5px solid rgba(201, 240, 255, 0.72)',
                 }}
               />
             )}
+            {/* Faint circular cooldown sweep */}
+            {hpPotionCdFrac > 0 && (
+              <svg
+                width={GLOBE_SIZE}
+                height={GLOBE_SIZE}
+                style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+              >
+                <path
+                  d={circularCooldownPath(
+                    GLOBE_SIZE * 0.5,
+                    GLOBE_SIZE * 0.5,
+                    GLOBE_SIZE * 0.52,
+                    hpPotionCdFrac,
+                  )}
+                  fill="rgba(8, 8, 12, 0.55)"
+                />
+              </svg>
+            )}
+            {/* Current / Max Number */}
             <div
+              className="dstlv-mono"
               style={{
                 position: 'absolute',
                 inset: 0,
-                padding: '0 8px',
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: 12,
-                fontWeight: 700,
-                color: UITokens.TEXT,
-                fontVariantNumeric: 'tabular-nums',
-                textShadow: '0 1px 2px rgba(0,0,0,0.85)',
+                justifyContent: 'center',
+                fontSize: 20,
+                fontWeight: 800,
+                lineHeight: 1.05,
+                color: '#f7f8fb',
+                textShadow: '0 1px 4px rgba(0,0,0,0.92)',
+                pointerEvents: 'none',
               }}
             >
-              <span>
-                {Math.ceil(p.hp)} / {Math.round(p.maxHp)}
+              <span>{Math.ceil(p.hp)}</span>
+              <span style={{ fontSize: 13, color: 'rgba(240, 234, 230, 0.78)' }}>
+                /{Math.round(p.maxHp)}
               </span>
-              {p.absorbRemaining > 0 && (
-                <span style={{ color: '#c4f1ff' }}>+{Math.ceil(p.absorbRemaining)}</span>
-              )}
             </div>
           </div>
 
-          {/* Resource Bar */}
+          {/* Tiny Potion Count Badge at Bottom Edge */}
+          <div
+            className="dstlv-mono"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: -8,
+              transform: 'translateX(-50%)',
+              minWidth: 26,
+              height: 22,
+              padding: '0 6px',
+              borderRadius: 6,
+              backgroundColor: '#191a20',
+              border: `1.5px solid ${p.hpPotionCharges > 0 ? '#a8783a' : '#4a453f'}`,
+              color: p.hpPotionCharges > 0 ? '#f0c67a' : UITokens.TEXT_DIM,
+              fontSize: 13,
+              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            {p.hpPotionCharges}
+          </div>
+        </button>
+
+        {/* Far-Right Blue Resource Potion Globe (upper third overlaps game view) */}
+        <button
+          type="button"
+          aria-label="Resource Potion Globe"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            safeSimRef.current.useResourcePotion();
+            refreshHud();
+          }}
+          style={{
+            position: 'absolute',
+            right: 20,
+            top: GLOBE_TOP,
+            width: GLOBE_SIZE,
+            height: GLOBE_SIZE,
+            borderRadius: '50%',
+            backgroundColor: '#101521',
+            border: `3px solid ${p.resPotionCharges > 0 ? '#9c7036' : '#58442a'}`,
+            padding: 0,
+            overflow: 'visible',
+            cursor: 'pointer',
+            outline: 'none',
+            zIndex: 26,
+            touchAction: 'none',
+          }}
+          title={`Resource Potion (${p.resPotionCharges}/${p.resPotionMax}) — Restores 35% Resource [M]`}
+        >
           <div
             style={{
-              marginTop: 5,
-              height: 17,
-              backgroundColor: '#121319',
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: 4,
               position: 'relative',
+              width: '100%',
+              height: '100%',
+              borderRadius: '50%',
               overflow: 'hidden',
             }}
           >
+            {/* Blue resource liquid fill */}
             <div
               style={{
-                width: `${resFrac * 100}%`,
-                height: '100%',
-                backgroundColor: resColor,
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: `${resFrac * 100}%`,
+                background: 'linear-gradient(180deg, #3c78de 0%, #1d438f 100%)',
               }}
             />
-            <span
+            {/* Faint circular cooldown sweep */}
+            {resPotionCdFrac > 0 && (
+              <svg
+                width={GLOBE_SIZE}
+                height={GLOBE_SIZE}
+                style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+              >
+                <path
+                  d={circularCooldownPath(
+                    GLOBE_SIZE * 0.5,
+                    GLOBE_SIZE * 0.5,
+                    GLOBE_SIZE * 0.52,
+                    resPotionCdFrac,
+                  )}
+                  fill="rgba(8, 8, 12, 0.55)"
+                />
+              </svg>
+            )}
+            {/* Current / Max Number */}
+            <div
+              className="dstlv-mono"
               style={{
                 position: 'absolute',
-                left: 8,
-                top: 0,
-                fontSize: 11,
-                fontWeight: 700,
-                color: UITokens.TEXT,
-                fontVariantNumeric: 'tabular-nums',
-                textShadow: '0 1px 2px rgba(0,0,0,0.85)',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 20,
+                fontWeight: 800,
+                lineHeight: 1.05,
+                color: '#f7f8fb',
+                textShadow: '0 1px 4px rgba(0,0,0,0.92)',
+                pointerEvents: 'none',
               }}
             >
-              {Math.floor(p.resource)} {p.resourceKind === 'rage' ? 'RAGE' : 'MANA'}
-            </span>
+              <span>{Math.floor(p.resource)}</span>
+              <span style={{ fontSize: 13, color: 'rgba(230, 238, 250, 0.78)' }}>
+                /{Math.round(p.resourceMax)}
+              </span>
+            </div>
           </div>
 
-          {/* Minimal Buff Summary (display-only) */}
-          {p.buffs.length > 0 && (
-            <div style={{ display: 'flex', gap: 5, marginTop: 5, flexWrap: 'wrap' }}>
-              {p.buffs.slice(0, 3).map((b) => (
-                <span
-                  key={b.id}
-                  style={{
-                    padding: '1px 6px',
-                    backgroundColor: 'rgba(20, 22, 30, 0.72)',
-                    border: `1px solid ${b.color}88`,
-                    borderRadius: 4,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    color: b.color,
-                  }}
-                >
-                  {b.name.split(' ')[0].toUpperCase()}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+          {/* Tiny Potion Count Badge at Bottom Edge */}
+          <div
+            className="dstlv-mono"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: -8,
+              transform: 'translateX(-50%)',
+              minWidth: 26,
+              height: 22,
+              padding: '0 6px',
+              borderRadius: 6,
+              backgroundColor: '#191a20',
+              border: `1.5px solid ${p.resPotionCharges > 0 ? '#a8783a' : '#4a453f'}`,
+              color: p.resPotionCharges > 0 ? '#8bc2ff' : UITokens.TEXT_DIM,
+              fontSize: 13,
+              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            {p.resPotionCharges}
+          </div>
+        </button>
 
-        {/* Right-Side Panel Buttons (never inside Joystick reach) */}
+        {/* Left Side Below Strip: Plain Unboxed Faint Low-Contrast Stats Visibly Overlapped by Joystick */}
         <div
+          className="dstlv-mono"
           style={{
             position: 'absolute',
-            left: panelsLeft,
-            top: 842,
-            width: 362,
-            height: 44,
-            zIndex: 25,
+            left: settings.pad_side === 'left' ? 148 : 728,
+            top: 1858,
+            width: 220,
             display: 'flex',
-            gap: 6,
+            flexDirection: 'column',
+            gap: 8,
+            color: 'rgba(210, 198, 178, 0.28)',
+            fontSize: 24,
+            fontWeight: 700,
+            lineHeight: 1.25,
+            pointerEvents: 'none',
+            zIndex: 12,
           }}
         >
-          <button
-            type="button"
-            className="dstlv-btn"
-            onClick={() => openPanel('equip')}
-            style={{
-              flex: 1,
-              height: 44,
-              fontSize: 12,
-              borderRadius: 8,
-              borderColor: bagOpen && bagTab === 'equip' ? UITokens.ACCENT : UITokens.BORDER,
-              color: bagOpen && bagTab === 'equip' ? UITokens.ACCENT : UITokens.TEXT,
-            }}
-          >
-            EQUIP
-          </button>
-          <button
-            type="button"
-            className="dstlv-btn"
-            onClick={() => openPanel('bag')}
-            style={{
-              flex: 1,
-              height: 44,
-              fontSize: 12,
-              borderRadius: 8,
-              borderColor: bagOpen && bagTab === 'bag' ? UITokens.ACCENT : UITokens.BORDER,
-              color: bagOpen && bagTab === 'bag' ? UITokens.ACCENT : UITokens.TEXT,
-            }}
-          >
-            BAG{hud.bag.length > 0 ? ` (${hud.bag.length})` : ''}
-          </button>
-          <button
-            type="button"
-            className="dstlv-btn"
-            onClick={() => openPanel('spells')}
-            style={{
-              flex: 1,
-              height: 44,
-              fontSize: 12,
-              borderRadius: 8,
-              borderColor: passivesOpen ? UITokens.ACCENT : UITokens.BORDER,
-              color: passivesOpen ? UITokens.ACCENT : UITokens.TEXT,
-            }}
-          >
-            SPELLS
-          </button>
-          <button
-            type="button"
-            className="dstlv-btn"
-            onClick={() => openPanel('settings')}
-            style={{
-              flex: 0.9,
-              height: 44,
-              fontSize: 12,
-              borderRadius: 8,
-              borderColor: settingsOpen ? UITokens.ACCENT : UITokens.BORDER,
-              color: settingsOpen ? UITokens.ACCENT : UITokens.TEXT,
-            }}
-          >
-            SET
-          </button>
-          {settings.tuning_panel && (
-            <button
-              type="button"
-              className="dstlv-btn"
-              onClick={() => openPanel('dev')}
-              style={{
-                flex: 0.9,
-                height: 44,
-                fontSize: 12,
-                borderRadius: 8,
-                borderColor: tuningOpen ? UITokens.ACCENT : UITokens.BORDER,
-                color: tuningOpen ? UITokens.ACCENT : UITokens.TEXT,
-              }}
-            >
-              DEV
-            </button>
-          )}
+          <div>DPS {Math.round(hud.dps.rollingDps).toLocaleString()}</div>
+          <div>Haste {Math.round(p.stats.haste * 100)}%</div>
+          <div>Crit {Math.round(p.stats.crit_chance * 100)}%</div>
+          <div>Move {Math.round(p.effectiveRunSpeed)}</div>
         </div>
 
-        {/* Movement Control: Floating Joystick (zIndex 20, strictly inside non-button zone) */}
+        {/* Movement Control: Large Faint Translucent Bronze Joystick Overlapping Stats (zIndex 20) */}
         {settings.control_mode === 'joystick' ? (
           <FloatingJoystick
             baseRadius={settings.joystick_radius}
@@ -761,7 +1084,7 @@ export const BattleHUD: React.FC = () => {
           />
         )}
 
-        {/* Aspect Points (above) + 2x3 Abilities + Ult Button */}
+        {/* Right Side: Larger Round Star ULT Above-Left + 3x2 Square Bronze Ability Grid */}
         <StaircaseHotbar
           abilities={p.abilities}
           ultAbility={p.ultAbility}
@@ -771,102 +1094,89 @@ export const BattleHUD: React.FC = () => {
           ultCooldownTotal={p.ultCooldownTotal}
           abilityCharges={p.abilityCharges}
           abilityChargeMaxes={p.abilityChargeMaxes}
-          gcdLeft={p.gcdLeft}
           resource={p.resource}
-          aspectPoints={p.charges}
-          aspectPointsMax={p.chargesMax}
-          aspectPointLabel={p.aspectPointLabel}
-          aspectPointColor={p.aspectPointColor}
           activeToggles={p.activeToggles}
           flashSlot={flashSlot}
-          leftOffset={hotbarLeft}
           onActivate={activateSlot}
           onActivateUlt={activateUlt}
         />
 
-        {/* Lower Utility Row: Jump + Aspect Switcher + Auto-Target */}
-        {settings.jump_button && (
-          <button
-            type="button"
-            className="dstlv-btn"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              safeSimRef.current.triggerJumpPress();
-              safeSimRef.current.input.buttonJumpHeld = true;
-            }}
-            onPointerUp={() => {
-              safeSimRef.current.input.buttonJumpHeld = false;
-            }}
-            onPointerLeave={() => {
-              safeSimRef.current.input.buttonJumpHeld = false;
-            }}
-            onPointerCancel={() => {
-              safeSimRef.current.input.buttonJumpHeld = false;
-            }}
-            style={{
-              position: 'absolute',
-              left: jumpLeft,
-              top: 1136,
-              width: 68,
-              height: 68,
-              fontSize: 14,
-              borderRadius: 12,
-              zIndex: 25,
-              touchAction: 'none',
-            }}
-          >
-            JUMP
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="dstlv-btn"
-          onClick={() => {
-            safeSimRef.current.cycleSpec();
-            setPassivesOpen(false);
-            setBagOpen(false);
-            refreshHud();
-          }}
+        {/* Bottom-Right Thin Divider Separating Ability Grid From Four Tiny Nav Icons */}
+        <div
           style={{
             position: 'absolute',
-            left: aspectLeft,
-            top: 1136,
-            width: 174,
-            height: 52,
-            fontSize: 14,
-            borderRadius: 10,
-            color: UITokens.ACCENT,
+            right: 26,
+            top: 2178,
+            width: 282,
+            height: 1,
+            backgroundColor: 'rgba(140, 99, 48, 0.44)',
+            pointerEvents: 'none',
             zIndex: 25,
           }}
-        >
-          {p.specName.toUpperCase()} · SWAP
-        </button>
+        />
 
-        <button
-          type="button"
-          className="dstlv-btn"
-          onClick={() => {
-            safeSimRef.current.toggleAutoTarget();
-            refreshHud();
-          }}
+        {/* Bottom-Right Corner: Strictly Four Tiny Icon-Only Navigation Buttons */}
+        <div
           style={{
             position: 'absolute',
-            left: autoLeft,
-            top: 1136,
-            width: 126,
-            height: 52,
-            fontSize: 12,
-            borderRadius: 10,
-            zIndex: 25,
+            right: 26,
+            top: 2204,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 18,
+            zIndex: 26,
           }}
         >
-          {p.autoTarget ? 'AUTO: TARGET' : 'AUTO: FACING'}
-        </button>
+          {navButtons.map((btn) => (
+            <button
+              key={btn.id}
+              type="button"
+              aria-label={btn.label}
+              title={btn.label}
+              onClick={() => openPanel(btn.id)}
+              style={{
+                width: 56,
+                height: 56,
+                padding: 4,
+                borderRadius: 10,
+                backgroundColor: btn.active ? 'rgba(217, 153, 71, 0.22)' : '#1c1d24',
+                border: `1.5px solid ${btn.active ? UITokens.BRONZE_BRIGHT : 'rgba(140, 99, 48, 0.65)'}`,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <img
+                src={btn.icon}
+                alt={btn.label}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 6,
+                  objectFit: 'cover',
+                  display: 'block',
+                  pointerEvents: 'none',
+                }}
+              />
+            </button>
+          ))}
+        </div>
 
-        {/* Transparent Floating Popups */}
+        {/* Translucent Floating Overlays Inside Top 62% Arena */}
         {passivesOpen && (
           <PassivesOverlay player={p} onClose={() => setPassivesOpen(false)} />
+        )}
+
+        {skillsOpen && (
+          <SkillTreeOverlay
+            player={p}
+            onCycleSpec={() => {
+              safeSimRef.current.cycleSpec();
+              refreshHud();
+            }}
+            onClose={() => setSkillsOpen(false)}
+          />
         )}
 
         {bagOpen && (

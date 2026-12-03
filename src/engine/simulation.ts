@@ -226,7 +226,12 @@ interface PlayerState {
   cooldowns: number[];
   ultCooldown: number;
   gcdLeft: number;
+  gcdTotal: number;
   combatTimer: number;
+  hpPotionCharges: number;
+  hpPotionCd: number;
+  resPotionCharges: number;
+  resPotionCd: number;
 
   castAbility: AbilityData | null;
   castSlotIndex: number; // -1 for ult
@@ -259,6 +264,7 @@ interface PlayerState {
   weaponSchool: string;
   weaponIsRanged: boolean;
   swingTimer: number;
+  swingTotal: number;
 
   bag: ItemInstance[];
   equipped: Partial<Record<LootSlot, ItemInstance>>;
@@ -545,7 +551,12 @@ export class GameSimulation {
       cooldowns: new Array(SLOT_COUNT).fill(0),
       ultCooldown: 0,
       gcdLeft: 0,
+      gcdTotal: GCD_BASE,
       combatTimer: 0,
+      hpPotionCharges: 3,
+      hpPotionCd: 0,
+      resPotionCharges: 3,
+      resPotionCd: 0,
       castAbility: null,
       castSlotIndex: 0,
       castLeft: 0,
@@ -574,6 +585,7 @@ export class GameSimulation {
       weaponSchool: spec.weapon.damage_school,
       weaponIsRanged: spec.weapon.is_ranged,
       swingTimer: 0.5,
+      swingTotal: 0.5,
       bag: [],
       equipped: {},
       gold: 0,
@@ -659,6 +671,7 @@ export class GameSimulation {
     return {
       save_version: 1,
       specId: this.p.spec.id,
+      level: this.p.level,
       gearTier: this.p.gearTier,
       gold: this.p.gold,
       equipped: structuredClone(this.p.equipped),
@@ -670,11 +683,13 @@ export class GameSimulation {
   public hydrateSaveState(save: SavePayloadV1): void {
     this.overrides = cloneOverrides(save.overrides);
     this.applyPhysicsOverrides();
+    this.p.level = clamp(Math.round(save.level ?? 1), 1, 50);
     this.p.gearTier = clamp(Math.round(save.gearTier || 1), 1, 3);
     this.p.gold = Math.max(0, Math.round(save.gold || 0));
     this.p.equipped = structuredClone(save.equipped ?? {});
     this.p.bag = structuredClone(save.bag ?? []);
     this.setSpec(save.specId || 'guardian', true);
+    for (const e of this.enemies) e.level = this.p.level;
   }
 
   public applySettings(next: SettingsState): void {
@@ -822,6 +837,10 @@ export class GameSimulation {
   public respawnEncounterDefault(): void {
     this.projectiles = [];
     this.zones = [];
+    this.p.hpPotionCharges = 3;
+    this.p.hpPotionCd = 0;
+    this.p.resPotionCharges = 3;
+    this.p.resPotionCd = 0;
     this.spawnInitialEnemies();
   }
 
@@ -979,7 +998,9 @@ export class GameSimulation {
     pl.weaponRangeTiles = next.weapon.range_tiles;
     pl.weaponSchool = next.weapon.damage_school;
     pl.weaponIsRanged = next.weapon.is_ranged;
-    pl.swingTimer = 1 / Math.max(effectiveAps(pl.weaponAps, pl.stats), 0.05);
+    const initSwing = 1 / Math.max(effectiveAps(pl.weaponAps, pl.stats, pl.level), 0.05);
+    pl.swingTimer = initSwing;
+    pl.swingTotal = initSwing;
 
     pl.anim.restAngle = (next.weapon.rest_angle_deg * Math.PI) / 180;
     pl.anim.twoHanded = next.weapon.two_handed;
@@ -1447,8 +1468,37 @@ export class GameSimulation {
       pl.cooldowns[slotIndex] = cd;
     }
     if (!spell.offGcd) {
-      pl.gcdLeft = effectiveGcd(GCD_BASE, pl.stats, pl.level);
+      const gcd = effectiveGcd(GCD_BASE, pl.stats, pl.level);
+      pl.gcdLeft = gcd;
+      pl.gcdTotal = gcd;
     }
+  }
+
+  public useHpPotion(): boolean {
+    const pl = this.p;
+    if (pl.dead || pl.hpPotionCharges <= 0 || pl.hpPotionCd > 0) return false;
+    if (pl.hp >= pl.stats.max_hp - 0.5) return false;
+    const heal = Math.round(pl.stats.max_hp * 0.35);
+    pl.hp = Math.min(pl.stats.max_hp, pl.hp + heal);
+    pl.hpPotionCharges -= 1;
+    pl.hpPotionCd = 15.0;
+    this.popText(pl.x, pl.y - 68, `+${heal}`, '#75c785');
+    this.emitCue('ability_ready');
+    return true;
+  }
+
+  public useResourcePotion(): boolean {
+    const pl = this.p;
+    const resMax = Number(pl.spec.resource.max ?? 100);
+    if (pl.dead || pl.resPotionCharges <= 0 || pl.resPotionCd > 0) return false;
+    if (pl.resource >= resMax - 0.5) return false;
+    const restore = Math.round(resMax * 0.35);
+    this.setResource(pl.resource + restore);
+    pl.resPotionCharges -= 1;
+    pl.resPotionCd = 15.0;
+    this.popText(pl.x, pl.y - 68, `+${restore}`, '#6bb8eb');
+    this.emitCue('ability_ready');
+    return true;
   }
 
   private executeSpell(spell: SpellDef, explicitTarget: InternalEnemy | null): void {
@@ -2595,6 +2645,10 @@ export class GameSimulation {
         pl.hp = pl.stats.max_hp;
         this.setResource(Number(pl.spec.resource.start ?? 0));
         pl.charges = 0;
+        pl.hpPotionCharges = 3;
+        pl.hpPotionCd = 0;
+        pl.resPotionCharges = 3;
+        pl.resPotionCd = 0;
         pl.x = pl.spawnX;
         pl.y = pl.spawnY;
         pl.vx = 0;
@@ -2622,6 +2676,8 @@ export class GameSimulation {
     }
 
     pl.gcdLeft = Math.max(0, pl.gcdLeft - delta);
+    if (pl.hpPotionCd > 0) pl.hpPotionCd = Math.max(0, pl.hpPotionCd - delta);
+    if (pl.resPotionCd > 0) pl.resPotionCd = Math.max(0, pl.resPotionCd - delta);
 
     // Charge pool recharge
     for (const ability of pl.spec.abilities) {
@@ -2721,11 +2777,14 @@ export class GameSimulation {
     );
     if (!target) {
       pl.swingTimer = 0.15;
+      pl.swingTotal = 0.15;
       return;
     }
 
     const aps = effectiveAps(pl.weaponAps, pl.stats, pl.level);
-    pl.swingTimer = 1 / Math.max(aps, 0.05);
+    const swingInterval = 1 / Math.max(aps, 0.05);
+    pl.swingTimer = swingInterval;
+    pl.swingTotal = swingInterval;
     const guaranteed = this.clock < pl.guaranteedCritUntil;
     const hit = rollHit(
       pl.weaponDamageMin,
@@ -2824,6 +2883,7 @@ export class GameSimulation {
             pl.stats,
             0,
             () => this.worldRng.next(),
+            pl.level,
           );
           this.applyDamageToEnemy({
             sourceId: dot.sourceId,
@@ -2855,6 +2915,10 @@ export class GameSimulation {
               this.damagePlayer(
                 rollRange(spell.damageMin, spell.damageMax, () => this.worldRng.next()),
                 spell.school,
+                0,
+                e.x,
+                false,
+                e.level,
               );
             }
           }
@@ -3500,6 +3564,18 @@ export class GameSimulation {
         get: () => this.maxAlive,
         set: (v) => this.setPhysicsOverride('max_alive', Math.round(v)),
       },
+      {
+        id: 'player_level',
+        label: 'Character Level',
+        group: 'Combat',
+        min: 1,
+        max: 50,
+        step: 1,
+        format: 'number',
+        defaultValue: this.tuningDefaults.player_level ?? 1,
+        get: () => this.p.level,
+        set: (v) => this.setLevel(v),
+      },
     ];
 
     for (const ability of this.p.spec.abilities) {
@@ -3642,6 +3718,17 @@ export class GameSimulation {
       abilityCharges,
       abilityChargeMaxes,
       gcdLeft: pl.gcdLeft,
+      gcdTotal: pl.gcdTotal,
+      swingProgress:
+        pl.swingTotal > 0 ? clamp(1 - pl.swingTimer / pl.swingTotal, 0, 1) : 0,
+      hpPotionCharges: pl.hpPotionCharges,
+      hpPotionMax: 3,
+      hpPotionCd: pl.hpPotionCd,
+      hpPotionCdTotal: 15.0,
+      resPotionCharges: pl.resPotionCharges,
+      resPotionMax: 3,
+      resPotionCd: pl.resPotionCd,
+      resPotionCdTotal: 15.0,
       weaponName: pl.weaponName,
       weaponIsRanged: pl.weaponIsRanged,
       weaponAps: effectiveAps(pl.weaponAps, pl.stats, pl.level),

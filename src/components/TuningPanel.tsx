@@ -15,6 +15,7 @@ import { GameSimulation, SPAWN_MARKERS } from '../engine/simulation';
 import { UITokens } from '../theme/tokens';
 import type { OverrideStore, TuningEntry } from '../types/game';
 import { BenchmarkTab } from './BenchmarkTab';
+import { ItemForgeTab } from './ItemForgeTab';
 
 interface TuningPanelProps {
   simRef: React.MutableRefObject<GameSimulation>;
@@ -22,20 +23,20 @@ interface TuningPanelProps {
   onClose: () => void;
 }
 
-type DevTab = 'registry' | 'spawner' | 'dps' | 'benchmark' | 'json';
+type DevTab = 'registry' | 'spawner' | 'forge' | 'dps' | 'benchmark' | 'json';
 type RegistryBucket = 'physics' | 'spells' | 'enemies' | 'effects' | 'stats' | 'items';
 
 const STARTER_TEMPLATE_IDS = [
-  'item_guardian_longsword',
-  'item_aegis_heater',
-  'item_iron_crown',
+  'item_iron_broadsword',
+  'item_guardian_bulwark',
+  'item_helm_guardian',
   'item_chest_guard_guardian',
-  'item_iron_greaves',
-  'item_ash_cloak',
-  'item_band_haste',
-  'item_ring_precision',
-  'item_amber_pendant',
-  'item_trinket_ember_heart',
+  'item_legs_guardian',
+  'item_cloak_cinder',
+  'item_ring_ember',
+  'item_ring_iron',
+  'item_amulet_ley',
+  'item_trinket_brazier',
 ];
 
 function formatTuningVal(entry: TuningEntry, raw: number): string {
@@ -55,7 +56,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
   const [selectedSpellId, setSelectedSpellId] = useState('spell_fireball');
   const [selectedEnemyId, setSelectedEnemyId] = useState('enemy_vault_grunt');
   const [selectedEffectId, setSelectedEffectId] = useState('effect_frost_shield');
-  const [selectedItemId, setSelectedItemId] = useState('item_guardian_longsword');
+  const [selectedItemId, setSelectedItemId] = useState('item_iron_broadsword');
   const [markerId, setMarkerId] = useState<string>('');
   const [toast, setToast] = useState('');
   const [pasteText, setPasteText] = useState<string | null>(null);
@@ -190,7 +191,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
     const activeEffect = resolveEffect(selectedEffectId, sim.overrides) ?? resolveEffect(effectIds[0] ?? 'effect_frost_shield', sim.overrides);
     const masterEffect = activeEffect ? EffectRegistry[activeEffect.id] : null;
 
-    const activeItem = resolveItemTemplate(selectedItemId, sim.overrides) ?? resolveItemTemplate(itemIds[0] ?? 'item_guardian_longsword', sim.overrides);
+    const activeItem = resolveItemTemplate(selectedItemId, sim.overrides) ?? resolveItemTemplate(itemIds[0] ?? 'item_iron_broadsword', sim.overrides);
     const masterItem = activeItem ? ItemRegistry[activeItem.id] : null;
 
     return (
@@ -432,6 +433,7 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
 
           {bucket === 'stats' && (
             <>
+              {renderNumberControl('Character Level', sim.level, 1, 50, 1, sim.level !== 1, (v) => sim.setLevel(v))}
               {renderNumberControl('Max HP Base', sim.stats.max_hp, 80, 1200, 10, typeof sim.overrides.stats.stat_max_hp === 'number', (v) => sim.setStatOverride('stat_max_hp', v))}
               {renderNumberControl('Armor Base', sim.stats.armor, 0, 400, 4, typeof sim.overrides.stats.stat_armor === 'number', (v) => sim.setStatOverride('stat_armor', v))}
               {renderNumberControl('Strength Base', sim.stats.strength, 0, 200, 2, typeof sim.overrides.stats.stat_strength === 'number', (v) => sim.setStatOverride('stat_strength', v))}
@@ -838,15 +840,15 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
     <div
       style={{
         position: 'absolute',
-        left: 24,
-        top: 64,
-        width: 672,
-        height: 750,
-        backgroundColor: 'rgba(13, 14, 19, 0.80)',
+        left: 28,
+        right: 28,
+        top: 86,
+        height: 1270,
+        backgroundColor: 'rgba(13, 14, 19, 0.86)',
         backdropFilter: 'blur(7px)',
         border: `1.5px solid rgba(217, 153, 71, 0.6)`,
         borderRadius: UITokens.RADIUS_LG,
-        padding: '14px 16px',
+        padding: '18px 22px',
         zIndex: 70,
         display: 'flex',
         flexDirection: 'column',
@@ -856,23 +858,23 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <div style={{ fontSize: 18, fontWeight: 700, color: UITokens.TEXT }}>
-            DEV INSPECTOR · {activeCount} OVERRIDES
+            Dev Inspector · {activeCount} Overrides
           </div>
-          <div style={{ fontSize: 11, color: UITokens.TEXT_MUTED }}>
-            Non-mutating Registry Override Layer · Spec: {sim.spec.display_name}
+          <div style={{ fontSize: 12, color: UITokens.TEXT_MUTED }}>
+            Non-mutating Registry Override Layer · Lv.{sim.level} {sim.spec.display_name}
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           style={{
-            width: 40,
-            height: 36,
+            width: 44,
+            height: 40,
             backgroundColor: 'rgba(37, 38, 47, 0.78)',
             border: `1px solid ${UITokens.BORDER}`,
             borderRadius: UITokens.RADIUS_SM,
             color: UITokens.TEXT,
-            fontSize: 15,
+            fontSize: 16,
             fontWeight: 700,
             cursor: 'pointer',
           }}
@@ -882,12 +884,13 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
       </div>
 
       {/* Main Tabs */}
-      <div style={{ display: 'flex', gap: 6, marginTop: 10, marginBottom: 10 }}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10, marginBottom: 10, overflowX: 'auto' }}>
         {(
           [
             ['registry', 'Registry & Physics'],
             ['spawner', 'Spawner & Loot'],
-            ['dps', 'DPS & Breakdown'],
+            ['forge', 'Item Forge'],
+            ['dps', 'DPS Breakdown'],
             ['benchmark', 'Sim Benchmark'],
             ['json', 'JSON Export'],
           ] as [DevTab, string][]
@@ -898,7 +901,8 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             onClick={() => setTab(id)}
             style={{
               flex: 1,
-              height: 34,
+              height: 36,
+              padding: '0 10px',
               borderRadius: 8,
               fontSize: 12,
               fontWeight: 700,
@@ -916,8 +920,18 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
 
       {tab === 'registry' && renderRegistryTab()}
       {tab === 'spawner' && renderSpawnerTab()}
+      {tab === 'forge' && (
+        <ItemForgeTab sim={sim} onForceRefresh={onForceRefresh} onToast={showMsg} />
+      )}
       {tab === 'dps' && renderDpsTab()}
-      {tab === 'benchmark' && <BenchmarkTab overrides={sim.overrides} onToast={showMsg} />}
+      {tab === 'benchmark' && (
+        <BenchmarkTab
+          overrides={sim.overrides}
+          equipped={sim.equipped}
+          playerLevel={sim.level}
+          onToast={showMsg}
+        />
+      )}
       {tab === 'json' && renderJsonTab()}
 
       {toast && (

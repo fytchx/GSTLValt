@@ -7,15 +7,26 @@ import {
   statWeightsToCsv,
   telemetryRowsToCsv,
   type BatchTelemetryRow,
+  type GearLoadoutMode,
   type LevelSweepResult,
   type StatSensitivityResult,
 } from '../engine/headlessSim';
+import { SLOT_ORDER } from '../engine/loot';
 import { countActiveOverrides } from '../engine/registry';
 import { UITokens } from '../theme/tokens';
-import type { EnemyArchetypeId, NeutralClassId, OverrideStore } from '../types/game';
+import type {
+  EnemyArchetypeId,
+  ItemInstance,
+  LootRarity,
+  LootSlot,
+  NeutralClassId,
+  OverrideStore,
+} from '../types/game';
 
 interface BenchmarkTabProps {
   overrides: OverrideStore;
+  equipped?: Partial<Record<LootSlot, ItemInstance>>;
+  playerLevel?: number;
   onToast: (msg: string) => void;
 }
 
@@ -64,14 +75,35 @@ function winRateColor(pct: number): string {
   return '#e05252';
 }
 
-export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({ overrides, onToast }) => {
+const GEAR_MODES: { id: GearLoadoutMode; label: string }[] = [
+  { id: 'neutral', label: 'Neutral Baseline' },
+  { id: 'equipped', label: 'Live Equipped' },
+  { id: 'forged', label: 'Forged iLevel Kit' },
+];
+
+const FORGED_RARITIES: { id: LootRarity; label: string }[] = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'magic', label: 'Magic' },
+  { id: 'rare', label: 'Rare' },
+  { id: 'epic', label: 'Epic' },
+  { id: 'unique', label: 'Unique Kit' },
+];
+
+export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({
+  overrides,
+  equipped,
+  playerLevel = 1,
+  onToast,
+}) => {
   const [mode, setMode] = useState<SimMode>('duel');
   const [classChoice, setClassChoice] = useState<ClassChoice>('all');
   const [enemyArchetype, setEnemyArchetype] = useState<EnemyArchetypeId>('Standard');
-  const [level, setLevel] = useState<number>(1);
+  const [level, setLevel] = useState<number>(Math.max(1, Math.min(50, playerLevel)));
   const [iterations, setIterations] = useState<number>(1000);
   const [seed, setSeed] = useState<number>(0x13572468);
   const [useOverrides, setUseOverrides] = useState<boolean>(true);
+  const [gearMode, setGearMode] = useState<GearLoadoutMode>('neutral');
+  const [forgedRarity, setForgedRarity] = useState<LootRarity>('rare');
 
   const [duelRows, setDuelRows] = useState<BatchTelemetryRow[] | null>(null);
   const [sweepResults, setSweepResults] = useState<LevelSweepResult[] | null>(null);
@@ -80,11 +112,23 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({ overrides, onToast }
 
   const activeOverridesCount = countActiveOverrides(overrides);
 
+  const equippedList = useMemo(() => {
+    const out: ItemInstance[] = [];
+    if (!equipped) return out;
+    for (const slot of SLOT_ORDER) {
+      const it = equipped[slot];
+      if (it) out.push(it);
+    }
+    return out;
+  }, [equipped]);
+
   const runSimulation = () => {
     const start = performance.now();
     const activeOvr = useOverrides ? overrides : null;
     const targetClasses: NeutralClassId[] =
       classChoice === 'all' ? ['warrior', 'rogue', 'mage'] : [classChoice];
+    const effectiveGearMode: GearLoadoutMode =
+      gearMode === 'equipped' && equippedList.length === 0 ? 'neutral' : gearMode;
 
     if (mode === 'duel') {
       const rows = targetClasses.map((cls) =>
@@ -95,6 +139,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({ overrides, onToast }
           iterations,
           seed,
           overrides: activeOvr,
+          gearMode: effectiveGearMode,
+          gearItems: equippedList,
+          forgedRarity,
+          includeUniqueInForged: forgedRarity === 'unique',
         }),
       );
       setDuelRows(rows);
@@ -107,6 +155,10 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({ overrides, onToast }
           iterations,
           seed,
           overrides: activeOvr,
+          gearMode: effectiveGearMode,
+          gearItems: equippedList,
+          forgedRarity,
+          includeUniqueInForged: forgedRarity === 'unique',
         }),
       );
       setSweepResults(sweeps);
@@ -119,13 +171,21 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({ overrides, onToast }
         iterations,
         seed,
         overrides: activeOvr,
+        gearMode: effectiveGearMode,
+        gearItems: equippedList,
+        forgedRarity,
+        includeUniqueInForged: forgedRarity === 'unique',
       });
       setSensitivityResult(res);
     }
 
     const elapsed = performance.now() - start;
     setLastElapsedMs(elapsed);
-    onToast(`Ran ${mode} benchmark (${iterations} fights/matchup) in ${elapsed.toFixed(1)} ms.`);
+    const gearSuffix =
+      gearMode === 'equipped' && equippedList.length === 0
+        ? ' (no gear equipped, ran Neutral)'
+        : ` (${effectiveGearMode})`;
+    onToast(`Ran ${mode} benchmark${gearSuffix} in ${elapsed.toFixed(1)} ms.`);
   };
 
   const currentExportPayload = useMemo(() => {
@@ -651,6 +711,51 @@ export const BenchmarkTab: React.FC<BenchmarkTabProps> = ({ overrides, onToast }
               }}
             />
           </label>
+
+          {/* Loadout Mode Selector */}
+          <select
+            aria-label="Gear Loadout Mode"
+            value={gearMode}
+            onChange={(e) => setGearMode(e.target.value as GearLoadoutMode)}
+            style={{
+              height: 30,
+              padding: '0 8px',
+              borderRadius: 5,
+              fontSize: 12,
+              backgroundColor: 'rgba(12, 14, 19, 0.9)',
+              color: gearMode === 'neutral' ? UITokens.TEXT : UITokens.ACCENT,
+              border: `1px solid ${gearMode === 'neutral' ? UITokens.BORDER : UITokens.ACCENT}`,
+            }}
+          >
+            {GEAR_MODES.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.id === 'equipped' ? `${g.label} (${equippedList.length}/10)` : g.label}
+              </option>
+            ))}
+          </select>
+
+          {gearMode === 'forged' && (
+            <select
+              aria-label="Forged Kit Rarity"
+              value={forgedRarity}
+              onChange={(e) => setForgedRarity(e.target.value as LootRarity)}
+              style={{
+                height: 30,
+                padding: '0 8px',
+                borderRadius: 5,
+                fontSize: 12,
+                backgroundColor: 'rgba(12, 14, 19, 0.9)',
+                color: UITokens.TEXT,
+                border: `1px solid ${UITokens.BORDER}`,
+              }}
+            >
+              {FORGED_RARITIES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          )}
 
           {/* Apply Active Overrides Checkbox */}
           <label

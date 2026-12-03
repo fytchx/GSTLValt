@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { evaluateJoystick, type JoystickEvaluation } from '../engine/joystickMath';
-import { UITokens } from '../theme/tokens';
 
 interface FloatingJoystickProps {
   baseRadius: number;
@@ -28,10 +27,12 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
   const wasJumpHeldRef = useRef(false);
   const wasDropHeldRef = useRef(false);
 
-  const ZONE_W = 314;
-  const ZONE_H = 448;
-  // Resting center sits comfortably in lower-left console below the vitals bar (y=832+256=1088)
-  const defaultCenter = { x: 148, y: 256 };
+  // Left side below the top HUD strip inside 1080x2340 portrait deck
+  const ZONE_W = 472;
+  const ZONE_H = 768;
+  // Scale joystick ring up cleanly for 1080px phone deck while honoring user radius slider
+  const displayRadius = Math.max(124, Math.min(206, baseRadius * 1.82));
+  const defaultCenter = { x: 242, y: 404 };
   const baseCenterRef = useRef(defaultCenter);
   const [active, setActive] = useState(false);
   const [baseCenter, setBaseCenter] = useState(defaultCenter);
@@ -44,8 +45,8 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
     dropHeld: false,
   });
 
-  const maxOffset = Math.max(44, baseRadius * 0.86);
-  const knobRadius = Math.max(22, baseRadius * 0.41);
+  const maxOffset = Math.max(82, displayRadius * 0.84);
+  const knobRadius = Math.max(44, displayRadius * 0.36);
 
   const toLocal = (clientX: number, clientY: number) => {
     const rect = zoneRef.current?.getBoundingClientRect();
@@ -64,8 +65,8 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
     pointerIdRef.current = e.pointerId;
     const raw = toLocal(e.clientX, e.clientY);
     const pos = {
-      x: Math.max(28, Math.min(ZONE_W - 28, raw.x)),
-      y: Math.max(72, Math.min(ZONE_H - 28, raw.y)),
+      x: Math.max(64, Math.min(ZONE_W - 64, raw.x)),
+      y: Math.max(64, Math.min(ZONE_H - 64, raw.y)),
     };
     baseCenterRef.current = pos;
     setActive(true);
@@ -92,13 +93,12 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
     let dy = pos.y - nextBase.y;
     const dist = Math.hypot(dx, dy);
 
-    // Drag-follow within non-interactive console zone (may hover over display-only vitals strip)
     if (dist > maxOffset && dist > 0.001) {
       const clampedDx = (dx / dist) * maxOffset;
       const clampedDy = (dy / dist) * maxOffset;
       nextBase = {
-        x: Math.max(28, Math.min(ZONE_W - 28, pos.x - clampedDx)),
-        y: Math.max(28, Math.min(ZONE_H - 28, pos.y - clampedDy)),
+        x: Math.max(64, Math.min(ZONE_W - 64, pos.x - clampedDx)),
+        y: Math.max(64, Math.min(ZONE_H - 64, pos.y - clampedDy)),
       };
       dx = pos.x - nextBase.x;
       dy = pos.y - nextBase.y;
@@ -156,8 +156,8 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
       onPointerCancel={endDrag}
       style={{
         position: 'absolute',
-        left: side === 'left' ? 0 : 406,
-        top: 832,
+        left: side === 'left' ? 14 : 594,
+        top: 1554,
         width: ZONE_W,
         height: ZONE_H,
         zIndex: 20,
@@ -169,70 +169,33 @@ export const FloatingJoystick: React.FC<FloatingJoystickProps> = ({
       aria-label="Floating Movement Joystick"
     >
       <svg width={ZONE_W} height={ZONE_H} style={{ display: 'block', pointerEvents: 'none' }}>
-        <path
-          d={`M ${center.x} ${center.y} L ${center.x - Math.sin((55 * Math.PI) / 180) * baseRadius} ${
-            center.y - Math.cos((55 * Math.PI) / 180) * baseRadius
-          } A ${baseRadius} ${baseRadius} 0 0 1 ${
-            center.x + Math.sin((55 * Math.PI) / 180) * baseRadius
-          } ${center.y - Math.cos((55 * Math.PI) / 180) * baseRadius} Z`}
-          fill={evalState.jumpHeld ? 'rgba(217, 153, 71, 0.26)' : 'rgba(120, 130, 160, 0.08)'}
-        />
-
+        {/* Soft translucent inner disc (~35% opacity, no hard borders) */}
         <circle
           cx={center.x}
           cy={center.y}
-          r={baseRadius}
-          fill="rgba(36, 38, 48, 0.56)"
-          stroke={evalState.jumpHeld ? UITokens.ACCENT : 'rgba(115, 122, 140, 0.78)'}
-          strokeWidth={2}
+          r={displayRadius}
+          fill="rgba(168, 128, 76, 0.14)"
+          stroke={evalState.jumpHeld ? 'rgba(217, 153, 71, 0.48)' : 'rgba(184, 138, 82, 0.35)'}
+          strokeWidth={3}
         />
 
+        {/* Soft inner concentric disc */}
         <circle
           cx={center.x}
           cy={center.y}
-          r={maxOffset * fullSpeedAt}
-          fill="none"
-          stroke="rgba(217, 153, 71, 0.45)"
-          strokeWidth={1.2}
-          strokeDasharray="3 3"
+          r={displayRadius * 0.62}
+          fill="rgba(168, 128, 76, 0.08)"
+          stroke="rgba(184, 138, 82, 0.18)"
+          strokeWidth={1.5}
         />
 
-        <circle
-          cx={center.x}
-          cy={center.y}
-          r={maxOffset}
-          fill="none"
-          stroke="rgba(115, 122, 140, 0.35)"
-          strokeWidth={1}
-        />
-
-        <text
-          x={center.x}
-          y={center.y - baseRadius + 16}
-          textAnchor="middle"
-          fill={evalState.jumpHeld ? UITokens.ACCENT : 'rgba(200, 208, 224, 0.5)'}
-          fontSize="11"
-          fontWeight="700"
-        >
-          JUMP
-        </text>
-        <text
-          x={center.x}
-          y={center.y + baseRadius - 8}
-          textAnchor="middle"
-          fill={evalState.dropHeld ? UITokens.ACCENT : 'rgba(200, 208, 224, 0.4)'}
-          fontSize="10"
-          fontWeight="700"
-        >
-          DROP
-        </text>
-
+        {/* Soft translucent thumb knob */}
         <circle
           cx={knob.x}
           cy={knob.y}
           r={knobRadius}
-          fill={active ? 'rgba(217, 153, 71, 0.82)' : 'rgba(158, 168, 189, 0.86)'}
-          stroke="rgba(20, 22, 28, 0.92)"
+          fill={active ? 'rgba(217, 153, 71, 0.42)' : 'rgba(176, 134, 78, 0.28)'}
+          stroke={active ? 'rgba(217, 153, 71, 0.65)' : 'rgba(184, 138, 82, 0.38)'}
           strokeWidth={2}
         />
       </svg>

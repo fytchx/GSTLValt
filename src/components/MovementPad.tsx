@@ -29,9 +29,9 @@ export const MovementPad: React.FC<MovementPadProps> = ({
   const [region, setRegion] = useState<[number, number]>([1, 1]);
   const regionRef = useRef<[number, number]>([1, 1]);
 
-  const size = 260 * padSizeScale;
-  const left = side === 'right' ? 720 - size - 16 : 16;
-  const top = 1280 - size - 16;
+  const size = 400 * padSizeScale;
+  const left = side === 'right' ? 1080 - size - 24 : 24;
+  const top = 2340 - size - 24;
 
   const cellAt = (clientX: number, clientY: number): [number, number] | null => {
     const rect = ref.current?.getBoundingClientRect();

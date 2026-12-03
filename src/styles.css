@@ -11,33 +11,56 @@ body,
   padding: 0;
   width: 100%;
   height: 100%;
-  background-color: #0e0f13;
+  background-color: #0b0c10;
   color: #e8ebf2;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
+.dstlv-display {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+.dstlv-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.dstlv-dark-iron-deck {
+  background-color: #17181d;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(140, 99, 48, 0.08) 0%, rgba(16, 17, 22, 0) 68%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 2px,
+      rgba(0, 0, 0, 0.04) 2px,
+      rgba(0, 0, 0, 0.04) 5px
+    );
+}
+
 .dstlv-btn {
-  background-color: #25262f;
-  border: 2px solid #424654;
-  border-radius: 14px;
+  background-color: #21232b;
+  border: 2px solid #6e522d;
+  border-radius: 12px;
   color: #e8ebf2;
   font-weight: 700;
   cursor: pointer;
   user-select: none;
   outline: none;
-  transition: background-color 0.1s ease, border-color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, transform 0.06s ease;
 }
 
 .dstlv-btn:hover {
-  background-color: #30313d;
-  border-color: #8c6330;
+  background-color: #2a2c36;
+  border-color: #9e743b;
   color: #d99947;
 }
 
 .dstlv-btn:active {
-  background-color: #302e33;
+  background-color: #2e2a26;
   border-color: #d99947;
   color: #d99947;
+  transform: scale(0.98);
 }

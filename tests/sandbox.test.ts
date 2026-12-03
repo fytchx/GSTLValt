@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
-import { rollGear } from '../src/engine/loot';
+import { armorMitigation, CRIT_MULTIPLIER } from '../src/engine/combatMath';
 import {
+  filterEligibleAffixes,
+  forgeModularItem,
+  forgeModularKitForClass,
+  rollGear,
+} from '../src/engine/loot';
+import {
+  AffixRegistry,
+  BaseItemRegistry,
   EnemyRegistry,
   ItemRegistry,
   resolveSpell,
   SpellRegistry,
+  UniqueRegistry,
 } from '../src/engine/registry';
 import { defaultSettings } from '../src/engine/settings';
 import { GameSimulation, GROUND_Y } from '../src/engine/simulation';
@@ -18,6 +27,9 @@ runTest('master registries are frozen and overrides resolve non-mutatively', () 
   assert.ok(Object.isFrozen(SpellRegistry));
   assert.ok(Object.isFrozen(EnemyRegistry));
   assert.ok(Object.isFrozen(ItemRegistry));
+  assert.ok(Object.isFrozen(BaseItemRegistry));
+  assert.ok(Object.isFrozen(AffixRegistry));
+  assert.ok(Object.isFrozen(UniqueRegistry));
 
   const masterCd = SpellRegistry.spell_fireball.cooldown;
   const sim = new GameSimulation(defaultSettings());
@@ -31,6 +43,63 @@ runTest('master registries are frozen and overrides resolve non-mutatively', () 
   const sim2 = new GameSimulation(defaultSettings());
   sim2.applyOverridesBundle(JSON.parse(exported), false);
   assert.equal(resolveSpell('spell_fireball', null, sim2.overrides)?.cooldown, 4.5);
+});
+
+runTest('live arena uses unified 1.5x crit and level-normalized Armor DR + potions restore 35%', () => {
+  assert.equal(CRIT_MULTIPLIER, 1.5);
+  assert.ok(Math.abs(armorMitigation(100, 40, 1) - 50) < 1e-6);
+  assert.ok(Math.abs(armorMitigation(100, 400, 10) - 50) < 1e-6);
+
+  const sim = new GameSimulation(defaultSettings(), undefined, 0x5555);
+  sim.setSpec('fire');
+  sim.hp = sim.stats.max_hp * 0.4;
+  const beforeHp = sim.hp;
+  assert.equal(sim.useHpPotion(), true);
+  assert.ok(sim.hp > beforeHp + sim.stats.max_hp * 0.34);
+  assert.equal(sim.useHpPotion(), false, 'HP potion enforces 15s cooldown');
+
+  sim.resource = 10;
+  assert.equal(sim.useResourcePotion(), true);
+  assert.ok(sim.resource >= 10 + sim.spec.resource.max * 0.35 - 0.1);
+  assert.equal(sim.useResourcePotion(), false, 'Resource potion enforces 15s cooldown');
+});
+
+runTest('modular itemization enforces tag separation, iLevel budget, and Unique hooks', () => {
+  const heavyPlateAffixes = filterEligibleAffixes(['armor', 'chest', 'plate_heavy'], false);
+  assert.equal(
+    heavyPlateAffixes.some((a) => a.id === 'prefix_runebound'),
+    false,
+    'plate_heavy excludes Spell Power prefix by default',
+  );
+  const hybridPlateAffixes = filterEligibleAffixes(['armor', 'chest', 'plate_heavy'], true);
+  assert.equal(
+    hybridPlateAffixes.some((a) => a.id === 'prefix_runebound'),
+    true,
+    'hybridSpecOverride allows Spell Power on plate_heavy',
+  );
+
+  for (const rarity of ['normal', 'magic', 'rare', 'epic'] as const) {
+    const forged = forgeModularItem({
+      slot: 'chest',
+      baseItemId: 'base_plate_cuirass',
+      iLevel: 25,
+      rarity,
+      seed: 1337,
+    });
+    assert.ok((forged.budgetUsed ?? 0) <= (forged.budgetMax ?? 0), `${rarity} respects budgetMax`);
+  }
+
+  const sim = new GameSimulation(defaultSettings(), undefined, 0x8888);
+  sim.setSpec('guardian');
+  const wpBefore = sim.stats.weapon_power ?? 0;
+  const kit = forgeModularKitForClass('warrior', 20, 'unique', 4242, true);
+  assert.equal(kit.length, 10);
+  for (const item of kit) {
+    sim.bag.push(item);
+    sim.equipItem(item);
+  }
+  assert.equal(Object.keys(sim.equipped).length, 10);
+  assert.ok((sim.stats.weapon_power ?? 0) > wpBefore, 'Ironbound Oathbreaker converts Armor to Weapon Power');
 });
 
 runTest('30 consecutive fixed-tick seeded simulation runs are bit-identical', () => {

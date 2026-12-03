@@ -169,3 +169,28 @@ runTest('batch runner executes 1,000-fight sweep and stat weight sensitivity acr
   const csvWeights = statWeightsToCsv(mageSensLv1);
   assert.ok(csvWeights.includes('DpsGainPct') && csvWeights.includes('CritRating'));
 });
+
+runTest('10-slot forged modular & Unique gear increases headless eDPS and fires item procs', () => {
+  const neutral = runHeadlessDuel({
+    classId: 'warrior',
+    enemyArchetype: 'Boss',
+    level: 20,
+    seed: 0x2026,
+    gearMode: 'neutral',
+  });
+  const geared = runHeadlessDuel({
+    classId: 'warrior',
+    enemyArchetype: 'Boss',
+    level: 20,
+    seed: 0x2026,
+    gearMode: 'forged',
+    forgedRarity: 'unique',
+    includeUniqueInForged: true,
+  });
+  assert.ok(geared.playerMaxHp > neutral.playerMaxHp, '10-slot Unique kit raises Max HP');
+  assert.ok(
+    geared.effectiveDamage / geared.duration > neutral.effectiveDamage / neutral.duration,
+    '10-slot Unique kit raises headless eDPS',
+  );
+  assert.ok(geared.procCount > 0, 'Unique retaliate/crit/on-hit procs fire inside headless duels');
+});

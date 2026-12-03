@@ -3,12 +3,16 @@ import {
   EnemyArchetypeRegistry,
   EnemyBaseFormula,
   StatRegistry,
+  resolveEffect,
+  resolveItemInstance,
 } from './registry';
 import type {
   EffectDef,
   EnemyArchetypeId,
+  ItemInstance,
   NeutralClassDef,
   OverrideStore,
+  SpellDef,
   StatId,
   StatModifierEntry,
 } from '../types/game';
@@ -64,11 +68,12 @@ export function computeLevelEffectiveCooldown(
   baseCooldown: number,
   hasteRating: number,
   level: number,
+  flatHasteBonus = 0,
 ): number {
   if (baseCooldown <= 0) return 0;
   const safeHaste = Math.max(0, hasteRating);
   const safeLvl = Math.max(1, level);
-  const hasteFactor = 1.0 + safeHaste / (25 * safeLvl);
+  const hasteFactor = 1.0 + safeHaste / (25 * safeLvl) + Math.max(0, flatHasteBonus);
   return baseCooldown / Math.max(0.25, hasteFactor);
 }
 
@@ -77,11 +82,140 @@ export function computeLevelEffectiveGcd(
   baseGcd: number,
   hasteRating: number,
   level: number,
+  flatHasteBonus = 0,
 ): number {
   const safeHaste = Math.max(0, hasteRating);
   const safeLvl = Math.max(1, level);
-  const hasteFactor = 1.0 + safeHaste / (25 * safeLvl);
+  const hasteFactor = 1.0 + safeHaste / (25 * safeLvl) + Math.max(0, flatHasteBonus);
   return Math.max(0.5, baseGcd / Math.max(0.25, hasteFactor));
+}
+
+export function bonusKeyToHeadlessStatId(key: string): StatId {
+  switch (key) {
+    case 'strength':
+    case 'might':
+      return 'stat_might';
+    case 'agility':
+      return 'stat_agility';
+    case 'intellect':
+      return 'stat_intellect';
+    case 'stamina':
+      return 'stat_stamina';
+    case 'armor':
+      return 'stat_armor';
+    case 'crit_rating':
+      return 'stat_crit_rating';
+    case 'haste_rating':
+      return 'stat_haste_rating';
+    case 'weapon_power':
+      return 'stat_weapon_power';
+    case 'spell_power':
+      return 'stat_spell_power';
+    case 'haste':
+      return 'stat_haste';
+    case 'crit':
+      return 'stat_crit';
+    case 'move_speed_pct':
+      return 'stat_move_speed';
+    default:
+      return key.startsWith('stat_') ? key : `stat_${key}`;
+  }
+}
+
+export interface ExtractedGearModifiers {
+  resolvedItems: ItemInstance[];
+  modifiers: StatModifierEntry[];
+  weaponDps: number;
+  flatCritPct: number;
+  flatHastePct: number;
+}
+
+export function extractItemStatModifiers(
+  items: readonly ItemInstance[],
+  overrides?: OverrideStore | null,
+): ExtractedGearModifiers {
+  const resolvedItems = items.map((item) => resolveItemInstance(item, overrides));
+  const modifiers: StatModifierEntry[] = [];
+  let weaponDps = 0;
+  let flatCritPct = 0;
+  let flatHastePct = 0;
+
+  for (const item of resolvedItems) {
+    for (const [k, v] of Object.entries(item.bonuses)) {
+      if (!v) continue;
+      const statId = bonusKeyToHeadlessStatId(k);
+      if (statId === 'stat_crit') {
+        flatCritPct += v;
+        continue;
+      }
+      if (statId === 'stat_haste') {
+        flatHastePct += v;
+        continue;
+      }
+      const affixAlreadyAccounts =
+        item.affixes?.some((a) => {
+          const mapped = a.statId === 'stat_strength' ? 'stat_might' : a.statId;
+          return (mapped === statId || a.statId === statId) && a.stage === 'FLAT';
+        }) ?? false;
+      if (!affixAlreadyAccounts) {
+        modifiers.push({ statId, stage: 'FLAT', value: v, source: item.id });
+      }
+    }
+
+    if (item.affixes) {
+      for (const af of item.affixes) {
+        const statId = af.statId === 'stat_strength' ? 'stat_might' : af.statId;
+        if (statId === 'stat_crit') {
+          flatCritPct += af.value;
+        } else if (statId === 'stat_haste') {
+          flatHastePct += af.value;
+        } else {
+          modifiers.push({ statId, stage: af.stage, value: af.value, source: item.id });
+        }
+      }
+    }
+
+    for (const effId of item.attachedEffectIds) {
+      const eff = resolveEffect(effId, overrides);
+      if (!eff?.statModifiers) continue;
+      for (const [rawStatId, spec] of Object.entries(eff.statModifiers)) {
+        const statId = rawStatId === 'stat_strength' ? 'stat_might' : rawStatId;
+        if (statId === 'stat_crit') {
+          flatCritPct += spec.value;
+        } else if (statId === 'stat_haste') {
+          flatHastePct += spec.value;
+        } else {
+          modifiers.push({
+            statId,
+            stage: spec.mode === 'mul' ? 'PERCENT_MULT' : 'FLAT',
+            value: spec.value,
+            source: eff.id,
+          });
+        }
+      }
+    }
+
+    if (item.weapon_dps > 0) {
+      weaponDps += item.weapon_dps;
+    }
+  }
+
+  if (weaponDps > 0) {
+    modifiers.push({
+      statId: 'stat_weapon_power',
+      stage: 'FLAT',
+      value: weaponDps * 0.55,
+      source: 'gear_weapon_dps',
+    });
+  }
+
+  return {
+    resolvedItems,
+    modifiers,
+    weaponDps,
+    flatCritPct,
+    flatHastePct,
+  };
 }
 
 export interface EvaluatedNeutralStats {
@@ -97,6 +231,8 @@ export interface EvaluatedNeutralStats {
   weaponPower: number;
   spellPower: number;
   critChance: number;
+  flatCritPct: number;
+  flatHastePct: number;
   gcd: number;
   damageTakenMult: number;
 }
@@ -138,10 +274,12 @@ export function evaluateNeutralPlayerStats(
   extraModifiers: readonly StatModifierEntry[] = [],
   activeEffects: readonly EffectDef[] = [],
   overrides?: OverrideStore | null,
+  gearItems: readonly ItemInstance[] = [],
 ): EvaluatedNeutralStats {
   const safeLevel = Math.max(1, Math.floor(level));
   const allocated = allocateAttributePointsForLevel(classDef, safeLevel);
-  const modifiers: StatModifierEntry[] = [...extraModifiers];
+  const gearExtracted = extractItemStatModifiers(gearItems, overrides);
+  const modifiers: StatModifierEntry[] = [...extraModifiers, ...gearExtracted.modifiers];
 
   // Collect effect modifiers from StatRegistry-driven active buffs
   let damageTakenMult = 1.0;
@@ -152,7 +290,7 @@ export function evaluateNeutralPlayerStats(
     if (eff.statModifiers) {
       for (const [statId, spec] of Object.entries(eff.statModifiers)) {
         modifiers.push({
-          statId,
+          statId: statId === 'stat_strength' ? 'stat_might' : statId,
           stage: spec.mode === 'mul' ? 'PERCENT_MULT' : 'FLAT',
           value: spec.value,
           source: eff.id,
@@ -235,6 +373,26 @@ export function evaluateNeutralPlayerStats(
 
   const maxHp = Math.max(1, applyStatPipeline(baseMaxHp, modifiers, 'stat_max_hp'));
   const armor = Math.max(0, applyStatPipeline(baseArmor, modifiers, 'stat_armor'));
+
+  // Unique Hook stat conversions evaluated after Armor/Stamina settle
+  for (const item of gearExtracted.resolvedItems) {
+    if (item.uniqueHook?.kind === 'armor_to_weapon_power') {
+      modifiers.push({
+        statId: 'stat_weapon_power',
+        stage: 'FLAT',
+        value: armor * item.uniqueHook.value,
+        source: item.id,
+      });
+    } else if (item.uniqueHook?.kind === 'hp_to_spell_power') {
+      modifiers.push({
+        statId: 'stat_spell_power',
+        stage: 'FLAT',
+        value: stamina * item.uniqueHook.value,
+        source: item.id,
+      });
+    }
+  }
+
   const critRating = Math.max(0, applyStatPipeline(baseCritRating, modifiers, 'stat_crit_rating'));
   const hasteRating = Math.max(
     0,
@@ -258,10 +416,23 @@ export function evaluateNeutralPlayerStats(
     hasteRating,
     weaponPower,
     spellPower,
-    critChance: computeLevelCritChance(critRating, safeLevel),
-    gcd: computeLevelEffectiveGcd(classDef.gcd, hasteRating, safeLevel),
+    critChance: computeLevelCritChance(critRating, safeLevel, gearExtracted.flatCritPct),
+    flatCritPct: gearExtracted.flatCritPct,
+    flatHastePct: gearExtracted.flatHastePct,
+    gcd: computeLevelEffectiveGcd(classDef.gcd, hasteRating, safeLevel, gearExtracted.flatHastePct),
     damageTakenMult,
   };
+}
+
+export function computeHeadlessSpellPowerHit(
+  spell: SpellDef,
+  stats: EvaluatedNeutralStats,
+  coeffMult = 1.0,
+): number {
+  const basePower =
+    spell.powerSource === 'spell' ? stats.spellPower : stats.weaponPower;
+  const coeff = spell.powerCoeff ?? 1.0;
+  return basePower * coeff * coeffMult;
 }
 
 export interface GeneratedEnemyStats {

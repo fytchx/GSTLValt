@@ -1,11 +1,14 @@
 import { clamp } from './combatMath';
+import { forgeModularKitForClass } from './loot';
 import {
   resolveEffect,
+  resolveItemInstance,
   resolveNeutralClass,
   resolveSpell,
 } from './registry';
 import {
   buildNeutralEnemyStats,
+  computeHeadlessSpellPowerHit,
   computeLevelArmorDr,
   computeLevelCritChance,
   computeLevelEffectiveCooldown,
@@ -15,12 +18,16 @@ import {
 import type {
   EffectDef,
   EnemyArchetypeId,
+  ItemInstance,
+  LootRarity,
   NeutralClassId,
   OverrideStore,
   SpellDef,
   StatId,
   StatModifierEntry,
 } from '../types/game';
+
+export type GearLoadoutMode = 'neutral' | 'equipped' | 'forged';
 
 export const HEADLESS_DT = 0.05;
 export const HEADLESS_MAX_DURATION = 300.0;
@@ -58,6 +65,10 @@ export interface DuelRunConfig {
   seed?: number;
   extraModifiers?: readonly StatModifierEntry[];
   overrides?: OverrideStore | null;
+  gearMode?: GearLoadoutMode;
+  gearItems?: readonly ItemInstance[];
+  forgedRarity?: LootRarity;
+  includeUniqueInForged?: boolean;
 }
 
 export interface DuelFightTelemetry {
@@ -72,6 +83,7 @@ export interface DuelFightTelemetry {
   remainingHpPct: number;
   starvedChecks: number;
   gcdChecks: number;
+  procCount: number;
 }
 
 export interface BatchBenchmarkConfig extends DuelRunConfig {
@@ -153,6 +165,33 @@ interface ActiveDotState {
   damagePerTick: number;
 }
 
+function resolveGearLoadout(config: {
+  classId: NeutralClassId;
+  level: number;
+  seed?: number;
+  overrides?: OverrideStore | null;
+  gearMode?: GearLoadoutMode;
+  gearItems?: readonly ItemInstance[];
+  forgedRarity?: LootRarity;
+  includeUniqueInForged?: boolean;
+}): ItemInstance[] {
+  const mode = config.gearMode ?? 'neutral';
+  if (mode === 'equipped' && config.gearItems && config.gearItems.length > 0) {
+    return config.gearItems.map((it) => resolveItemInstance(it, config.overrides));
+  }
+  if (mode === 'forged') {
+    const kit = forgeModularKitForClass(
+      config.classId,
+      config.level,
+      config.forgedRarity ?? 'rare',
+      config.seed ?? 4242,
+      Boolean(config.includeUniqueInForged || config.forgedRarity === 'unique'),
+    );
+    return kit.map((it) => resolveItemInstance(it, config.overrides));
+  }
+  return [];
+}
+
 export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
   const rng = mulberry32(config.seed ?? 0x51a7f00d);
   const classDef = resolveNeutralClass(config.classId, config.overrides);
@@ -161,6 +200,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
     config.level,
     config.overrides,
   );
+  const gearItems = resolveGearLoadout(config);
 
   const rotationSpells: SpellDef[] = [];
   for (const sId of classDef.rotationSpellIds) {
@@ -174,6 +214,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
     config.extraModifiers ?? [],
     [],
     config.overrides,
+    gearItems,
   );
 
   let playerHp = playerStats.maxHp;
@@ -182,6 +223,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
 
   const cooldowns: Record<string, number> = {};
   for (const sp of rotationSpells) cooldowns[sp.id] = 0;
+  const procIcdUntil: Record<string, number> = {};
 
   let gcdTimer = 0;
   let enemyAttackTimer = Math.min(1.0, enemyDef.attackInterval * 0.5);
@@ -196,6 +238,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
   let rawUnmitigatedIncoming = 0;
   let starvedChecks = 0;
   let gcdChecks = 0;
+  let procCount = 0;
 
   const maxTicks = Math.round(HEADLESS_MAX_DURATION / HEADLESS_DT);
   let elapsed = 0;
@@ -249,6 +292,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
         config.extraModifiers ?? [],
         activeBuffs.map((b) => b.effect),
         config.overrides,
+        gearItems,
       );
     }
 
@@ -308,28 +352,68 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
                 chosenSpell.cooldown,
                 playerStats.hasteRating,
                 playerStats.level,
+                playerStats.flatHastePct,
               )
             : chosenSpell.cooldown;
           cooldowns[chosenSpell.id] = (cooldowns[chosenSpell.id] ?? 0) + effCd;
         }
 
         // Compute direct spell damage from WeaponPower or SpellPower
-        const basePower =
-          chosenSpell.powerSource === 'spell'
-            ? playerStats.spellPower
-            : playerStats.weaponPower;
-        const coeff = chosenSpell.powerCoeff ?? 1.0;
-        let hitDamage = basePower * coeff;
+        let hitDamage = computeHeadlessSpellPowerHit(chosenSpell, playerStats, 1.0);
 
         const critChance = computeLevelCritChance(
           playerStats.critRating,
           playerStats.level,
-          chosenSpell.flatCritBonus ?? 0,
+          (chosenSpell.flatCritBonus ?? 0) + playerStats.flatCritPct,
         );
-        if (rng() < critChance) {
+        const didCrit = rng() < critChance;
+        if (didCrit) {
           hitDamage *= HEADLESS_CRIT_MULTIPLIER;
         }
         applyPlayerDamageToEnemy(hitDamage);
+
+        // Trigger equipped item procs and crit-echo Unique hooks
+        if (enemyHp > 0 && gearItems.length > 0) {
+          for (const item of gearItems) {
+            for (const effId of item.attachedEffectIds) {
+              const eff = resolveEffect(effId, config.overrides);
+              if (!eff || eff.kind !== 'on_hit_proc' || !eff.triggerSpellId) continue;
+              if (elapsed < (procIcdUntil[eff.id] ?? 0)) continue;
+              if (rng() < (eff.procChance ?? 0.25)) {
+                procIcdUntil[eff.id] = elapsed + (eff.internalCooldown ?? 1.0);
+                const procSpell = resolveSpell(eff.triggerSpellId, null, config.overrides);
+                if (procSpell) {
+                  procCount += 1;
+                  applyPlayerDamageToEnemy(computeHeadlessSpellPowerHit(procSpell, playerStats, 1.0));
+                }
+              }
+            }
+            if (item.uniqueHook?.kind === 'crit_echo_proc' && didCrit && item.uniqueHook.triggerSpellId) {
+              const key = `unique_crit_${item.id}`;
+              if (elapsed >= (procIcdUntil[key] ?? 0)) {
+                procIcdUntil[key] = elapsed + (item.uniqueHook.internalCooldown ?? 0.8);
+                const procSpell = resolveSpell(item.uniqueHook.triggerSpellId, null, config.overrides);
+                if (procSpell) {
+                  procCount += 1;
+                  applyPlayerDamageToEnemy(
+                    computeHeadlessSpellPowerHit(procSpell, playerStats, item.uniqueHook.value || 1.0),
+                  );
+                }
+              }
+            }
+            if (item.onHitSpellId && item.attachedEffectIds.length === 0) {
+              const key = `item_proc_${item.id}`;
+              if (elapsed >= (procIcdUntil[key] ?? 0) && rng() < 0.2) {
+                procIcdUntil[key] = elapsed + 1.5;
+                const procSpell = resolveSpell(item.onHitSpellId, null, config.overrides);
+                if (procSpell) {
+                  procCount += 1;
+                  applyPlayerDamageToEnemy(computeHeadlessSpellPowerHit(procSpell, playerStats, 1.0));
+                }
+              }
+            }
+          }
+        }
 
         // Apply self-buff effects (e.g. Shield Slam 20% DR)
         for (const effId of chosenSpell.applyEffectIds) {
@@ -346,6 +430,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
               config.extraModifiers ?? [],
               activeBuffs.map((b) => b.effect),
               config.overrides,
+              gearItems,
             );
           }
         }
@@ -397,6 +482,30 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
       const actualDmg = Math.min(playerHp, mitigatedIncoming);
       damageTaken += actualDmg;
       playerHp -= actualDmg;
+
+      // Retaliate-on-hit Unique hooks (e.g. Sunfire Battleguard)
+      if (playerHp > 0 && enemyHp > 0 && gearItems.length > 0) {
+        for (const item of gearItems) {
+          if (item.uniqueHook?.kind === 'retaliate_on_hit' && item.uniqueHook.triggerSpellId) {
+            const key = `retaliate_${item.id}`;
+            if (elapsed >= (procIcdUntil[key] ?? 0)) {
+              procIcdUntil[key] = elapsed + (item.uniqueHook.internalCooldown ?? 1.5);
+              const retSpell = resolveSpell(item.uniqueHook.triggerSpellId, null, config.overrides);
+              if (retSpell) {
+                procCount += 1;
+                applyPlayerDamageToEnemy(
+                  computeHeadlessSpellPowerHit(retSpell, playerStats, item.uniqueHook.value || 1.0),
+                );
+              }
+            }
+          }
+        }
+        if (enemyHp <= 0) {
+          outcome = 'win';
+          break;
+        }
+      }
+
       if (playerHp <= 0) {
         playerHp = 0;
         outcome = 'loss';
@@ -417,6 +526,7 @@ export function runHeadlessDuel(config: DuelRunConfig): DuelFightTelemetry {
     remainingHpPct: (playerHp / Math.max(1, playerStats.maxHp)) * 100,
     starvedChecks,
     gcdChecks,
+    procCount,
   };
 }
 
@@ -429,12 +539,14 @@ export function runBatchDuel(config: BatchBenchmarkConfig): BatchTelemetryRow {
     config.level,
     config.overrides,
   );
+  const gearItems = resolveGearLoadout(config);
   const baseStats = evaluateNeutralPlayerStats(
     classDef,
     config.level,
     config.extraModifiers ?? [],
     [],
     config.overrides,
+    gearItems,
   );
 
   let winCount = 0;
@@ -493,10 +605,17 @@ export function runBatchDuel(config: BatchBenchmarkConfig): BatchTelemetryRow {
   const survivalSeconds =
     baseStats.maxHp / Math.max(0.1, steadyEnemyRawDps * observedMitigationFactor);
 
+  const gearTag =
+    config.gearMode === 'equipped'
+      ? ' [Equipped]'
+      : config.gearMode === 'forged'
+        ? ` [Forged ${(config.forgedRarity ?? 'rare').toUpperCase()}]`
+        : '';
+
   return {
     label:
       config.label ??
-      `Lv.${config.level} ${classDef.displayName} vs ${enemyDef.displayName}`,
+      `Lv.${config.level} ${classDef.displayName} vs ${enemyDef.displayName}${gearTag}`,
     classId: config.classId,
     className: classDef.displayName,
     enemyArchetype: config.enemyArchetype,
@@ -529,6 +648,10 @@ export function runLevelScalingSweep(params: {
   seed?: number;
   extraModifiers?: readonly StatModifierEntry[];
   overrides?: OverrideStore | null;
+  gearMode?: GearLoadoutMode;
+  gearItems?: readonly ItemInstance[];
+  forgedRarity?: LootRarity;
+  includeUniqueInForged?: boolean;
 }): LevelSweepResult {
   const levels = params.levels ?? DEFAULT_SWEEP_LEVELS;
   const iterations = params.iterations ?? 1000;
@@ -544,6 +667,10 @@ export function runLevelScalingSweep(params: {
       seed,
       extraModifiers: params.extraModifiers,
       overrides: params.overrides,
+      gearMode: params.gearMode,
+      gearItems: params.gearItems,
+      forgedRarity: params.forgedRarity,
+      includeUniqueInForged: params.includeUniqueInForged,
       label: `Lv.${lvl}`,
     }),
   );
@@ -574,6 +701,10 @@ export function runStatWeightSensitivity(params: {
   iterations?: number;
   seed?: number;
   overrides?: OverrideStore | null;
+  gearMode?: GearLoadoutMode;
+  gearItems?: readonly ItemInstance[];
+  forgedRarity?: LootRarity;
+  includeUniqueInForged?: boolean;
 }): StatSensitivityResult {
   const iterations = params.iterations ?? 1000;
   const seed = params.seed ?? 0x13572468;
@@ -586,6 +717,10 @@ export function runStatWeightSensitivity(params: {
     iterations,
     seed,
     overrides: params.overrides,
+    gearMode: params.gearMode,
+    gearItems: params.gearItems,
+    forgedRarity: params.forgedRarity,
+    includeUniqueInForged: params.includeUniqueInForged,
     label: 'Baseline',
   });
 
@@ -605,6 +740,10 @@ export function runStatWeightSensitivity(params: {
         },
       ],
       overrides: params.overrides,
+      gearMode: params.gearMode,
+      gearItems: params.gearItems,
+      forgedRarity: params.forgedRarity,
+      includeUniqueInForged: params.includeUniqueInForged,
       label: `+${spec.delta} ${spec.label}`,
     });
 

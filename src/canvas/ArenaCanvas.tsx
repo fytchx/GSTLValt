@@ -10,6 +10,11 @@ interface ArenaCanvasProps {
   simRef: React.MutableRefObject<GameSimulation>;
 }
 
+const PORTRAIT_ARENA_W = 1080;
+const PORTRAIT_ARENA_H = 1451;
+const WORLD_TO_CANVAS_SCALE = PORTRAIT_ARENA_W / VIEW_WIDTH; // 1.5
+const WORLD_OFFSET_Y = PORTRAIT_ARENA_H - ARENA_HEIGHT * WORLD_TO_CANVAS_SCALE; // 203
+
 type GearImages = Record<string, Record<'helm' | 'chest' | 'legs' | 'cloak', HTMLImageElement | null>>;
 
 interface ArenaAssetImages {
@@ -666,10 +671,21 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({ simRef }) => {
           const snap = simRef.current.getRenderSnapshot();
           const nowSec = performance.now() * 0.001;
 
-          ctx.clearRect(0, 0, VIEW_WIDTH, ARENA_HEIGHT);
+          ctx.clearRect(0, 0, PORTRAIT_ARENA_W, PORTRAIT_ARENA_H);
 
-          // Camera transform
+          // Upper vaulted dungeon cavern extension above world y=0
+          const vaultGrad = ctx.createLinearGradient(0, 0, 0, WORLD_OFFSET_Y + 90);
+          vaultGrad.addColorStop(0, '#0c0d12');
+          vaultGrad.addColorStop(0.65, '#13151c');
+          vaultGrad.addColorStop(1, '#14161c');
+          ctx.fillStyle = vaultGrad;
+          ctx.fillRect(0, 0, PORTRAIT_ARENA_W, WORLD_OFFSET_Y + 40);
+
+          // Camera transform scaled into 1080x1451 flat 2D side-view viewport
           ctx.save();
+          ctx.translate(0, WORLD_OFFSET_Y);
+          ctx.scale(WORLD_TO_CANVAS_SCALE, WORLD_TO_CANVAS_SCALE);
+
           const camOffsetX = VIEW_WIDTH * 0.5 - snap.cameraX + snap.shakeOffsetX;
           ctx.translate(VIEW_WIDTH * 0.5, ARENA_HEIGHT * 0.5);
           ctx.rotate(snap.shakeRot);
@@ -1027,12 +1043,12 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({ simRef }) => {
   return (
     <canvas
       ref={canvasRef}
-      width={VIEW_WIDTH}
-      height={ARENA_HEIGHT}
+      width={PORTRAIT_ARENA_W}
+      height={PORTRAIT_ARENA_H}
       style={{
         display: 'block',
-        width: `${VIEW_WIDTH}px`,
-        height: `${ARENA_HEIGHT}px`,
+        width: `${PORTRAIT_ARENA_W}px`,
+        height: `${PORTRAIT_ARENA_H}px`,
       }}
     />
   );

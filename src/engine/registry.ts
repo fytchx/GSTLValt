@@ -1,14 +1,19 @@
+import affixesRaw from '../../data/affixes.json';
 import aspectsRaw from '../../data/aspects.json';
+import baseItemsRaw from '../../data/base_items.json';
 import effectsRaw from '../../data/effects.json';
 import enemiesRaw from '../../data/enemies.json';
 import itemsRaw from '../../data/items.json';
 import neutralBaselinesRaw from '../../data/neutral_baselines.json';
 import spellsRaw from '../../data/spells.json';
 import statsRaw from '../../data/stats.json';
+import uniquesRaw from '../../data/uniques.json';
 import vestibuleRaw from '../../data/chambers/vestibule.json';
 import type {
   AbilityData,
+  AffixDef,
   AspectDef,
+  BaseItemDef,
   ChamberBlueprint,
   EffectDef,
   EnemyArchetypeDef,
@@ -24,6 +29,7 @@ import type {
   SpecDefinition,
   SpellDef,
   StatDef,
+  UniqueItemDef,
 } from '../types/game';
 
 function deepFreeze<T>(obj: T): T {
@@ -50,6 +56,18 @@ export const SpellRegistry: Readonly<Record<string, SpellDef>> = deepFreeze(
 
 export const ItemRegistry: Readonly<Record<string, ItemTemplateDef>> = deepFreeze(
   structuredClone(itemsRaw as Record<string, ItemTemplateDef>),
+);
+
+export const BaseItemRegistry: Readonly<Record<string, BaseItemDef>> = deepFreeze(
+  structuredClone(baseItemsRaw as Record<string, BaseItemDef>),
+);
+
+export const AffixRegistry: Readonly<Record<string, AffixDef>> = deepFreeze(
+  structuredClone(affixesRaw as Record<string, AffixDef>),
+);
+
+export const UniqueRegistry: Readonly<Record<string, UniqueItemDef>> = deepFreeze(
+  structuredClone(uniquesRaw as Record<string, UniqueItemDef>),
 );
 
 export const EnemyRegistry: Readonly<Record<string, EnemyTemplateDef>> = deepFreeze(
@@ -214,6 +232,21 @@ export function resolveItemTemplate(
   };
 }
 
+export function resolveBaseItem(baseItemId: string): BaseItemDef | null {
+  const master = BaseItemRegistry[baseItemId];
+  return master ? structuredClone(master) : null;
+}
+
+export function resolveAffix(affixId: string): AffixDef | null {
+  const master = AffixRegistry[affixId];
+  return master ? structuredClone(master) : null;
+}
+
+export function resolveUniqueItem(uniqueId: string): UniqueItemDef | null {
+  const master = UniqueRegistry[uniqueId];
+  return master ? structuredClone(master) : null;
+}
+
 export function resolveItemInstance(
   instance: ItemInstance,
   overrides?: OverrideStore | null,
@@ -224,6 +257,8 @@ export function resolveItemInstance(
       ...instance,
       bonuses: { ...instance.bonuses, ...(instance.statOverrides ?? {}) },
       attachedEffectIds: [...(instance.attachedEffectIds ?? [])],
+      affixes: instance.affixes ? structuredClone(instance.affixes) : undefined,
+      uniqueHook: instance.uniqueHook ? { ...instance.uniqueHook } : undefined,
     };
   }
   const mergedBonuses: Record<string, number> = {};
