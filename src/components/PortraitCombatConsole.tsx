@@ -29,7 +29,7 @@ export const PortraitCombatConsole:React.FC<Props>=({player:p,dps,layout,bagCoun
  const resourceColor=p.resourceKind==='rage'?'#bd543f':p.resourceKind==='energy'?'#64b98a':'#4389ce';
  const cast=Math.max(0,Math.min(1,p.castProgress));
  const nav=[{key:'equip' as const,tip:'Character',path:'M15 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM5 27c1-6 5-9 10-9s9 3 10 9'},{key:'bag' as const,tip:'Inventory',path:'M5 9h20l-2 18H7L5 9ZM10 9V6a5 5 0 0 1 10 0v3'},{key:'spells' as const,tip:'Powers',path:'M15 2l3 9 9 4-9 3-3 9-3-9-9-3 9-4Z'},{key:'tree' as const,tip:'Skill Tree',path:'M15 3v24M15 8L7 13M15 15l8 5M7 13v5M23 20v5'}];
- return <div style={{position:'absolute',left:0,top:832,width:720,height:448,overflow:'hidden',zIndex:9}}>
+ return <div style={{position:'absolute',left:0,top:'calc(100% - clamp(420px, 38%, 486px))',width:720,height:'clamp(420px, 38%, 486px)',overflow:'hidden',zIndex:9}}>
  <style>{`@keyframes dstlv-auto-sweep{0%{transform:translateX(-100%)}100%{transform:translateX(720%)}} .dstlv-ability{touch-action:manipulation;transition:filter .12s,border-color .12s,opacity .12s} .dstlv-ability:active{filter:brightness(1.2)}`}</style>
  <div style={{position:'absolute',inset:0,background:'linear-gradient(145deg,#25262a 0%,#17181d 48%,#202126 100%)',borderTop:'2px solid #8c6b43',boxShadow:'inset 0 1px 0 rgba(255,220,160,.12)'}}/>
  <div style={{position:'absolute',left:g.hudStrip.x,right:0,top:g.hudStrip.y,height:96,zIndex:g.hudStrip.z,opacity:g.hudStrip.opacity,transform:`scale(${g.hudStrip.scale})`,transformOrigin:'top left',display:'flex',alignItems:'flex-start',padding:'0 16px 0 0'}}>
