@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" width="220" height="48">
+
+  <defs>
+    <!-- Aged Gold Linear Gradients -->
+    <linearGradient id="gold-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ebd088"/>
+      <stop offset="25%" stop-color="#c49a45"/>
+      <stop offset="70%" stop-color="#876321"/>
+      <stop offset="100%" stop-color="#4a340d"/>
+    </linearGradient>
+    <linearGradient id="gold-h" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5e4312"/>
+      <stop offset="20%" stop-color="#c49a45"/>
+      <stop offset="50%" stop-color="#ebd088"/>
+      <stop offset="80%" stop-color="#c49a45"/>
+      <stop offset="100%" stop-color="#5e4312"/>
+    </linearGradient>
+    <linearGradient id="gold-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2da99"/>
+      <stop offset="35%" stop-color="#b88e3d"/>
+      <stop offset="75%" stop-color="#6e4f16"/>
+      <stop offset="100%" stop-color="#3b2808"/>
+    </linearGradient>
+    <linearGradient id="gold-glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff0bd"/>
+      <stop offset="40%" stop-color="#d9ad4e"/>
+      <stop offset="100%" stop-color="#7a5718"/>
+    </linearGradient>
+
+    <!-- Weathered Bronze Gradients -->
+    <linearGradient id="bronze-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bd9566"/>
+      <stop offset="30%" stop-color="#876138"/>
+      <stop offset="75%" stop-color="#52381c"/>
+      <stop offset="100%" stop-color="#2e1d0d"/>
+    </linearGradient>
+    <linearGradient id="bronze-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c9a273"/>
+      <stop offset="45%" stop-color="#7d5832"/>
+      <stop offset="100%" stop-color="#382410"/>
+    </linearGradient>
+
+    <!-- Dark Iron & Charcoal Stone Gradients -->
+    <linearGradient id="iron-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#292b30"/>
+      <stop offset="15%" stop-color="#1b1c20"/>
+      <stop offset="85%" stop-color="#131417"/>
+      <stop offset="100%" stop-color="#0b0c0e"/>
+    </linearGradient>
+    <linearGradient id="iron-active" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3d3424"/>
+      <stop offset="30%" stop-color="#26221b"/>
+      <stop offset="85%" stop-color="#171614"/>
+      <stop offset="100%" stop-color="#100f0d"/>
+    </linearGradient>
+    <radialGradient id="recess-bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#1d1e22" stop-opacity="0.96"/>
+      <stop offset="70%" stop-color="#121316" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0.99"/>
+    </radialGradient>
+    <radialGradient id="amber-sheen" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#e8b84b" stop-opacity="0.22"/>
+      <stop offset="70%" stop-color="#8c6218" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle Carved Stone / Leather Micro-Pattern -->
+    <pattern id="stone-grain" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 8h16M8 0v16" stroke="#ffffff" stroke-opacity="0.018" stroke-width="0.5"/>
+      <path d="M2 2l2 2M12 10l2 2M4 13l1-1M13 3l-1 1" stroke="#000000" stroke-opacity="0.22" stroke-width="0.75"/>
+    </pattern>
+
+    <!-- Lightweight Inset Shadow Filter -->
+    <filter id="inset-shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.85"/>
+    </filter>
+  </defs>
+
+  <rect x="1" y="1" width="218" height="46" rx="3" fill="#07080a"/>
+  <!-- Warm Illuminated Iron Interior -->
+  <rect x="4" y="4" width="212" height="40" rx="2" fill="url(#iron-active)"/>
+  <rect x="4" y="4" width="212" height="40" rx="2" fill="url(#amber-sheen)"/>
+  <rect x="4" y="4" width="212" height="40" rx="2" fill="url(#stone-grain)"/>
+  
+  <!-- Illuminated Inner Rim -->
+  <rect x="7" y="7" width="206" height="34" rx="1" fill="none" stroke="#c99b42" stroke-width="0.9" stroke-opacity="0.75"/>
+  
+  <!-- Brightened Aged Gold Border -->
+  <rect x="2.5" y="2.5" width="215" height="43" rx="2.5" fill="none" stroke="url(#gold-glow)" stroke-width="3"/>
+  <rect x="1.2" y="1.2" width="217.6" height="45.6" rx="3" fill="none" stroke="#fff0bd" stroke-width="0.7" stroke-opacity="0.85"/>
+  <rect x="4.2" y="4.2" width="211.6" height="39.6" rx="1.5" fill="none" stroke="#362306" stroke-width="0.9"/>
+
+  <!-- Left & Right Ornate End Caps (Lit) -->
+  <path d="M2,12 L10,18 L10,30 L2,36 Z" fill="url(#gold-glow)" stroke="#291a04" stroke-width="0.8"/>
+  <polygon points="5,24 8,21 11,24 8,27" fill="#fff5cc" stroke="#291a04" stroke-width="0.6"/>
+  <path d="M218,12 L210,18 L210,30 L218,36 Z" fill="url(#gold-glow)" stroke="#291a04" stroke-width="0.8"/>
+  <polygon points="215,24 212,21 209,24 212,27" fill="#fff5cc" stroke="#291a04" stroke-width="0.6"/>
+
+  <!-- Corner Brackets -->
+  <path d="M2,2 L14,2 L11,5 L5,5 L5,11 L2,14 Z" fill="#fff0bd"/>
+  <path d="M218,2 L206,2 L209,5 L215,5 L215,11 L218,14 Z" fill="#fff0bd"/>
+  <path d="M2,46 L14,46 L11,43 L5,43 L5,37 L2,34 Z" fill="url(#gold-glow)"/>
+  <path d="M218,46 L206,46 L209,43 L215,43 L215,37 L218,34 Z" fill="url(#gold-glow)"/>
+</svg>
