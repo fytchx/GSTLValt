@@ -6,11 +6,15 @@ import {
 } from '../engine/settings';
 import { UITokens } from '../theme/tokens';
 import type { SettingsState } from '../types/game';
+import type { CombatLayout } from '../engine/combatLayout';
 
 interface SettingsOverlayProps {
   settings: SettingsState;
   onChange: <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => void;
   onResetDefaults: () => void;
+  combatLayout: CombatLayout;
+  onCombatLayoutChange: (group: keyof CombatLayout['groups'], patch: Partial<CombatLayout['groups'][keyof CombatLayout['groups']]>) => void;
+  onResetCombatLayout: () => void;
   onClose: () => void;
 }
 
@@ -18,8 +22,13 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
   settings,
   onChange,
   onResetDefaults,
+  combatLayout,
+  onCombatLayoutChange,
+  onResetCombatLayout,
   onClose,
 }) => {
+  const [layoutGroup, setLayoutGroup] = React.useState<keyof CombatLayout['groups']>('abilityGrid');
+  const selectedLayout = combatLayout.groups[layoutGroup];
   return (
     <div
       style={{
@@ -89,6 +98,27 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
           gap: 8,
         }}
       >
+        <details style={{backgroundColor:'rgba(26,28,36,.78)',border:'1px solid rgba(166,128,76,.48)',borderRadius:8,padding:'10px 12px',marginBottom:8}}>
+          <summary style={{cursor:'pointer',fontSize:14,fontWeight:800,color:UITokens.ACCENT}}>Combat Interface</summary>
+          <div style={{fontSize:12,color:UITokens.TEXT_MUTED,margin:'8px 0'}}>Customize each HUD group independently. Changes are saved as versioned layout data.</div>
+          <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:8}}>
+            <label htmlFor="combat-layout-group" style={{fontSize:12,color:UITokens.TEXT}}>Layout group</label>
+            <select id="combat-layout-group" value={layoutGroup} onChange={(e)=>setLayoutGroup(e.target.value as keyof CombatLayout['groups'])} style={{flex:1,height:34,background:'#25262f',color:UITokens.TEXT,border:`1px solid ${UITokens.BORDER}`,borderRadius:6}}>
+              {(['hudStrip','joystickZone','stats','abilityGrid','ultimate','navigation'] as (keyof CombatLayout['groups'])[]).map((key)=><option key={key} value={key}>{key}</option>)}
+            </select>
+            <button type="button" onClick={onResetCombatLayout} style={{height:34,padding:'0 10px',background:'#302820',border:'1px solid #98764d',borderRadius:6,color:'#e5c58e',fontSize:11,fontWeight:700}}>Reset to Default</button>
+          </div>
+          {([
+            ['x','X position',-120,720,1],['y','Y position',-120,448,1],['scale','Scale',0.5,1.6,0.05],
+            ['spacing','Spacing',0,40,1],['opacity','Opacity',0.1,1,0.05],['z','Z / tap priority',1,50,1],
+          ] as [keyof typeof selectedLayout,string,number,number,number][]).map(([key,label,min,max,step])=>(
+            <div key={key} style={{display:'grid',gridTemplateColumns:'112px 1fr 48px',alignItems:'center',gap:8,minHeight:34}}>
+              <span style={{fontSize:12,color:UITokens.TEXT}}>{label}</span>
+              <input type="range" min={min} max={max} step={step} value={selectedLayout[key]} onChange={(e)=>onCombatLayoutChange(layoutGroup,{[key]:Number(e.target.value)})} style={{width:'100%',accentColor:UITokens.ACCENT}}/>
+              <span style={{fontSize:11,color:UITokens.TEXT_MUTED,textAlign:'right',fontVariantNumeric:'tabular-nums'}}>{Number(selectedLayout[key]).toFixed(key==='scale'||key==='opacity'?2:0)}</span>
+            </div>
+          ))}
+        </details>
         {SETTING_SECTIONS.map((section) => {
           const opts = SETTING_OPTIONS.filter((o) => o.section === section);
           return (
