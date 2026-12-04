@@ -29,17 +29,16 @@ export const TargetFrame: React.FC<TargetFrameProps> = ({ target, onClearTarget 
         display: 'flex',
         flexDirection: 'column',
         gap: 4,
-        backgroundColor: 'rgba(14, 15, 20, 0.84)',
+        backgroundColor: '#111218',
         border: `1.5px solid ${
           target.tier === 'boss'
             ? UITokens.BOSS
             : target.tier === 'elite'
               ? UITokens.ELITE
-              : 'rgba(140, 99, 48, 0.55)'
+              : 'rgba(140, 99, 48, 0.65)'
         }`,
         borderRadius: 10,
         padding: '6px 10px',
-        backdropFilter: 'blur(4px)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -112,32 +111,6 @@ export const TargetFrame: React.FC<TargetFrameProps> = ({ target, onClearTarget 
           }}
         />
       </div>
-
-      {/* Enemy Cast Bar */}
-      {target.isCasting && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: UITokens.FONT_SMALL, fontWeight: 700, color: UITokens.DANGER }}>
-            {target.castLabel}
-          </span>
-          <div
-            style={{
-              flex: 1,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: 'rgba(30, 22, 26, 0.9)',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${Math.max(0, Math.min(1, target.castProgress)) * 100}%`,
-                height: '100%',
-                backgroundColor: UITokens.CAST_PURPLE,
-              }}
-            />
-          </div>
-        </div>
-      )}
 
       {/* Enemy Debuffs */}
       {target.debuffs.length > 0 && !target.dead && (

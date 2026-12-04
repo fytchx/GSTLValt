@@ -8,6 +8,14 @@ import {
 } from '../engine/settings';
 import { UITokens } from '../theme/tokens';
 import type { HudGroupId, HudGroupLayout, SettingOptionDef, SettingsState } from '../types/game';
+import {
+  OrnateButton,
+  OrnateCloseButton,
+  OrnateDivider,
+  OrnateHeaderPlaque,
+  OrnateModalFrame,
+  OrnateTabButton,
+} from './OrnateChrome';
 import { UiIcon } from './UiIcon';
 
 interface SettingsOverlayProps {
@@ -166,91 +174,37 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
   const tabOptions = SETTING_OPTIONS.filter((o) => o.section === sectionForTab[tab]);
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 8,
-        backgroundColor: 'rgba(13, 14, 19, 0.94)',
-        backdropFilter: 'blur(8px)',
-        border: `1.5px solid rgba(217, 153, 71, 0.55)`,
-        borderRadius: UITokens.RADIUS_LG,
-        padding: '12px',
-        zIndex: 60,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-      }}
-    >
+    <OrnateModalFrame zIndex={60}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <UiIcon name="nav_settings" size={18} color={UITokens.ACCENT} />
-          <span style={{ fontSize: UITokens.FONT_TITLE, fontWeight: 800, color: UITokens.TEXT }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+        <OrnateHeaderPlaque>
+          <UiIcon name="nav_settings" size={16} color={UITokens.ACCENT} />
+          <span className="dstlv-display" style={{ fontSize: UITokens.FONT_LG, fontWeight: 700, color: UITokens.ACCENT }}>
             Settings
           </span>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            type="button"
+        </OrnateHeaderPlaque>
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+          <OrnateButton
+            variant="secondary"
             onClick={onResetDefaults}
-            style={{
-              minHeight: UITokens.TOUCH_MIN,
-              padding: '0 10px',
-              backgroundColor: 'rgba(37, 38, 47, 0.85)',
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: UITokens.RADIUS_SM,
-              color: UITokens.TEXT_MUTED,
-              fontSize: UITokens.FONT_SMALL,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            style={{ padding: '0 10px', fontSize: UITokens.FONT_SMALL }}
           >
             Reset All
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Settings"
-            style={{
-              minWidth: UITokens.TOUCH_MIN,
-              minHeight: UITokens.TOUCH_MIN,
-              backgroundColor: 'rgba(37, 38, 47, 0.85)',
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: UITokens.RADIUS_SM,
-              color: UITokens.TEXT,
-              fontSize: 16,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            ✕
-          </button>
+          </OrnateButton>
+          <OrnateCloseButton onClick={onClose} ariaLabel="Close Settings" />
         </div>
       </div>
 
       {/* Category Tabs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
         {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            style={{
-              minHeight: UITokens.TOUCH_MIN,
-              padding: '0 4px',
-              borderRadius: 8,
-              fontSize: UITokens.FONT_SMALL,
-              fontWeight: 700,
-              backgroundColor: tab === t.id ? 'rgba(217, 153, 71, 0.24)' : 'rgba(28, 30, 38, 0.8)',
-              border: `1px solid ${tab === t.id ? UITokens.ACCENT : UITokens.BORDER}`,
-              color: tab === t.id ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-              cursor: 'pointer',
-            }}
-          >
+          <OrnateTabButton key={t.id} selected={tab === t.id} onClick={() => setTab(t.id)} style={{ padding: '0 4px' }}>
             {t.label}
-          </button>
+          </OrnateTabButton>
         ))}
       </div>
+
+      <OrnateDivider />
 
       {/* Scrollable Tab Body */}
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 }}>
@@ -262,7 +216,7 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
               gap: 8,
               padding: '10px',
               borderRadius: 10,
-              backgroundColor: 'rgba(24, 26, 33, 0.85)',
+              backgroundColor: '#181a21',
               border: `1px solid ${UITokens.BRONZE}`,
             }}
           >
@@ -270,22 +224,20 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
               DEVELOPER ACTIONS
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <button
-                type="button"
-                className="dstlv-btn"
+              <OrnateButton
+                variant="primary"
                 onClick={onCycleSpec}
-                style={{ minHeight: UITokens.TOUCH_MIN + 2, borderColor: UITokens.ACCENT, color: UITokens.ACCENT }}
+                style={{ fontSize: UITokens.FONT_SMALL }}
               >
                 Swap Spec ({specName})
-              </button>
-              <button
-                type="button"
-                className="dstlv-btn"
+              </OrnateButton>
+              <OrnateButton
+                variant="secondary"
                 onClick={onOpenDevInspector}
-                style={{ minHeight: UITokens.TOUCH_MIN + 2 }}
+                style={{ fontSize: UITokens.FONT_SMALL }}
               >
                 Open Dev Inspector
-              </button>
+              </OrnateButton>
             </div>
           </div>
         )}
@@ -409,7 +361,7 @@ export const SettingsOverlay: React.FC<SettingsOverlayProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </OrnateModalFrame>
   );
 };
 

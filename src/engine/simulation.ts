@@ -24,6 +24,7 @@ import type {
   OverrideStore,
   PlayerSnapshot,
   ProjectileSnapshot,
+  RenderSnapshot,
   SavePayloadV1,
   SettingsState,
   SimEvent,
@@ -84,6 +85,7 @@ import {
   createEmptyOverrides,
   EffectRegistry,
   EnemyRegistry,
+  ItemRegistry,
   resolveEffect,
   resolveEnemy,
   resolveItemInstance,
@@ -330,6 +332,7 @@ interface InternalEnemy {
   noticeLeft: number;
   spotted: boolean;
   aggroed: boolean;
+  lastCombatAt: number;
   flash: number;
   dropLeft: number;
   isElite: boolean;
@@ -519,13 +522,73 @@ export class GameSimulation {
   private castsInterrupted = 0;
   private spellBreakdown = new Map<string, SpellBreakdownEntry>();
 
-  // Tuning / Counters
+  // Tuning / Counters & Pooled Telemetry Caches
   private tuningDefaults: Record<string, number> = {};
   private markerIndex = 0;
   private nextEntityId = 1;
   private nextItemSeq = 1;
   private onSettingsRuntimeChange?: (patch: Partial<SettingsState>) => void;
   private onSaveDirty?: () => void;
+
+  private readonly emptyDebuffs: EnemyDebuffSummary[] = [];
+  private fastTelemetryCache: FastHudTelemetry = {
+    hp: 340,
+    maxHp: 340,
+    absorbRemaining: 0,
+    resource: 35,
+    resourceMax: 100,
+    rollingDps: 0,
+    peakDps: 0,
+    isCasting: false,
+    castProgress: 0,
+    swingFrac: 0,
+    hpPotionCdFrac: 0,
+    resPotionCdFrac: 0,
+    cooldownFracs: [0, 0, 0, 0, 0, 0],
+    cooldownsLeft: [0, 0, 0, 0, 0, 0],
+    ultCooldownFrac: 0,
+    ultCooldownLeft: 0,
+    readyFlashSlots: [0, 0, 0, 0, 0, 0],
+    playerReadyFlash: 0,
+  };
+  private renderSnapCache: RenderSnapshot = {
+    player: {
+      x: 0,
+      y: 0,
+      facing: 1,
+      specId: 'guardian',
+      gearTier: 1,
+      weaponKind: 'sword',
+      weaponHasShield: true,
+      dead: false,
+      hurtFlash: 0,
+      anim: createAnimState(),
+      isCasting: false,
+      castProgress: 0,
+      charges: 0,
+      chargesMax: 3,
+      aspectPointColor: '#e8b44a',
+      resource: 35,
+      resourceMax: 100,
+      readyFlash: 0,
+      fullPulse: 0,
+      absorbRemaining: 0,
+      absorbMax: 0,
+      absorbVisualStyle: null,
+      blazingTrailActive: false,
+    },
+    selectedTargetId: null,
+    cameraX: 0,
+    shakeOffsetX: 0,
+    shakeOffsetY: 0,
+    shakeRot: 0,
+    enemies: [],
+    projectiles: [],
+    zones: [],
+    pickups: [],
+    damageNumbers: [],
+    vfxBursts: [],
+  };
 
   constructor(
     settings: SettingsState,
@@ -612,8 +675,8 @@ export class GameSimulation {
       weaponRangeTiles: spec.weapon.range_tiles,
       weaponSchool: spec.weapon.damage_school,
       weaponIsRanged: spec.weapon.is_ranged,
-      swingTimer: 0.5,
-      swingTotal: 0.5,
+      swingTimer: 0,
+      swingTotal: 0,
       bag: [],
       equipped: {},
       gold: 0,
@@ -960,6 +1023,7 @@ export class GameSimulation {
       noticeLeft: 0,
       spotted: false,
       aggroed: false,
+      lastCombatAt: -999,
       flash: 0,
       dropLeft: 0,
       isElite: tpl.isElite,
@@ -1060,9 +1124,8 @@ export class GameSimulation {
     pl.weaponSchool = next.weapon.damage_school;
     pl.weaponIsRanged = next.weapon.is_ranged;
     this.syncEquippedWeaponVisuals();
-    const initSwing = 1 / Math.max(effectiveAps(pl.weaponAps, pl.stats, pl.level), 0.05);
-    pl.swingTimer = initSwing;
-    pl.swingTotal = initSwing;
+    pl.swingTimer = 0;
+    pl.swingTotal = 0;
 
     pl.anim.guardActive = false;
 
@@ -1075,15 +1138,25 @@ export class GameSimulation {
     const w = pl.spec.weapon;
     const mh = pl.equipped.main_hand;
     const oh = pl.equipped.off_hand;
+    const mhTpl = mh?.templateId ? ItemRegistry[mh.templateId] : undefined;
     const mhBase = mh?.baseItemId ? BaseItemRegistry[mh.baseItemId] : undefined;
-    const wp = mhBase?.weaponProfile;
+    const wp = mhTpl?.weaponProfile ?? mhBase?.weaponProfile;
+    const tags = mhTpl?.tags ?? mhBase?.tags ?? [];
+
+    pl.weaponName = mh?.display_name ?? w.name;
+    pl.weaponDamageMin = wp?.damage_min ?? w.damage_min;
+    pl.weaponDamageMax = wp?.damage_max ?? w.damage_max;
+    pl.weaponAps = wp?.aps ?? w.aps;
+    pl.weaponRangeTiles = wp?.range_tiles ?? w.range_tiles;
+    pl.weaponSchool = wp?.damage_school ?? w.damage_school;
+    pl.weaponIsRanged = wp?.is_ranged ?? w.is_ranged;
 
     let kind: PlayerState['weaponKind'] = pl.spec.id === 'fire' ? 'staff' : 'sword';
-    if (mhBase?.tags.includes('staff')) kind = 'staff';
-    else if (mhBase?.tags.includes('dagger')) kind = 'dagger';
-    else if (mhBase?.tags.includes('greatsword') || mhBase?.tags.includes('two_handed')) kind = 'greatsword';
-    else if (mhBase?.tags.includes('bow')) kind = 'bow';
-    else if (mhBase?.tags.includes('sword')) kind = 'sword';
+    if (tags.includes('staff') || tags.includes('wand')) kind = 'staff';
+    else if (tags.includes('dagger')) kind = 'dagger';
+    else if (tags.includes('greatsword') || tags.includes('two_handed')) kind = 'greatsword';
+    else if (tags.includes('bow')) kind = 'bow';
+    else if (tags.includes('sword')) kind = 'sword';
     else if (w.main_hand.toLowerCase().includes('staff')) kind = 'staff';
 
     const holdDeg = wp?.holdAngle ?? wp?.rest_angle_deg ?? w.holdAngle ?? w.rest_angle_deg ?? (kind === 'staff' ? 12 : 35);
@@ -1648,6 +1721,7 @@ export class GameSimulation {
     subtitle?: string,
     color = '#d99947',
   ): void {
+    this.toastNonce += 1;
     this.toastQueue.push({
       id: this.uid('toast'),
       kind,
@@ -1656,9 +1730,13 @@ export class GameSimulation {
       color,
       age: 0,
     });
-    if (this.toastQueue.length > 3) {
+    if (this.toastQueue.length > 20) {
       this.toastQueue.shift();
     }
+  }
+
+  public clearToasts(): void {
+    this.toastQueue.length = 0;
   }
 
   private beginCast(ability: AbilityData, slotIndex: number, spell: SpellDef): void {
@@ -2266,6 +2344,7 @@ export class GameSimulation {
     enemy.hp = Math.max(0, enemy.hp - dealt);
     enemy.flash = 1.0;
     enemy.aggroed = true;
+    enemy.lastCombatAt = this.clock;
     if (!evt.isDot) {
       this.selectedTargetId = enemy.id;
     }
@@ -2393,6 +2472,7 @@ export class GameSimulation {
     enemy.slows = [];
     enemy.respawnLeft = enemy.respawnTime;
     enemy.aggroed = false;
+    enemy.lastCombatAt = -999;
     if (enemy.dropsLoot) {
       this.spawnLootForEnemy(enemy);
     }
@@ -2750,11 +2830,8 @@ export class GameSimulation {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) this.toastText = null;
     }
-    for (let i = this.toastQueue.length - 1; i >= 0; i--) {
+    for (let i = 0; i < this.toastQueue.length; i++) {
       this.toastQueue[i].age += dt;
-      if (this.toastQueue[i].age >= 3.2) {
-        this.toastQueue.splice(i, 1);
-      }
     }
     if (this.p.readyFlash > 0) this.p.readyFlash = Math.max(0, this.p.readyFlash - dt);
     if (this.p.fullPulse > 0) this.p.fullPulse = Math.max(0, this.p.fullPulse - dt);
@@ -3112,8 +3189,10 @@ export class GameSimulation {
     if (pl.weaponIsRanged && (Math.abs(pl.vx) > 1 || Math.abs(pl.vy) > 1)) {
       return;
     }
-    pl.swingTimer -= delta;
-    if (pl.swingTimer > 0) return;
+    if (pl.swingTimer > 0) {
+      pl.swingTimer = Math.max(0, pl.swingTimer - delta);
+      if (pl.swingTimer > 0) return;
+    }
 
     const target = this.nearestEnemy(
       pl.x,
@@ -3122,8 +3201,9 @@ export class GameSimulation {
       pl.autoTarget ? 0 : pl.facing,
     );
     if (!target) {
-      pl.swingTimer = 0.15;
-      pl.swingTotal = 0.15;
+      // Weapon is ready; rest silently instead of cycling a fake 150ms bar while out of range.
+      pl.swingTimer = 0;
+      pl.swingTotal = 0;
       return;
     }
 
@@ -3210,6 +3290,7 @@ export class GameSimulation {
           e.flash = 0;
           e.spotted = false;
           e.aggroed = false;
+          e.lastCombatAt = -999;
           e.slows = [];
           e.dots = [];
         }
@@ -3276,6 +3357,7 @@ export class GameSimulation {
             e.castTotal = e.castTime;
             e.castLeft = e.castTime;
             e.attackWait = e.attackInterval;
+            e.lastCombatAt = this.clock;
           }
         }
         continue;
@@ -4040,6 +4122,17 @@ export class GameSimulation {
     return out;
   }
 
+  private isEnemyInCombat(e: InternalEnemy): boolean {
+    if (e.dead) return false;
+    return (
+      e.aggroed ||
+      e.castLeft > 0 ||
+      e.hp < e.maxHp ||
+      e.dots.length > 0 ||
+      (e.lastCombatAt >= 0 && this.clock - e.lastCombatAt < 6.0)
+    );
+  }
+
   private toEnemySnapshot(e: InternalEnemy): EnemySnapshot {
     return {
       id: e.id,
@@ -4061,6 +4154,7 @@ export class GameSimulation {
       castLabel: e.castLabel,
       castProgress: e.castTotal > 0 ? clamp(1 - e.castLeft / e.castTotal, 0, 1) : 0,
       aggroed: e.aggroed,
+      inCombat: this.isEnemyInCombat(e),
       slowed: e.slows.length > 0,
       burning: e.dots.length > 0,
       debuffs: this.enemyDebuffs(e),
@@ -4074,29 +4168,31 @@ export class GameSimulation {
 
   public getFastHudTelemetry(): FastHudTelemetry {
     const pl = this.p;
-    const readyFlashSlots: number[] = [];
-    const cooldownFracs: number[] = [];
+    const out = this.fastTelemetryCache;
     for (let i = 0; i < SLOT_COUNT; i++) {
       const tot = this.cooldownTotal(i);
       const cd = pl.cooldowns[i] ?? 0;
-      cooldownFracs.push(tot > 0 && cd > 0 ? clamp(cd / tot, 0, 1) : 0);
-      readyFlashSlots.push(cd <= 0.001 && pl.readyFlash > 0 ? clamp(pl.readyFlash / 0.35, 0, 1) : 0);
+      out.cooldownFracs[i] = tot > 0 && cd > 0 ? clamp(cd / tot, 0, 1) : 0;
+      out.cooldownsLeft[i] = cd;
+      out.readyFlashSlots[i] = cd <= 0.001 && pl.readyFlash > 0 ? clamp(pl.readyFlash / 0.35, 0, 1) : 0;
     }
     const ultTot = this.ultCooldownTotal();
-    return {
-      isCasting: pl.castAbility !== null,
-      castProgress: pl.castTotal > 0 ? clamp(1 - pl.castLeft / pl.castTotal, 0, 1) : 0,
-      gcdFrac: pl.gcdLeft > 0 && pl.gcdTotal > 0 ? clamp(1 - pl.gcdLeft / pl.gcdTotal, 0, 1) : 0,
-      swingFrac: pl.swingTotal > 0 ? clamp(1 - pl.swingTimer / pl.swingTotal, 0, 1) : 0,
-      hpPotionCdFrac: pl.hpPotionCd > 0 ? clamp(pl.hpPotionCd / 15.0, 0, 1) : 0,
-      resPotionCdFrac: pl.resPotionCd > 0 ? clamp(pl.resPotionCd / 15.0, 0, 1) : 0,
-      cooldownFracs,
-      cooldownsLeft: [...pl.cooldowns],
-      ultCooldownFrac: ultTot > 0 && pl.ultCooldown > 0 ? clamp(pl.ultCooldown / ultTot, 0, 1) : 0,
-      ultCooldownLeft: pl.ultCooldown,
-      readyFlashSlots,
-      playerReadyFlash: pl.readyFlash,
-    };
+    out.hp = pl.hp;
+    out.maxHp = pl.stats.max_hp;
+    out.absorbRemaining = this.absorbRemaining();
+    out.resource = pl.resource;
+    out.resourceMax = Number(pl.spec.resource.max ?? 100);
+    out.rollingDps = this.computeRollingDps();
+    out.peakDps = Math.max(this.peakDps, out.rollingDps);
+    out.isCasting = pl.castAbility !== null;
+    out.castProgress = pl.castTotal > 0 ? clamp(1 - pl.castLeft / pl.castTotal, 0, 1) : 0;
+    out.swingFrac = pl.swingTotal > 0 ? clamp(1 - pl.swingTimer / pl.swingTotal, 0, 1) : 0;
+    out.hpPotionCdFrac = pl.hpPotionCd > 0 ? clamp(pl.hpPotionCd / 15.0, 0, 1) : 0;
+    out.resPotionCdFrac = pl.resPotionCd > 0 ? clamp(pl.resPotionCd / 15.0, 0, 1) : 0;
+    out.ultCooldownFrac = ultTot > 0 && pl.ultCooldown > 0 ? clamp(pl.ultCooldown / ultTot, 0, 1) : 0;
+    out.ultCooldownLeft = pl.ultCooldown;
+    out.playerReadyFlash = pl.readyFlash;
+    return out;
   }
 
   public getHudState(): HudState {
@@ -4233,131 +4329,251 @@ export class GameSimulation {
     };
   }
 
-  public getRenderSnapshot(): {
-    player: {
-      x: number;
-      y: number;
-      facing: 1 | -1;
-      specId: string;
-      gearTier: number;
-      weaponKind: PlayerSnapshot['weaponKind'];
-      weaponHasShield: boolean;
-      dead: boolean;
-      hurtFlash: number;
-      anim: AnimState;
-      isCasting: boolean;
-      castProgress: number;
-      charges: number;
-      chargesMax: number;
-      aspectPointColor: string;
-      resource: number;
-      resourceMax: number;
-      readyFlash: number;
-      fullPulse: number;
-      absorbRemaining: number;
-      absorbMax: number;
-      absorbVisualStyle: 'frost_bubble' | 'arcane_ward' | null;
-      blazingTrailActive: boolean;
-    };
-    selectedTargetId: string | null;
-    cameraX: number;
-    shakeOffsetX: number;
-    shakeOffsetY: number;
-    shakeRot: number;
-    enemies: EnemySnapshot[];
-    projectiles: ProjectileSnapshot[];
-    zones: DamageZoneSnapshot[];
-    pickups: LootPickupSnapshot[];
-    damageNumbers: DamageNumberSnapshot[];
-    vfxBursts: VfxBurstSnapshot[];
-  } {
+  public getRenderSnapshot(): RenderSnapshot {
     const pl = this.p;
-    return {
-      player: {
-        x: pl.x,
-        y: pl.y,
-        facing: pl.facing,
-        specId: pl.spec.id,
-        gearTier: pl.gearTier,
-        weaponKind: pl.weaponKind,
-        weaponHasShield: pl.weaponHasShield,
-        dead: pl.dead,
-        hurtFlash: pl.anim.hurt,
-        anim: pl.anim,
-        isCasting: pl.castAbility !== null,
-        castProgress: pl.castTotal > 0 ? clamp(1 - pl.castLeft / pl.castTotal, 0, 1) : 0,
-        charges: pl.charges,
-        chargesMax: pl.spec.aspectPoints.max,
-        aspectPointColor: pl.spec.aspectPoints.color,
-        resource: pl.resource,
-        resourceMax: Number(pl.spec.resource.max ?? 100),
-        readyFlash: pl.readyFlash,
-        fullPulse: pl.fullPulse,
-        absorbRemaining: this.absorbRemaining(),
-        absorbMax: pl.absorbMax,
-        absorbVisualStyle: this.absorbRemaining() > 0 ? pl.absorbVisualStyle : null,
-        blazingTrailActive: pl.activeToggles.has('spell_blazing_trail'),
-      },
-      selectedTargetId: this.selectedTargetId,
-      cameraX: this.cameraX,
-      shakeOffsetX: this.shakeOffsetX,
-      shakeOffsetY: this.shakeOffsetY,
-      shakeRot: this.shakeRot,
-      enemies: this.enemies.map((e) => this.toEnemySnapshot(e)),
-      projectiles: this.projectiles.map((p) => ({
-        id: p.id,
-        x: p.x,
-        y: p.y,
-        dx: p.dx,
-        dy: p.dy,
-        color: p.color,
-        radius: p.radius,
-        hostile: p.hostile,
-        spellId: p.spellId,
-      })),
-      zones: this.zones.map((z) => ({
-        id: z.id,
-        x: z.x,
-        y: z.y,
-        radius: z.radius,
-        color: z.color,
-        fade: clamp((z.duration - z.age) / 0.4, 0, 1),
-        pulse: z.pulse,
-      })),
-      pickups: this.pickups.map((l) => ({
-        id: l.id,
-        x: l.x,
-        y: l.y,
-        item: l.item,
-        gold: l.gold,
-      })),
-      damageNumbers: this.damageNumbers.map((d) => ({
-        id: d.id,
-        x: d.x,
-        y: d.y,
-        text: d.text,
-        color: d.color,
-        crit: d.crit,
-        kind: d.kind,
-        scale:
-          d.kind === 'crit'
-            ? lerp(1.55, 1.05, clamp(d.age / 0.16, 0, 1))
-            : d.kind === 'dot'
-              ? 0.86
-              : 1.0,
-        alpha: 1 - Math.pow(clamp((d.age / 0.78 - 0.55) / 0.45, 0, 1), 2),
-      })),
-      vfxBursts: this.vfxBursts.map((b) => ({
-        id: b.id,
-        kind: b.kind,
-        x: b.x,
-        y: b.y,
-        color: b.color,
-        facing: b.facing,
-        progress: clamp(b.age / b.duration, 0, 1),
-        radius: b.radius,
-      })),
-    };
+    const snap = this.renderSnapCache;
+    const pOut = snap.player;
+    const absorbRem = this.absorbRemaining();
+
+    pOut.x = pl.x;
+    pOut.y = pl.y;
+    pOut.facing = pl.facing;
+    pOut.specId = pl.spec.id;
+    pOut.gearTier = pl.gearTier;
+    pOut.weaponKind = pl.weaponKind;
+    pOut.weaponHasShield = pl.weaponHasShield;
+    pOut.dead = pl.dead;
+    pOut.hurtFlash = pl.anim.hurt;
+    pOut.anim = pl.anim;
+    pOut.isCasting = pl.castAbility !== null;
+    pOut.castProgress = pl.castTotal > 0 ? clamp(1 - pl.castLeft / pl.castTotal, 0, 1) : 0;
+    pOut.charges = pl.charges;
+    pOut.chargesMax = pl.spec.aspectPoints.max;
+    pOut.aspectPointColor = pl.spec.aspectPoints.color;
+    pOut.resource = pl.resource;
+    pOut.resourceMax = Number(pl.spec.resource.max ?? 100);
+    pOut.readyFlash = pl.readyFlash;
+    pOut.fullPulse = pl.fullPulse;
+    pOut.absorbRemaining = absorbRem;
+    pOut.absorbMax = pl.absorbMax;
+    pOut.absorbVisualStyle = absorbRem > 0 ? pl.absorbVisualStyle : null;
+    pOut.blazingTrailActive = pl.activeToggles.has('spell_blazing_trail');
+
+    snap.selectedTargetId = this.selectedTargetId;
+    snap.cameraX = this.cameraX;
+    snap.shakeOffsetX = this.shakeOffsetX;
+    snap.shakeOffsetY = this.shakeOffsetY;
+    snap.shakeRot = this.shakeRot;
+
+    const eLen = this.enemies.length;
+    snap.enemies.length = eLen;
+    for (let i = 0; i < eLen; i++) {
+      const e = this.enemies[i];
+      let slot = snap.enemies[i];
+      const tier = this.enemyTier(e);
+      const isCast = e.castLeft > 0;
+      const castProg = e.castTotal > 0 ? clamp(1 - e.castLeft / e.castTotal, 0, 1) : 0;
+      const inCombat = this.isEnemyInCombat(e);
+      if (!slot) {
+        slot = {
+          id: e.id,
+          archetypeId: e.archetypeId,
+          kind: e.kind,
+          tier,
+          name: e.name,
+          level: e.level,
+          x: e.x,
+          y: e.y,
+          vx: e.vx,
+          vy: e.vy,
+          facing: e.facing,
+          hp: e.hp,
+          maxHp: e.maxHp,
+          dead: e.dead,
+          isElite: e.isElite,
+          isCasting: isCast,
+          castLabel: e.castLabel,
+          castProgress: castProg,
+          aggroed: e.aggroed,
+          inCombat,
+          slowed: e.slows.length > 0,
+          burning: e.dots.length > 0,
+          debuffs: this.emptyDebuffs,
+          flash: e.flash,
+          gearSpec: e.gearSpec,
+          bodyTint: e.bodyTint,
+          scale: e.scale,
+          anim: e.anim,
+        };
+        snap.enemies[i] = slot;
+      } else {
+        slot.id = e.id;
+        slot.archetypeId = e.archetypeId;
+        slot.kind = e.kind;
+        slot.tier = tier;
+        slot.name = e.name;
+        slot.level = e.level;
+        slot.x = e.x;
+        slot.y = e.y;
+        slot.vx = e.vx;
+        slot.vy = e.vy;
+        slot.facing = e.facing;
+        slot.hp = e.hp;
+        slot.maxHp = e.maxHp;
+        slot.dead = e.dead;
+        slot.isElite = e.isElite;
+        slot.isCasting = isCast;
+        slot.castLabel = e.castLabel;
+        slot.castProgress = castProg;
+        slot.aggroed = e.aggroed;
+        slot.inCombat = inCombat;
+        slot.slowed = e.slows.length > 0;
+        slot.burning = e.dots.length > 0;
+        slot.flash = e.flash;
+        slot.gearSpec = e.gearSpec;
+        slot.bodyTint = e.bodyTint;
+        slot.scale = e.scale;
+        slot.anim = e.anim;
+      }
+    }
+
+    const pLen = this.projectiles.length;
+    snap.projectiles.length = pLen;
+    for (let i = 0; i < pLen; i++) {
+      const p = this.projectiles[i];
+      let slot = snap.projectiles[i];
+      if (!slot) {
+        slot = {
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          dx: p.dx,
+          dy: p.dy,
+          color: p.color,
+          radius: p.radius,
+          hostile: p.hostile,
+          spellId: p.spellId,
+        };
+        snap.projectiles[i] = slot;
+      } else {
+        slot.id = p.id;
+        slot.x = p.x;
+        slot.y = p.y;
+        slot.dx = p.dx;
+        slot.dy = p.dy;
+        slot.color = p.color;
+        slot.radius = p.radius;
+        slot.hostile = p.hostile;
+        slot.spellId = p.spellId;
+      }
+    }
+
+    const zLen = this.zones.length;
+    snap.zones.length = zLen;
+    for (let i = 0; i < zLen; i++) {
+      const z = this.zones[i];
+      const fade = clamp((z.duration - z.age) / 0.4, 0, 1);
+      let slot = snap.zones[i];
+      if (!slot) {
+        slot = { id: z.id, x: z.x, y: z.y, radius: z.radius, color: z.color, fade, pulse: z.pulse };
+        snap.zones[i] = slot;
+      } else {
+        slot.id = z.id;
+        slot.x = z.x;
+        slot.y = z.y;
+        slot.radius = z.radius;
+        slot.color = z.color;
+        slot.fade = fade;
+        slot.pulse = z.pulse;
+      }
+    }
+
+    const lLen = this.pickups.length;
+    snap.pickups.length = lLen;
+    for (let i = 0; i < lLen; i++) {
+      const l = this.pickups[i];
+      let slot = snap.pickups[i];
+      if (!slot) {
+        slot = { id: l.id, x: l.x, y: l.y, item: l.item, gold: l.gold };
+        snap.pickups[i] = slot;
+      } else {
+        slot.id = l.id;
+        slot.x = l.x;
+        slot.y = l.y;
+        slot.item = l.item;
+        slot.gold = l.gold;
+      }
+    }
+
+    const dLen = this.damageNumbers.length;
+    snap.damageNumbers.length = dLen;
+    for (let i = 0; i < dLen; i++) {
+      const d = this.damageNumbers[i];
+      const scale =
+        d.kind === 'crit'
+          ? lerp(1.55, 1.05, clamp(d.age / 0.16, 0, 1))
+          : d.kind === 'dot'
+            ? 0.86
+            : 1.0;
+      const alpha = 1 - Math.pow(clamp((d.age / 0.78 - 0.55) / 0.45, 0, 1), 2);
+      let slot = snap.damageNumbers[i];
+      if (!slot) {
+        slot = {
+          id: d.id,
+          x: d.x,
+          y: d.y,
+          text: d.text,
+          color: d.color,
+          crit: d.crit,
+          kind: d.kind,
+          scale,
+          alpha,
+        };
+        snap.damageNumbers[i] = slot;
+      } else {
+        slot.id = d.id;
+        slot.x = d.x;
+        slot.y = d.y;
+        slot.text = d.text;
+        slot.color = d.color;
+        slot.crit = d.crit;
+        slot.kind = d.kind;
+        slot.scale = scale;
+        slot.alpha = alpha;
+      }
+    }
+
+    const vLen = this.vfxBursts.length;
+    snap.vfxBursts.length = vLen;
+    for (let i = 0; i < vLen; i++) {
+      const b = this.vfxBursts[i];
+      const progress = clamp(b.age / b.duration, 0, 1);
+      let slot = snap.vfxBursts[i];
+      if (!slot) {
+        slot = {
+          id: b.id,
+          kind: b.kind,
+          x: b.x,
+          y: b.y,
+          color: b.color,
+          facing: b.facing,
+          progress,
+          radius: b.radius,
+        };
+        snap.vfxBursts[i] = slot;
+      } else {
+        slot.id = b.id;
+        slot.kind = b.kind;
+        slot.x = b.x;
+        slot.y = b.y;
+        slot.color = b.color;
+        slot.facing = b.facing;
+        slot.progress = progress;
+        slot.radius = b.radius;
+      }
+    }
+
+    return snap;
   }
 }
 

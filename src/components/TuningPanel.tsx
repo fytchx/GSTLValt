@@ -16,6 +16,13 @@ import { UITokens } from '../theme/tokens';
 import type { OverrideStore, TuningEntry } from '../types/game';
 import { BenchmarkTab } from './BenchmarkTab';
 import { ItemForgeTab } from './ItemForgeTab';
+import {
+  OrnateCloseButton,
+  OrnateDivider,
+  OrnateHeaderPlaque,
+  OrnateModalFrame,
+  OrnateTabButton,
+} from './OrnateChrome';
 
 interface TuningPanelProps {
   simRef: React.MutableRefObject<GameSimulation>;
@@ -841,52 +848,35 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
   );
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 8,
-        backgroundColor: 'rgba(13, 14, 19, 0.94)',
-        backdropFilter: 'blur(8px)',
-        border: `1.5px solid rgba(217, 153, 71, 0.6)`,
-        borderRadius: UITokens.RADIUS_LG,
-        padding: '12px',
-        zIndex: 70,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <OrnateModalFrame zIndex={70} gap={8}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: UITokens.FONT_TITLE, fontWeight: 700, color: UITokens.TEXT }}>
+        <OrnateHeaderPlaque>
+          <span
+            className="dstlv-display"
+            style={{
+              fontSize: UITokens.FONT_LG,
+              fontWeight: 700,
+              color: UITokens.ACCENT,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             Dev Inspector · {activeCount} Overrides
-          </div>
-          <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
-            Lv.{sim.level} {sim.spec.display_name} · Non-mutating Layer
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close Dev Inspector"
-          style={{
-            minWidth: UITokens.TOUCH_MIN,
-            minHeight: UITokens.TOUCH_MIN,
-            backgroundColor: 'rgba(37, 38, 47, 0.85)',
-            border: `1px solid ${UITokens.BORDER}`,
-            borderRadius: UITokens.RADIUS_SM,
-            color: UITokens.TEXT,
-            fontSize: 16,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          ✕
-        </button>
+          </span>
+        </OrnateHeaderPlaque>
+        <OrnateCloseButton onClick={onClose} ariaLabel="Close Dev Inspector" />
       </div>
 
+      <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
+        Lv.{sim.level} {sim.spec.display_name} · Non-mutating Layer
+      </div>
+
+      <OrnateDivider />
+
       {/* Main Tabs */}
-      <div style={{ display: 'flex', gap: 6, marginTop: 10, marginBottom: 10, overflowX: 'auto', flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 4, overflowX: 'auto', flexShrink: 0 }}>
         {(
           [
             ['registry', 'Registry'],
@@ -897,26 +887,14 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
             ['json', 'JSON'],
           ] as [DevTab, string][]
         ).map(([id, label]) => (
-          <button
+          <OrnateTabButton
             key={id}
-            type="button"
+            selected={tab === id}
             onClick={() => setTab(id)}
-            style={{
-              minHeight: UITokens.TOUCH_MIN,
-              padding: '0 10px',
-              borderRadius: 8,
-              fontSize: UITokens.FONT_SMALL,
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              backgroundColor: tab === id ? 'rgba(217, 153, 71, 0.22)' : 'rgba(26, 28, 36, 0.8)',
-              border: `1px solid ${tab === id ? UITokens.ACCENT : UITokens.BORDER}`,
-              color: tab === id ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-              cursor: 'pointer',
-            }}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0, padding: '0 10px' }}
           >
             {label}
-          </button>
+          </OrnateTabButton>
         ))}
       </div>
 
@@ -1039,6 +1017,6 @@ export const TuningPanel: React.FC<TuningPanelProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </OrnateModalFrame>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { GEAR_SETS, GEAR_TIERS } from '../data/catalog';
 import { computeWeaponPoseTransform } from '../engine/animator';
 import { ARENA_HEIGHT, ARENA_WIDTH, VIEW_WIDTH } from '../engine/combatMath';
@@ -7,10 +7,21 @@ import { GameSimulation, GROUND_Y, PLATFORMS } from '../engine/simulation';
 import { UITokens } from '../theme/tokens';
 import type { AnimState, DensityLevel, EnemySnapshot, PlayerSnapshot } from '../types/game';
 
+export interface ArenaCanvasHandle {
+  renderFrame: () => void;
+}
+
 interface ArenaCanvasProps {
   simRef: React.MutableRefObject<GameSimulation>;
   effectsQuality?: DensityLevel;
   onTargetTap?: () => void;
+}
+
+function resolveCappedDpr(quality: DensityLevel): number {
+  const raw = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  if (quality === 'low') return Math.min(raw, 1.0);
+  if (quality === 'high') return Math.min(raw, 2.0);
+  return Math.min(raw, 1.5);
 }
 
 type GearImages = Record<string, Record<'helm' | 'chest' | 'legs' | 'cloak', HTMLImageElement | null>>;
@@ -561,16 +572,14 @@ function drawTrainingDummy(
   hp: number,
   maxHp: number,
   dead: boolean,
-  isCasting: boolean,
-  castLabel: string,
-  castProgress: number,
+  inCombat: boolean,
   flash: number,
   selected: boolean,
 ): void {
   ctx.save();
   ctx.translate(x, y);
 
-  if (selected) {
+  if (selected && !dead) {
     ctx.beginPath();
     ctx.ellipse(0, 3, 44, 10, 0, 0, Math.PI * 2);
     ctx.strokeStyle = UITokens.ACCENT;
@@ -603,127 +612,123 @@ function drawTrainingDummy(
   ctx.fillStyle = '#e0c78c';
   ctx.fill();
 
-  ctx.font = '700 13px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = UITokens.TEXT_MUTED;
-  ctx.fillText('TRAINING DUMMY', 0, -118);
-
-  ctx.fillStyle = UITokens.HEALTH_MISS;
-  ctx.fillRect(-52, -108, 104, 8);
-  ctx.fillStyle = UITokens.HEALTH;
-  ctx.fillRect(-52, -108, 104 * Math.max(0, Math.min(1, hp / maxHp)), 8);
-  ctx.strokeStyle = UITokens.BORDER;
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(-52, -108, 104, 8);
-
-  if (dead) {
-    ctx.font = '700 15px system-ui, sans-serif';
-    ctx.fillStyle = UITokens.TEXT_DIM;
-    ctx.fillText('DOWN', 0, -138);
-  }
-  if (isCasting) {
-    ctx.fillStyle = '#1f1a1c';
-    ctx.fillRect(-52, -140, 104, 8);
-    ctx.fillStyle = UITokens.DANGER;
-    ctx.fillRect(-52, -140, 104 * castProgress, 8);
-    ctx.strokeStyle = UITokens.BORDER;
-    ctx.strokeRect(-52, -140, 104, 8);
-    ctx.font = '700 12px system-ui, sans-serif';
-    ctx.fillText(castLabel || 'CRUSHING BLOW', 0, -148);
+  if (inCombat && !dead) {
+    const barW = 72;
+    const barH = 6;
+    ctx.fillStyle = 'rgba(12, 13, 18, 0.85)';
+    ctx.fillRect(-barW * 0.5, -104, barW, barH);
+    ctx.fillStyle = UITokens.HEALTH;
+    ctx.fillRect(-barW * 0.5, -104, barW * Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), barH);
+    ctx.strokeStyle = selected ? UITokens.ACCENT : 'rgba(18, 20, 26, 0.95)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-barW * 0.5, -104, barW, barH);
   }
 
   ctx.restore();
 }
 
-export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
-  simRef,
-  effectsQuality = 'normal',
-  onTargetTap,
-}) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const gearImagesRef = useRef<GearImages>({});
-  const arenaAssetsRef = useRef<ArenaAssetImages | null>(null);
-  const offscreenArenaRef = useRef<HTMLCanvasElement | null>(null);
-  const qualityRef = useRef<DensityLevel>(effectsQuality);
-  qualityRef.current = effectsQuality;
+export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
+  ({ simRef, effectsQuality = 'normal', onTargetTap }, ref) => {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const gearImagesRef = useRef<GearImages>({});
+    const arenaAssetsRef = useRef<ArenaAssetImages | null>(null);
+    const offscreenArenaRef = useRef<HTMLCanvasElement | null>(null);
+    const qualityRef = useRef<DensityLevel>(effectsQuality);
+    qualityRef.current = effectsQuality;
 
-  // Store latest camera transform metrics for instant tap-to-target hit testing
-  const cameraInfoRef = useRef({
-    viewScale: 0.5,
-    worldOffsetY: 0,
-    camOffsetX: 0,
-    cssW: 360,
-    cssH: 460,
-  });
+    const vaultGradCacheRef = useRef<{
+      grad: CanvasGradient;
+      cssH: number;
+      worldOffsetY: number;
+    } | null>(null);
+    const renderFrameRef = useRef<() => void>(() => {});
+    const syncBackingSizeRef = useRef<() => void>(() => {});
 
-  useEffect(() => {
-    const loaded: GearImages = {};
-    for (const [specId, set] of Object.entries(GEAR_SETS)) {
-      const imgs: Record<'helm' | 'chest' | 'legs' | 'cloak', HTMLImageElement | null> = {
-        helm: null,
-        chest: null,
-        legs: null,
-        cloak: null,
+    // Store latest camera transform metrics for instant tap-to-target hit testing
+    const cameraInfoRef = useRef({
+      viewScale: 0.5,
+      worldOffsetY: 0,
+      camOffsetX: 0,
+      cssW: 360,
+      cssH: 460,
+      dpr: 1,
+    });
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        renderFrame: () => renderFrameRef.current(),
+      }),
+      [],
+    );
+
+    useEffect(() => {
+      const loaded: GearImages = {};
+      for (const [specId, set] of Object.entries(GEAR_SETS)) {
+        const imgs: Record<'helm' | 'chest' | 'legs' | 'cloak', HTMLImageElement | null> = {
+          helm: null,
+          chest: null,
+          legs: null,
+          cloak: null,
+        };
+        for (const piece of ['helm', 'chest', 'legs', 'cloak'] as const) {
+          const img = new Image();
+          img.onload = () => renderFrameRef.current();
+          img.src = set.pieces[piece];
+          imgs[piece] = img;
+        }
+        loaded[specId] = imgs;
+      }
+      gearImagesRef.current = loaded;
+
+      const rebuildOffscreen = () => {
+        offscreenArenaRef.current = buildOffscreenArena(arenaAssetsRef.current);
+        renderFrameRef.current();
       };
-      for (const piece of ['helm', 'chest', 'legs', 'cloak'] as const) {
+
+      const arenaImgs = {} as ArenaAssetImages;
+      const entries = Object.entries(ARENA_ASSET_PATHS) as [keyof ArenaAssetImages, string][];
+      for (const [k, src] of entries) {
         const img = new Image();
-        img.src = set.pieces[piece];
-        imgs[piece] = img;
+        img.onload = rebuildOffscreen;
+        img.src = src;
+        arenaImgs[k] = img;
       }
-      loaded[specId] = imgs;
-    }
-    gearImagesRef.current = loaded;
+      arenaAssetsRef.current = arenaImgs;
+      rebuildOffscreen();
+    }, []);
 
-    const rebuildOffscreen = () => {
-      offscreenArenaRef.current = buildOffscreenArena(arenaAssetsRef.current);
-    };
+    useEffect(() => {
+      const container = containerRef.current;
+      const canvas = canvasRef.current;
+      if (!container || !canvas) return;
 
-    const arenaImgs = {} as ArenaAssetImages;
-    const entries = Object.entries(ARENA_ASSET_PATHS) as [keyof ArenaAssetImages, string][];
-    for (const [k, src] of entries) {
-      const img = new Image();
-      img.onload = rebuildOffscreen;
-      img.src = src;
-      arenaImgs[k] = img;
-    }
-    arenaAssetsRef.current = arenaImgs;
-    rebuildOffscreen();
-  }, []);
+      const syncBackingSize = () => {
+        const rect = container.getBoundingClientRect();
+        const cssW = Math.max(240, Math.round(rect.width));
+        const cssH = Math.max(200, Math.round(rect.height));
+        const dpr = resolveCappedDpr(qualityRef.current);
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+          vaultGradCacheRef.current = null;
+        }
+        cameraInfoRef.current.cssW = cssW;
+        cameraInfoRef.current.cssH = cssH;
+        cameraInfoRef.current.dpr = dpr;
+      };
+      syncBackingSizeRef.current = syncBackingSize;
 
-  useEffect(() => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
+      const render = () => {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
 
-    const syncBackingSize = () => {
-      const rect = container.getBoundingClientRect();
-      const cssW = Math.max(240, Math.round(rect.width));
-      const cssH = Math.max(200, Math.round(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-      const targetW = Math.round(cssW * dpr);
-      const targetH = Math.round(cssH * dpr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-      cameraInfoRef.current.cssW = cssW;
-      cameraInfoRef.current.cssH = cssH;
-    };
-
-    syncBackingSize();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncBackingSize) : null;
-    ro?.observe(container);
-    window.addEventListener('resize', syncBackingSize);
-
-    let rafId = 0;
-
-    const render = () => {
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
         const snap = simRef.current.getRenderSnapshot();
         const nowSec = performance.now() * 0.001;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const dpr = cameraInfoRef.current.dpr;
         const cssW = cameraInfoRef.current.cssW;
         const cssH = cameraInfoRef.current.cssH;
         const viewScale = cssW / VIEW_WIDTH;
@@ -735,14 +740,18 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         cameraInfoRef.current.camOffsetX = camOffsetX;
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, cssW, cssH);
 
-        // Vaulted dark cavern ceiling above world y=0
-        const vaultGrad = ctx.createLinearGradient(0, 0, 0, Math.max(48, worldOffsetY + 60));
-        vaultGrad.addColorStop(0, '#090a0f');
-        vaultGrad.addColorStop(0.7, '#11131a');
-        vaultGrad.addColorStop(1, '#14161c');
-        ctx.fillStyle = vaultGrad;
+        // Cached vaulted dark cavern ceiling gradient covers full viewport
+        let gradCache = vaultGradCacheRef.current;
+        if (!gradCache || gradCache.cssH !== cssH || Math.abs(gradCache.worldOffsetY - worldOffsetY) > 0.5) {
+          const grad = ctx.createLinearGradient(0, 0, 0, Math.max(48, worldOffsetY + 60));
+          grad.addColorStop(0, '#090a0f');
+          grad.addColorStop(0.7, '#11131a');
+          grad.addColorStop(1, '#14161c');
+          gradCache = { grad, cssH, worldOffsetY };
+          vaultGradCacheRef.current = gradCache;
+        }
+        ctx.fillStyle = gradCache.grad;
         ctx.fillRect(0, 0, cssW, cssH);
 
         ctx.save();
@@ -794,7 +803,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
           ctx.restore();
         }
 
-        // Enemies + tiered nameplates + target indicator
+        // Enemies: minimal clutter (only small health bar when actively in combat)
         for (const e of snap.enemies) {
           const isSelected = snap.selectedTargetId === e.id;
           if (e.kind === 'dummy') {
@@ -805,9 +814,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
               e.hp,
               e.maxHp,
               e.dead,
-              e.isCasting,
-              e.castLabel,
-              e.castProgress,
+              Boolean(e.inCombat),
               e.flash,
               isSelected,
             );
@@ -819,7 +826,7 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
             ctx.beginPath();
             ctx.ellipse(e.x, e.y + 3, 28 * (e.scale || 0.85), 8, 0, 0, Math.PI * 2);
             ctx.strokeStyle = UITokens.ACCENT;
-            ctx.lineWidth = 2.6;
+            ctx.lineWidth = 2.4;
             ctx.stroke();
             ctx.restore();
           }
@@ -847,77 +854,31 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
           } else {
             ctx.save();
             ctx.beginPath();
-            ctx.arc(e.x, e.y - 18, 24, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(158, 107, 255, 0.30)';
-            ctx.lineWidth = 2;
+            ctx.arc(e.x, e.y - 18, 20, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(158, 107, 255, 0.28)';
+            ctx.lineWidth = 1.8;
             ctx.stroke();
-            ctx.font = '700 14px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = UITokens.TEXT_DIM;
-            ctx.fillText('DOWN', e.x, e.y - 96);
             ctx.restore();
           }
 
-          // Tiered Enemy Nameplate (normal / elite / boss)
-          const barW = e.tier === 'boss' ? 124 : e.tier === 'elite' ? 98 : 78;
-          const barH = e.tier === 'boss' ? 10 : e.tier === 'elite' ? 8 : 6;
-          const barOffset = -94 * Math.max(0.8, e.scale || 0.85) - 18;
-          ctx.save();
-          ctx.translate(e.x, e.y);
-          ctx.fillStyle = UITokens.HEALTH_MISS;
-          ctx.fillRect(-barW * 0.5, barOffset, barW, barH);
-          ctx.fillStyle =
-            e.tier === 'boss' ? UITokens.BOSS : e.tier === 'elite' ? UITokens.ELITE : UITokens.HEALTH;
-          ctx.fillRect(-barW * 0.5, barOffset, barW * Math.max(0, Math.min(1, e.hp / e.maxHp)), barH);
-          ctx.strokeStyle = isSelected
-            ? UITokens.ACCENT
-            : e.tier === 'boss'
-              ? UITokens.BOSS
-              : e.tier === 'elite'
-                ? UITokens.ELITE
-                : UITokens.BORDER;
-          ctx.lineWidth = isSelected || e.tier !== 'normal' ? 1.8 : 1;
-          ctx.strokeRect(-barW * 0.5, barOffset, barW, barH);
-
-          const tierPrefix = e.tier === 'boss' ? '♛ ' : e.tier === 'elite' ? '★ ' : '';
-          ctx.font = e.tier === 'boss' ? '800 14px system-ui, sans-serif' : '700 12px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillStyle =
-            e.tier === 'boss' ? '#ffb3b3' : e.tier === 'elite' ? UITokens.ELITE : UITokens.TEXT_MUTED;
-          ctx.fillText(`${tierPrefix}${e.name.toUpperCase()}`, 0, barOffset - 7);
-
-          // Mini debuff pips under bar
-          if (e.debuffs.length > 0 && !e.dead) {
-            const dotGap = 12;
-            const startX = -((e.debuffs.length - 1) * dotGap) * 0.5;
-            e.debuffs.forEach((db, di) => {
-              ctx.beginPath();
-              ctx.arc(startX + di * dotGap, barOffset + barH + 8, 4.2, 0, Math.PI * 2);
-              ctx.fillStyle = db.color;
-              ctx.fill();
-              ctx.strokeStyle = '#0b0c10';
-              ctx.lineWidth = 1;
-              ctx.stroke();
-            });
+          if (e.inCombat && !e.dead) {
+            const barW = e.tier === 'boss' ? 76 : e.tier === 'elite' ? 62 : 50;
+            const barH = e.tier === 'boss' ? 6 : 5;
+            const barOffset = -86 * Math.max(0.8, e.scale || 0.85) - 10;
+            ctx.fillStyle = 'rgba(12, 13, 18, 0.85)';
+            ctx.fillRect(e.x - barW * 0.5, e.y + barOffset, barW, barH);
+            ctx.fillStyle =
+              e.tier === 'boss' ? UITokens.BOSS : e.tier === 'elite' ? UITokens.ELITE : UITokens.HEALTH;
+            ctx.fillRect(
+              e.x - barW * 0.5,
+              e.y + barOffset,
+              barW * Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp))),
+              barH,
+            );
+            ctx.strokeStyle = isSelected ? UITokens.ACCENT : 'rgba(18, 20, 26, 0.95)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(e.x - barW * 0.5, e.y + barOffset, barW, barH);
           }
-
-          if (e.isCasting) {
-            ctx.fillStyle = '#1f1a1c';
-            ctx.fillRect(-barW * 0.5, barOffset - 34, barW, 8);
-            ctx.fillStyle = UITokens.CAST_PURPLE;
-            ctx.fillRect(-barW * 0.5, barOffset - 34, barW * e.castProgress, 8);
-            ctx.strokeStyle = UITokens.BORDER;
-            ctx.strokeRect(-barW * 0.5, barOffset - 34, barW, 8);
-            ctx.font = '700 12px system-ui, sans-serif';
-            ctx.fillStyle = UITokens.DANGER;
-            ctx.fillText(e.castLabel, 0, barOffset - 40);
-          } else if (e.aggroed && !e.dead) {
-            ctx.font = '800 18px system-ui, sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillStyle = UITokens.DANGER;
-            ctx.fillText('!', barW * 0.5 + 6, barOffset + barH);
-          }
-          ctx.restore();
         }
 
         // Player Rig + Frost Shield + CharacterStrip
@@ -1154,52 +1115,69 @@ export const ArenaCanvas: React.FC<ArenaCanvasProps> = ({
         }
 
         ctx.restore(); // camera
-      }
-      rafId = requestAnimationFrame(render);
+      };
+
+      renderFrameRef.current = render;
+      syncBackingSize();
+      render();
+
+      const onResize = () => {
+        syncBackingSize();
+        render();
+      };
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+      ro?.observe(container);
+      window.addEventListener('resize', onResize);
+
+      return () => {
+        ro?.disconnect();
+        window.removeEventListener('resize', onResize);
+      };
+    }, [simRef]);
+
+    useEffect(() => {
+      syncBackingSizeRef.current();
+      renderFrameRef.current();
+    }, [effectsQuality]);
+
+    const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const { viewScale, worldOffsetY, camOffsetX } = cameraInfoRef.current;
+      if (viewScale <= 0) return;
+      const lx = e.clientX - rect.left;
+      const ly = e.clientY - rect.top;
+      const wx = lx / viewScale - camOffsetX;
+      const wy = (ly - worldOffsetY) / viewScale;
+      simRef.current.selectEnemyAtWorldPoint(wx, wy);
+      onTargetTap?.();
+      renderFrameRef.current();
     };
 
-    rafId = requestAnimationFrame(render);
-    return () => {
-      cancelAnimationFrame(rafId);
-      ro?.disconnect();
-      window.removeEventListener('resize', syncBackingSize);
-    };
-  }, [simRef]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const { viewScale, worldOffsetY, camOffsetX } = cameraInfoRef.current;
-    if (viewScale <= 0) return;
-    const lx = e.clientX - rect.left;
-    const ly = e.clientY - rect.top;
-    const wx = lx / viewScale - camOffsetX;
-    const wy = (ly - worldOffsetY) / viewScale;
-    simRef.current.selectEnemyAtWorldPoint(wx, wy);
-    onTargetTap?.();
-  };
-
-  return (
-    <div
-      ref={containerRef}
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        overflow: 'hidden',
-      }}
-    >
-      <canvas
-        ref={canvasRef}
-        onPointerDown={handlePointerDown}
+    return (
+      <div
+        ref={containerRef}
         style={{
-          display: 'block',
+          position: 'relative',
           width: '100%',
           height: '100%',
-          touchAction: 'none',
+          overflow: 'hidden',
         }}
-      />
-    </div>
-  );
-};
+      >
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          style={{
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            touchAction: 'none',
+          }}
+        />
+      </div>
+    );
+  },
+);
+
+ArenaCanvas.displayName = 'ArenaCanvas';

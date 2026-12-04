@@ -12,6 +12,14 @@ import {
 import { EffectRegistry } from '../engine/registry';
 import { UITokens } from '../theme/tokens';
 import type { ItemInstance, LootSlot, PlayerSnapshot } from '../types/game';
+import {
+  OrnateButton,
+  OrnateCloseButton,
+  OrnateDivider,
+  OrnateModalFrame,
+  OrnateSlotTile,
+  OrnateTabButton,
+} from './OrnateChrome';
 import { useLongPressHandlers, useTooltip } from './TooltipProvider';
 import { UiIcon } from './UiIcon';
 
@@ -106,66 +114,18 @@ export const BagOverlay: React.FC<BagOverlayProps> = ({
   };
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 8,
-        backgroundColor: 'rgba(13, 14, 19, 0.94)',
-        backdropFilter: 'blur(8px)',
-        border: `1.5px solid rgba(217, 153, 71, 0.55)`,
-        borderRadius: UITokens.RADIUS_LG,
-        padding: '12px',
-        zIndex: 55,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-      }}
-    >
+    <OrnateModalFrame zIndex={55}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <button
-            type="button"
-            onClick={() => setTab('equip')}
-            style={{
-              minHeight: UITokens.TOUCH_MIN,
-              padding: '0 10px',
-              backgroundColor: tab === 'equip' ? 'rgba(217, 153, 71, 0.22)' : 'rgba(30, 32, 42, 0.75)',
-              border: `1px solid ${tab === 'equip' ? UITokens.ACCENT : UITokens.BORDER}`,
-              borderRadius: 8,
-              color: tab === 'equip' ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-              fontSize: UITokens.FONT_BODY,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
+          <OrnateTabButton selected={tab === 'equip'} onClick={() => setTab('equip')}>
             <UiIcon name="nav_character" size={16} />
             <span>Character</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('bag')}
-            style={{
-              minHeight: UITokens.TOUCH_MIN,
-              padding: '0 10px',
-              backgroundColor: tab === 'bag' ? 'rgba(217, 153, 71, 0.22)' : 'rgba(30, 32, 42, 0.75)',
-              border: `1px solid ${tab === 'bag' ? UITokens.ACCENT : UITokens.BORDER}`,
-              borderRadius: 8,
-              color: tab === 'bag' ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-              fontSize: UITokens.FONT_BODY,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
+          </OrnateTabButton>
+          <OrnateTabButton selected={tab === 'bag'} onClick={() => setTab('bag')}>
             <UiIcon name="nav_inventory" size={16} />
             <span>Bag ({bag.length})</span>
-          </button>
+          </OrnateTabButton>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -183,26 +143,11 @@ export const BagOverlay: React.FC<BagOverlayProps> = ({
             <UiIcon name="gold" size={14} color={UITokens.ACCENT} />
             {gold}
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Character and Inventory"
-            style={{
-              minWidth: UITokens.TOUCH_MIN,
-              minHeight: UITokens.TOUCH_MIN,
-              backgroundColor: 'rgba(37, 38, 47, 0.85)',
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: UITokens.RADIUS_SM,
-              color: UITokens.TEXT,
-              fontSize: 16,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            ✕
-          </button>
+          <OrnateCloseButton onClick={onClose} ariaLabel="Close Character and Inventory" />
         </div>
       </div>
+
+      <OrnateDivider />
 
       <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
         {tab === 'equip'
@@ -271,26 +216,15 @@ export const BagOverlay: React.FC<BagOverlayProps> = ({
             </span>
             <div style={{ display: 'flex', gap: 6 }}>
               {[1, 2, 3].map((t) => (
-                <button
+                <OrnateButton
                   key={t}
-                  type="button"
+                  variant="secondary"
+                  active={player.gearTier === t}
                   onClick={() => onSetGearTier(t)}
-                  style={{
-                    minWidth: 44,
-                    minHeight: 44,
-                    padding: '0 10px',
-                    fontSize: UITokens.FONT_SMALL,
-                    fontWeight: 700,
-                    backgroundColor:
-                      player.gearTier === t ? 'rgba(217, 153, 71, 0.24)' : 'rgba(30, 32, 42, 0.75)',
-                    border: `1px solid ${player.gearTier === t ? UITokens.ACCENT : UITokens.BORDER}`,
-                    borderRadius: 8,
-                    color: player.gearTier === t ? UITokens.ACCENT : UITokens.TEXT_MUTED,
-                    cursor: 'pointer',
-                  }}
+                  style={{ minWidth: 44, padding: '0 10px', fontSize: UITokens.FONT_SMALL }}
                 >
                   T{t}
-                </button>
+                </OrnateButton>
               ))}
             </div>
           </div>
@@ -416,14 +350,14 @@ export const BagOverlay: React.FC<BagOverlayProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </OrnateModalFrame>
   );
 };
 
 const StatRowButton: React.FC<{
   stat: { id: string; label: string; value: string; color: string };
   onInspect: (el: HTMLElement) => void;
-}> = ({ stat, onInspect }) => {
+}> = React.memo(({ stat, onInspect }) => {
   const lp = useLongPressHandlers({
     onTap: () => {},
     onLongPress: onInspect,
@@ -437,8 +371,8 @@ const StatRowButton: React.FC<{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        backgroundColor: 'rgba(26, 28, 36, 0.75)',
-        border: '1px solid rgba(66, 70, 84, 0.5)',
+        backgroundColor: '#191b22',
+        border: '1px solid rgba(140, 99, 48, 0.42)',
         borderRadius: 8,
         padding: '0 10px',
         minHeight: UITokens.TOUCH_MIN,
@@ -455,14 +389,14 @@ const StatRowButton: React.FC<{
       </span>
     </button>
   );
-};
+});
 
 const EquippedSlotRow: React.FC<{
   slot: LootSlot;
   item?: ItemInstance;
   color: string;
   onInspect: (el: HTMLElement) => void;
-}> = ({ slot, item, color, onInspect }) => {
+}> = React.memo(({ slot, item, color, onInspect }) => {
   const lp = useLongPressHandlers({
     onTap: () => {},
     onLongPress: onInspect,
@@ -477,8 +411,8 @@ const EquippedSlotRow: React.FC<{
         display: 'flex',
         alignItems: 'center',
         gap: 10,
-        backgroundColor: 'rgba(26, 28, 36, 0.72)',
-        border: `1px solid ${item ? `${color}66` : 'rgba(66, 70, 84, 0.45)'}`,
+        backgroundColor: '#181a21',
+        border: `1px solid ${item ? `${color}77` : 'rgba(66, 70, 84, 0.45)'}`,
         borderRadius: 8,
         padding: '6px 10px',
         minHeight: UITokens.TOUCH_MIN + 4,
@@ -487,21 +421,9 @@ const EquippedSlotRow: React.FC<{
         width: '100%',
       }}
     >
-      <div
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: 6,
-          backgroundColor: 'rgba(16, 18, 24, 0.8)',
-          border: `1px solid ${item ? `${color}88` : 'rgba(66,70,84,0.4)'}`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
+      <OrnateSlotTile selected={Boolean(item)} size={36} accentBorder={item ? color : undefined}>
         <UiIcon name={slotToUiIcon(slot)} size={18} color={color} />
-      </div>
+      </OrnateSlotTile>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
           <span
@@ -530,13 +452,13 @@ const EquippedSlotRow: React.FC<{
       </div>
     </button>
   );
-};
+});
 
 const BagGridCard: React.FC<{
   item: ItemInstance;
   equippedCompare: ItemInstance | null;
   onInspect: (el: HTMLElement) => void;
-}> = ({ item, onInspect }) => {
+}> = React.memo(({ item, onInspect }) => {
   const col = rarityColor(item.rarity);
   const effName = item.attachedEffectIds?.[0] ? EffectRegistry[item.attachedEffectIds[0]]?.name : null;
   const lp = useLongPressHandlers({
@@ -552,8 +474,8 @@ const BagGridCard: React.FC<{
       style={{
         minHeight: 94,
         padding: '10px',
-        backgroundColor: 'rgba(26, 28, 36, 0.82)',
-        border: `1.5px solid ${col}77`,
+        backgroundColor: '#181a21',
+        border: `1.5px solid ${col}88`,
         borderRadius: 10,
         textAlign: 'left',
         cursor: 'pointer',
@@ -564,21 +486,9 @@ const BagGridCard: React.FC<{
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 6,
-            backgroundColor: 'rgba(14, 16, 22, 0.85)',
-            border: `1px solid ${col}88`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
+        <OrnateSlotTile selected={isRarePlus(item.rarity)} size={34} accentBorder={col}>
           <UiIcon name={slotToUiIcon(item.slot)} size={17} color={col} />
-        </div>
+        </OrnateSlotTile>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div
             style={{
@@ -604,4 +514,4 @@ const BagGridCard: React.FC<{
       </div>
     </button>
   );
-};
+});

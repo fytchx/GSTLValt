@@ -2,6 +2,14 @@ import React, { useState } from 'react';
 import { resolveSpellIconPath } from '../data/iconCatalog';
 import { schoolColor, UITokens } from '../theme/tokens';
 import type { AbilityData, PlayerSnapshot } from '../types/game';
+import {
+  OrnateButton,
+  OrnateCloseButton,
+  OrnateDivider,
+  OrnateHeaderPlaque,
+  OrnateModalFrame,
+  OrnateSlotTile,
+} from './OrnateChrome';
 import { computeSpellTooltipMetrics, useLongPressHandlers, useTooltip } from './TooltipProvider';
 import { UiIcon } from './UiIcon';
 
@@ -40,73 +48,42 @@ export const PassivesOverlay: React.FC<PassivesOverlayProps> = ({
   const [selectedSlot, setSelectedSlot] = useState<number>(0);
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 8,
-        backgroundColor: 'rgba(13, 14, 19, 0.94)',
-        backdropFilter: 'blur(8px)',
-        border: `1.5px solid rgba(217, 153, 71, 0.55)`,
-        borderRadius: UITokens.RADIUS_LG,
-        padding: '12px',
-        color: UITokens.TEXT,
-        zIndex: 55,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-      }}
-    >
+    <OrnateModalFrame zIndex={55}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <UiIcon name="nav_powers" size={18} color={UITokens.ACCENT} />
-            <span style={{ fontSize: UITokens.FONT_TITLE, fontWeight: 800 }}>
-              {player.specName} · Powers
-            </span>
-          </div>
-          <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, marginTop: 2 }}>
-            Litany · {player.aspectPointLabel} ({player.charges}/{player.chargesMax})
-          </div>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+        <OrnateHeaderPlaque>
+          <UiIcon name="nav_powers" size={16} color={UITokens.ACCENT} />
+          <span
+            className="dstlv-display"
+            style={{
+              fontSize: 14,
+              fontWeight: 700,
+              color: UITokens.ACCENT,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {player.specName} Powers
+          </span>
+        </OrnateHeaderPlaque>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-          <button
-            type="button"
+          <OrnateButton
+            variant="secondary"
             onClick={onResetLoadout}
-            style={{
-              minHeight: UITokens.TOUCH_MIN,
-              padding: '0 10px',
-              backgroundColor: 'rgba(30, 32, 42, 0.85)',
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: 8,
-              color: UITokens.TEXT_MUTED,
-              fontSize: UITokens.FONT_SMALL,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            style={{ padding: '0 10px', fontSize: UITokens.FONT_SMALL }}
           >
-            Reset Slots
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Powers"
-            style={{
-              minWidth: UITokens.TOUCH_MIN,
-              minHeight: UITokens.TOUCH_MIN,
-              backgroundColor: 'rgba(37, 38, 47, 0.85)',
-              border: `1px solid ${UITokens.BORDER}`,
-              borderRadius: UITokens.RADIUS_SM,
-              color: UITokens.TEXT,
-              fontSize: 16,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            ✕
-          </button>
+            Reset
+          </OrnateButton>
+          <OrnateCloseButton onClick={onClose} ariaLabel="Close Powers" />
         </div>
       </div>
+
+      <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
+        Litany · {player.aspectPointLabel} ({player.charges}/{player.chargesMax})
+      </div>
+
+      <OrnateDivider />
 
       {/* 6 Active Hotbar Slot Selector */}
       <div
@@ -206,7 +183,7 @@ export const PassivesOverlay: React.FC<PassivesOverlayProps> = ({
           </ul>
         </div>
       </div>
-    </div>
+    </OrnateModalFrame>
   );
 };
 
@@ -216,7 +193,7 @@ const SpellCard: React.FC<{
   selectedSlot: number;
   onAssign: () => void;
   onInspect: (el: HTMLElement) => void;
-}> = ({ entry, player, selectedSlot, onAssign, onInspect }) => {
+}> = React.memo(({ entry, player, selectedSlot, onAssign, onInspect }) => {
   const { ability, unlocked, requirement, activeSlot, group } = entry;
   const sCol = schoolColor(ability.school);
   const metrics = computeSpellTooltipMetrics(ability, player, requirement);
@@ -248,19 +225,19 @@ const SpellCard: React.FC<{
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-          <img
-            src={resolveSpellIconPath(ability.spellId, ability.iconKind)}
-            alt={ability.name}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 8,
-              border: `1.5px solid ${sCol}`,
-              objectFit: 'cover',
-              filter: unlocked ? 'none' : 'grayscale(0.75)',
-              flexShrink: 0,
-            }}
-          />
+          <OrnateSlotTile selected={activeSlot !== null} size={42} accentBorder={sCol}>
+            <img
+              src={resolveSpellIconPath(ability.spellId, ability.iconKind)}
+              alt={ability.name}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 4,
+                objectFit: 'cover',
+                opacity: unlocked ? 1 : 0.45,
+              }}
+            />
+          </OrnateSlotTile>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: UITokens.FONT_BODY, fontWeight: 800, color: sCol }}>
               {ability.name}
@@ -347,4 +324,4 @@ const SpellCard: React.FC<{
       )}
     </div>
   );
-};
+});

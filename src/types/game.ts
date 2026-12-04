@@ -792,6 +792,7 @@ export interface EnemySnapshot {
   castLabel: string;
   castProgress: number;
   aggroed: boolean;
+  inCombat?: boolean;
   slowed: boolean;
   burning: boolean;
   debuffs: EnemyDebuffSummary[];
@@ -886,9 +887,15 @@ export interface ToastEntry {
 }
 
 export interface FastHudTelemetry {
+  hp: number;
+  maxHp: number;
+  absorbRemaining: number;
+  resource: number;
+  resourceMax: number;
+  rollingDps: number;
+  peakDps: number;
   isCasting: boolean;
   castProgress: number;
-  gcdFrac: number;
   swingFrac: number;
   hpPotionCdFrac: number;
   resPotionCdFrac: number;
@@ -898,6 +905,45 @@ export interface FastHudTelemetry {
   ultCooldownLeft: number;
   readyFlashSlots: number[];
   playerReadyFlash: number;
+}
+
+export interface RenderSnapshot {
+  player: {
+    x: number;
+    y: number;
+    facing: 1 | -1;
+    specId: string;
+    gearTier: number;
+    weaponKind: PlayerSnapshot['weaponKind'];
+    weaponHasShield: boolean;
+    dead: boolean;
+    hurtFlash: number;
+    anim: AnimState;
+    isCasting: boolean;
+    castProgress: number;
+    charges: number;
+    chargesMax: number;
+    aspectPointColor: string;
+    resource: number;
+    resourceMax: number;
+    readyFlash: number;
+    fullPulse: number;
+    absorbRemaining: number;
+    absorbMax: number;
+    absorbVisualStyle: 'frost_bubble' | 'arcane_ward' | null;
+    blazingTrailActive: boolean;
+  };
+  selectedTargetId: string | null;
+  cameraX: number;
+  shakeOffsetX: number;
+  shakeOffsetY: number;
+  shakeRot: number;
+  enemies: EnemySnapshot[];
+  projectiles: ProjectileSnapshot[];
+  zones: DamageZoneSnapshot[];
+  pickups: LootPickupSnapshot[];
+  damageNumbers: DamageNumberSnapshot[];
+  vfxBursts: VfxBurstSnapshot[];
 }
 
 export interface HudState {

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 44" width="280" height="44">
+  <defs>
+    <!-- Aged Gold Gradients -->
+    <linearGradient id="gold-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ebd088"/>
+      <stop offset="28%" stop-color="#c49a45"/>
+      <stop offset="72%" stop-color="#876321"/>
+      <stop offset="100%" stop-color="#45300b"/>
+    </linearGradient>
+    <linearGradient id="gold-h" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5e4312"/>
+      <stop offset="20%" stop-color="#c49a45"/>
+      <stop offset="50%" stop-color="#ebd088"/>
+      <stop offset="80%" stop-color="#c49a45"/>
+      <stop offset="100%" stop-color="#5e4312"/>
+    </linearGradient>
+    <linearGradient id="gold-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2da99"/>
+      <stop offset="38%" stop-color="#b88e3d"/>
+      <stop offset="76%" stop-color="#6e4f16"/>
+      <stop offset="100%" stop-color="#382607"/>
+    </linearGradient>
+    <linearGradient id="gold-glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff0bd"/>
+      <stop offset="42%" stop-color="#d9ad4e"/>
+      <stop offset="100%" stop-color="#7a5718"/>
+    </linearGradient>
+
+    <!-- Weathered Bronze Gradients -->
+    <linearGradient id="bronze-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bd9566"/>
+      <stop offset="32%" stop-color="#876138"/>
+      <stop offset="76%" stop-color="#52381c"/>
+      <stop offset="100%" stop-color="#291a0b"/>
+    </linearGradient>
+    <linearGradient id="bronze-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c9a273"/>
+      <stop offset="48%" stop-color="#7d5832"/>
+      <stop offset="100%" stop-color="#33200e"/>
+    </linearGradient>
+
+    <!-- Dark Iron & Charcoal Stone Gradients -->
+    <linearGradient id="iron-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#282a2f"/>
+      <stop offset="16%" stop-color="#1a1b1f"/>
+      <stop offset="86%" stop-color="#121316"/>
+      <stop offset="100%" stop-color="#090a0c"/>
+    </linearGradient>
+    <linearGradient id="iron-active" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3d3322"/>
+      <stop offset="30%" stop-color="#252119"/>
+      <stop offset="86%" stop-color="#161513"/>
+      <stop offset="100%" stop-color="#0e0d0b"/>
+    </linearGradient>
+    <radialGradient id="recess-bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#1c1d21" stop-opacity="0.96"/>
+      <stop offset="72%" stop-color="#111215" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#090a0c" stop-opacity="0.99"/>
+    </radialGradient>
+    <radialGradient id="amber-sheen" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#e8b84b" stop-opacity="0.22"/>
+      <stop offset="70%" stop-color="#8c6218" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle Carved Stone / Worn Leather Micro-Texture -->
+    <pattern id="stone-grain" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 8h16M8 0v16" stroke="#ffffff" stroke-opacity="0.018" stroke-width="0.5"/>
+      <path d="M2 2l2 2M12 10l2 2M4 13l1-1M13 3l-1 1" stroke="#000000" stroke-opacity="0.22" stroke-width="0.75"/>
+    </pattern>
+  </defs>
+  <polygon points="18,4 262,4 276,22 262,40 18,40 4,22" fill="#090a0c" stroke="#050507" stroke-width="1"/>
+  <polygon points="20,6 260,6 273,22 260,38 20,38 7,22" fill="url(#iron-v)"/>
+  <polygon points="20,6 260,6 273,22 260,38 20,38 7,22" fill="url(#stone-grain)"/>
+  <polygon points="23,9.5 257,9.5 267.5,22 257,34.5 23,34.5 12.5,22" fill="none" stroke="#664b19" stroke-width="0.8" stroke-opacity="0.75"/>
+  <polygon points="18,4 262,4 276,22 262,40 18,40 4,22" fill="none" stroke="url(#gold-v)" stroke-width="3"/>
+  <polygon points="18,4 262,4 276,22 262,40 18,40 4,22" fill="none" stroke="#ebd088" stroke-width="0.6" stroke-opacity="0.75"/>
+  <polygon points="1,22 14,13 21,22 14,31" fill="url(#gold-diag)" stroke="#1f1404" stroke-width="0.9"/>
+  <polygon points="7,22 13,18 17,22 13,26" fill="url(#gold-glow)" stroke="#1f1404" stroke-width="0.6"/>
+  <polygon points="279,22 266,13 259,22 266,31" fill="url(#gold-diag)" stroke="#1f1404" stroke-width="0.9"/>
+  <polygon points="273,22 267,18 263,22 267,26" fill="url(#gold-glow)" stroke="#1f1404" stroke-width="0.6"/>
+  <polygon points="140,1.5 152,4 140,6.5 128,4" fill="url(#gold-glow)" stroke="#1f1404" stroke-width="0.6"/>
+  <polygon points="140,37.5 152,40 140,42.5 128,40" fill="url(#gold-v)" stroke="#1f1404" stroke-width="0.6"/>
+</svg>

@@ -3,6 +3,13 @@ import { resolveSpellIconPath } from '../data/iconCatalog';
 import { TalentRegistry } from '../engine/registry';
 import { schoolColor, UITokens } from '../theme/tokens';
 import type { PlayerSnapshot, TalentNodeDef } from '../types/game';
+import {
+  OrnateCloseButton,
+  OrnateDivider,
+  OrnateHeaderPlaque,
+  OrnateModalFrame,
+  OrnateSlotTile,
+} from './OrnateChrome';
 import { UiIcon } from './UiIcon';
 
 interface SkillTreeOverlayProps {
@@ -28,53 +35,32 @@ export const SkillTreeOverlay: React.FC<SkillTreeOverlayProps> = ({
   const playerLevel = player.level ?? 1;
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 8,
-        backgroundColor: 'rgba(13, 14, 19, 0.94)',
-        backdropFilter: 'blur(8px)',
-        border: `1.5px solid rgba(217, 153, 71, 0.55)`,
-        borderRadius: UITokens.RADIUS_LG,
-        padding: '12px',
-        color: UITokens.TEXT,
-        zIndex: 55,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-      }}
-    >
+    <OrnateModalFrame zIndex={55}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <UiIcon name="nav_skilltree" size={18} color={UITokens.ACCENT} />
-            <span className="dstlv-display" style={{ fontSize: UITokens.FONT_TITLE, fontWeight: 700, color: UITokens.ACCENT }}>
-              {player.specName} · Skill Tree
-            </span>
-          </div>
-          <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED, marginTop: 2 }}>
-            Altar · Level {playerLevel} · {player.aspectPointLabel} ({player.charges}/{player.chargesMax})
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close Skill Tree"
-          style={{
-            minWidth: UITokens.TOUCH_MIN,
-            minHeight: UITokens.TOUCH_MIN,
-            backgroundColor: 'rgba(37, 38, 47, 0.85)',
-            border: `1px solid ${UITokens.BORDER}`,
-            borderRadius: UITokens.RADIUS_SM,
-            color: UITokens.TEXT,
-            fontSize: 16,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          ✕
-        </button>
+        <OrnateHeaderPlaque>
+          <UiIcon name="nav_skilltree" size={16} color={UITokens.ACCENT} />
+          <span
+            className="dstlv-display"
+            style={{
+              fontSize: UITokens.FONT_LG,
+              fontWeight: 700,
+              color: UITokens.ACCENT,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {player.specName} · Skill Tree
+          </span>
+        </OrnateHeaderPlaque>
+        <OrnateCloseButton onClick={onClose} ariaLabel="Close Skill Tree" />
       </div>
+
+      <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
+        Altar · Level {playerLevel} · {player.aspectPointLabel} ({player.charges}/{player.chargesMax})
+      </div>
+
+      <OrnateDivider />
 
       {/* Explicit Preview Banner per Wave 1 spec */}
       <div
@@ -144,18 +130,19 @@ export const SkillTreeOverlay: React.FC<SkillTreeOverlayProps> = ({
                         opacity: unlocked ? 1 : 0.65,
                       }}
                     >
-                      <img
-                        src={resolveSpellIconPath(node.iconSpellId, node.iconKind)}
-                        alt={node.title}
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 8,
-                          border: `1.5px solid ${unlocked ? accent : UITokens.BORDER}`,
-                          objectFit: 'cover',
-                          flexShrink: 0,
-                        }}
-                      />
+                      <OrnateSlotTile selected={active} size={42} accentBorder={unlocked ? accent : undefined}>
+                        <img
+                          src={resolveSpellIconPath(node.iconSpellId, node.iconKind)}
+                          alt={node.title}
+                          style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: 4,
+                            objectFit: 'cover',
+                            opacity: unlocked ? 1 : 0.45,
+                          }}
+                        />
+                      </OrnateSlotTile>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: UITokens.FONT_BODY, fontWeight: 700, color: unlocked ? UITokens.TEXT : UITokens.TEXT_MUTED }}>
                           {node.title}
@@ -195,6 +182,6 @@ export const SkillTreeOverlay: React.FC<SkillTreeOverlayProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </OrnateModalFrame>
   );
 };

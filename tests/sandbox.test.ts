@@ -346,4 +346,59 @@ runTest('Wave 1 features: talents registry, customLoadouts, salvageItem, deadzon
   assert.equal(sim.getHudState().player.isDead, false);
 });
 
+runTest('weapon swing speeds >1.0s, sword > staff hit damage, idle swing stability, inCombat tracking, and clearToasts', () => {
+  const sim = new GameSimulation(defaultSettings(), undefined, 0x2026);
+  sim.setSpec('guardian');
+  const guardSnap = sim.getHudState().player;
+  assert.ok(1 / Math.max(0.01, guardSnap.weaponAps) > 1.0, `Guardian swing interval should be >1.0s (got ${(1 / guardSnap.weaponAps).toFixed(2)}s)`);
+
+  // Move away from any enemy so out-of-range auto-attack stays idle (no 0.15s flicker)
+  for (const e of sim.enemies) {
+    e.x = 1400;
+  }
+  sim.px = 180;
+  for (let i = 0; i < 60; i++) {
+    sim.step(1 / 60);
+    assert.equal(sim.getFastHudTelemetry().swingFrac, 0, 'idle swing timer stays 0 when out of range');
+  }
+
+  // Idle enemy starts out of combat, then flips inCombat once damaged
+  const dummy = sim.enemies.find((e) => e.archetypeId === 'enemy_training_dummy')!;
+  const idleEnemySnap = sim.getRenderSnapshot().enemies.find((e) => e.id === dummy.id);
+  assert.equal(idleEnemySnap?.inCombat, false, 'untouched dummy should not be in combat');
+
+  // Equipping ItemRegistry weapons syncs weaponAps & ranged mode cleanly
+  sim.equipTemplateInSlot('item_rime_wand');
+  const wandSnap = sim.getHudState().player;
+  assert.equal(wandSnap.weaponName, 'Leyglass Wand');
+  assert.equal(wandSnap.weaponIsRanged, true);
+  assert.ok(1 / Math.max(0.01, wandSnap.weaponAps) > 1.0, 'Leyglass Wand swing interval >1.0s');
+
+  // Compare Guardian Ironroot Sword vs Fire Ember Staff baseline auto-attack hit damage
+  const simSword = new GameSimulation(defaultSettings(), undefined, 0x3030);
+  simSword.setSpec('guardian');
+  const dummySword = simSword.enemies.find((e) => e.archetypeId === 'enemy_training_dummy')!;
+  dummySword.x = simSword.px + 48;
+  dummySword.y = simSword.py;
+  for (let i = 0; i < 120; i++) simSword.step(1 / 60);
+  const swordDmg = simSword.getDpsMetrics().totalDamage;
+  const dummyCombatSnap = simSword.getRenderSnapshot().enemies.find((e) => e.id === dummySword.id);
+  assert.equal(dummyCombatSnap?.inCombat, true, 'damaged dummy enters active combat');
+
+  const simStaff = new GameSimulation(defaultSettings(), undefined, 0x3030);
+  simStaff.setSpec('fire');
+  const dummyStaff = simStaff.enemies.find((e) => e.archetypeId === 'enemy_training_dummy')!;
+  dummyStaff.x = simStaff.px + 48;
+  dummyStaff.y = simStaff.py;
+  for (let i = 0; i < 120; i++) simStaff.step(1 / 60);
+  const staffDmg = simStaff.getDpsMetrics().totalDamage;
+  assert.ok(swordDmg > staffDmg * 1.4, `Sword melee swing (${swordDmg.toFixed(1)}) should hit significantly harder than Staff (${staffDmg.toFixed(1)})`);
+
+  // Alerts queue supports clearToasts()
+  simSword.pushToast('info', 'Test Drop', 'Iron Relic', '#d99947');
+  assert.ok(simSword.getHudState().toasts.length >= 1);
+  simSword.clearToasts();
+  assert.equal(simSword.getHudState().toasts.length, 0);
+});
+
 console.log('ALL SANDBOX TESTS PASSED');

@@ -1,6 +1,13 @@
 import React from 'react';
 import { schoolColor, UITokens } from '../theme/tokens';
 import type { DeathRecapData } from '../types/game';
+import {
+  OrnateButton,
+  OrnateCloseButton,
+  OrnateDivider,
+  OrnateHeaderPlaque,
+  OrnateModalFrame,
+} from './OrnateChrome';
 import { UiIcon } from './UiIcon';
 
 interface DeathRecapOverlayProps {
@@ -15,55 +22,31 @@ export const DeathRecapOverlay: React.FC<DeathRecapOverlayProps> = ({
   onDismiss,
 }) => {
   return (
-    <div
+    <OrnateModalFrame
       role="dialog"
-      aria-label="Death Recap"
-      style={{
-        position: 'absolute',
-        inset: 12,
-        backgroundColor: 'rgba(13, 8, 11, 0.92)',
-        backdropFilter: 'blur(6px)',
-        border: `1.5px solid ${UITokens.DANGER}`,
-        borderRadius: UITokens.RADIUS_LG,
-        padding: '16px',
-        zIndex: 65,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        color: UITokens.TEXT,
-      }}
+      ariaLabel="Death Recap"
+      zIndex={65}
+      inset={12}
+      padding={16}
+      gap={12}
+      borderColor={UITokens.DANGER}
+      backgroundColor="#120b0e"
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <UiIcon name="skull" size={26} color={UITokens.DANGER} />
-          <div>
-            <div className="dstlv-display" style={{ fontSize: 22, fontWeight: 800, color: UITokens.DANGER }}>
-              FALLEN
-            </div>
-            <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
-              Death Recap · Survived {recap.survivedSec.toFixed(1)}s
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss Death Recap"
-          style={{
-            minWidth: 44,
-            minHeight: 44,
-            backgroundColor: 'rgba(37, 38, 47, 0.85)',
-            border: `1px solid ${UITokens.BORDER}`,
-            borderRadius: UITokens.RADIUS_SM,
-            color: UITokens.TEXT,
-            fontSize: 16,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          ✕
-        </button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <OrnateHeaderPlaque>
+          <UiIcon name="skull" size={20} color={UITokens.DANGER} />
+          <span className="dstlv-display" style={{ fontSize: 19, fontWeight: 800, color: UITokens.DANGER }}>
+            FALLEN
+          </span>
+        </OrnateHeaderPlaque>
+        <OrnateCloseButton onClick={onDismiss} ariaLabel="Dismiss Death Recap" />
       </div>
+
+      <div style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
+        Death Recap · Survived {recap.survivedSec.toFixed(1)}s
+      </div>
+
+      <OrnateDivider />
 
       {/* Killing Blow Highlight */}
       <div
@@ -144,28 +127,13 @@ export const DeathRecapOverlay: React.FC<DeathRecapOverlayProps> = ({
       </div>
 
       <div style={{ display: 'flex', gap: 10 }}>
-        <button
-          type="button"
-          className="dstlv-btn"
-          onClick={onRespawn}
-          style={{
-            flex: 1,
-            minHeight: 46,
-            borderColor: UITokens.ACCENT,
-            color: UITokens.ACCENT,
-          }}
-        >
+        <OrnateButton variant="primary" onClick={onRespawn} style={{ flex: 1, minHeight: 46 }}>
           Respawn Now
-        </button>
-        <button
-          type="button"
-          className="dstlv-btn"
-          onClick={onDismiss}
-          style={{ minHeight: 46, padding: '0 16px' }}
-        >
+        </OrnateButton>
+        <OrnateButton variant="secondary" onClick={onDismiss} style={{ minHeight: 46, padding: '0 16px' }}>
           Dismiss
-        </button>
+        </OrnateButton>
       </div>
-    </div>
+    </OrnateModalFrame>
   );
 };
