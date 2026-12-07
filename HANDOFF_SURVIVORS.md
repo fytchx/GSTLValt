@@ -32,6 +32,51 @@ survivors-like (Vampire Survivors style). Abilities AUTO-FIRE.
   converge without stacking, switching back).
 - Not yet: camera only follows X and the art is still side-view (chunk 3).
 
+## Done: chunk 3 (perf pass, 2-axis camera, prison floor)
+Perf findings (headless timing, Node):
+- Sim is cheap: one step is ~0.02-0.04 ms, snapshots ~0.01 ms, HUD state
+  ~0.05 ms. The sim is not the lag.
+- HUD React re-renders were already throttled (signature diff every 0.12 s).
+- So the cost is canvas drawing (and, on a phone, running `npm run dev`:
+  dev-mode React + unminified code + the dev server on the same device).
+Fixes applied:
+- Only the visible slice of the background is blitted (was the full
+  1536px arena every frame; the floor is 1536x1536 in top-down).
+- Enemies, projectiles and damage numbers outside the view are skipped.
+- Brazier glow is a cached sprite instead of 3 new radial gradients a frame.
+- Canvas context is opaque (`alpha: false`), cheaper to composite.
+- Perf overlay (Settings > perf overlay) now shows `sim ms` and `draw ms` per
+  frame, so we can see which side costs what on the phone.
+- For a fair FPS reading on the phone: `npm run build && npm run preview`.
+
+Camera and floor:
+- Top-down room is now 1536x1536 (`TOPDOWN_ARENA_W/H`, 48px walls).
+- `stepTopDownCamera` follows the player on X and Y, clamped so the view
+  never shows past the walls; `clampCameraAxis` centres the room if the view
+  is bigger. The renderer writes the visible world size into
+  `sim.topDownView` each frame. Auto-target's on-screen check uses both axes.
+- Procedural prison floor (stone flags, cracks, damp stains, drain grates,
+  brick wall ring) drawn once to an offscreen canvas. Enemies are y-sorted.
+- Jump button hidden in top-down; untouched in side-scroll.
+- Tap-to-target maps correctly with the Y camera.
+- Tests: +4 (camera clamp, camera follow, walls, on-screen both axes).
+
+## Chunk 4 plan: auto-fire for Guardian and Pyromancer
+- Add `autoCast` on the sim, on whenever `movementMode === 'topDown'`.
+- Each tick, walk the spec's ability slots in priority order; for each one off
+  cooldown with resource, pick a target with the existing `targetInRange`
+  (nearest on-screen enemy) and call `executeSpell`. Skip toggles/ults for now.
+- Facing follows the target when casting so melee cones and charges point the
+  right way; cast-time spells cast while moving (no movement lock) in top-down.
+- Guardian: auto attack + Shield Slam / Thunder-style AoE on cooldown, Charge
+  only when the nearest enemy is beyond melee range. Pyromancer: Fireball at
+  nearest, AoE when 3+ enemies within radius.
+- Hide the ability slot buttons and ult in top-down; keep cooldown pips as a
+  read-only strip.
+- Tests: in top-down with no input, enemies take damage within N seconds for
+  both specs; no ability fires with no enemies in view; side-scroll still
+  requires manual casts (parity test unchanged).
+
 ## Checks (all must stay green)
     npx tsc --noEmit
     npm test          # 5 suites

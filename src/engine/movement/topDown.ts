@@ -3,17 +3,60 @@
 import { stepAnim } from '../animator';
 import { clamp, moveToward } from '../combatMath';
 import type { InputState, InternalEnemy, PlayerState } from '../simulation';
-import { ENEMY_HALF_W, GROUND_Y, PLAYER_HALF_W, WALL_LEFT_X, WALL_RIGHT_X } from '../world';
+import { ENEMY_HALF_W, PLAYER_HALF_W } from '../world';
 
 export type MovementMode = 'sideScroll' | 'topDown';
 
+/** The top-down room: a square prison yard, 24 x 24 tiles of 64px. */
+export const TOPDOWN_ARENA_W = 1536;
+export const TOPDOWN_ARENA_H = 1536;
+/** Wall thickness drawn around the room; bodies stay inside it. */
+export const TOPDOWN_WALL = 48;
+
 /** Walkable rectangle. y is the body's feet, like the side-scroll model. */
 export const TOPDOWN_BOUNDS = {
-  minX: WALL_LEFT_X,
-  maxX: WALL_RIGHT_X,
-  minY: 112,
-  maxY: GROUND_Y,
+  minX: TOPDOWN_WALL,
+  maxX: TOPDOWN_ARENA_W - TOPDOWN_WALL,
+  minY: TOPDOWN_WALL + 40,
+  maxY: TOPDOWN_ARENA_H - TOPDOWN_WALL,
 };
+
+/**
+ * Clamp a camera centre on one axis so the view never shows past the room.
+ * When the view is larger than the room on that axis, the room is centred.
+ */
+export function clampCameraAxis(desired: number, viewSize: number, worldSize: number): number {
+  if (viewSize >= worldSize) return worldSize * 0.5;
+  return clamp(desired, viewSize * 0.5, worldSize - viewSize * 0.5);
+}
+
+/** One smoothed camera step toward the player on both axes, clamped to the room. */
+export function stepTopDownCamera(
+  cam: { x: number; y: number },
+  target: { x: number; y: number },
+  view: { w: number; h: number },
+  delta: number,
+): { x: number; y: number } {
+  const weight = 1 - Math.exp(-8.0 * delta);
+  return {
+    x: clampCameraAxis(cam.x + (target.x - cam.x) * weight, view.w, TOPDOWN_ARENA_W),
+    y: clampCameraAxis(cam.y + (target.y - cam.y) * weight, view.h, TOPDOWN_ARENA_H),
+  };
+}
+
+/** Is a world point inside the camera's view (with an inset)? */
+export function isOnScreenTopDown(
+  x: number,
+  y: number,
+  cam: { x: number; y: number },
+  view: { w: number; h: number },
+  inset = 24,
+): boolean {
+  return (
+    Math.abs(x - cam.x) <= view.w * 0.5 - inset &&
+    Math.abs(y - cam.y) <= view.h * 0.5 - inset
+  );
+}
 
 export const TD_ACCEL = 5200.0;
 export const TD_FRICTION = 6000.0;

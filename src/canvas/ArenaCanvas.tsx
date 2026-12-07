@@ -3,6 +3,7 @@ import { GEAR_SETS, GEAR_TIERS } from '../data/catalog';
 import { computeWeaponPoseTransform } from '../engine/animator';
 import { ARENA_HEIGHT, ARENA_WIDTH, VIEW_WIDTH } from '../engine/combatMath';
 import { rarityColor } from '../engine/loot';
+import { TOPDOWN_ARENA_H, TOPDOWN_ARENA_W, TOPDOWN_WALL } from '../engine/movement/topDown';
 import { GameSimulation, GROUND_Y, PLATFORMS } from '../engine/simulation';
 import { UITokens } from '../theme/tokens';
 import type { AnimState, DensityLevel, EnemySnapshot, PlayerSnapshot } from '../types/game';
@@ -627,6 +628,134 @@ function drawTrainingDummy(
   ctx.restore();
 }
 
+/**
+ * Top-down prison floor, drawn once to an offscreen canvas: worn stone flags
+ * with grout, cracks, drain grates and stains, ringed by a dark brick wall.
+ * Seeded so it looks the same every load.
+ */
+function buildPrisonFloor(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = TOPDOWN_ARENA_W;
+  c.height = TOPDOWN_ARENA_H;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  let seed = 1337;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const T = 64;
+  ctx.fillStyle = '#17181c';
+  ctx.fillRect(0, 0, c.width, c.height);
+  for (let ty = 0; ty < c.height / T; ty++) {
+    for (let tx = 0; tx < c.width / T; tx++) {
+      const x = tx * T;
+      const y = ty * T;
+      const shade = 34 + Math.floor(rnd() * 14);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 1}, ${shade + 5})`;
+      ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
+      // bevel: light top-left, dark bottom-right
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillRect(x + 2, y + 2, T - 4, 3);
+      ctx.fillRect(x + 2, y + 2, 3, T - 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(x + 2, y + T - 5, T - 4, 3);
+      ctx.fillRect(x + T - 5, y + 2, 3, T - 4);
+      // speckle
+      for (let k = 0; k < 6; k++) {
+        ctx.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.04)';
+        ctx.fillRect(x + 4 + rnd() * (T - 10), y + 4 + rnd() * (T - 10), 2, 2);
+      }
+      const roll = rnd();
+      if (roll < 0.12) {
+        // crack
+        ctx.strokeStyle = 'rgba(8,8,10,0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        let cx = x + 8 + rnd() * 20;
+        let cy = y + 8 + rnd() * 20;
+        ctx.moveTo(cx, cy);
+        for (let k = 0; k < 4; k++) {
+          cx += 6 + rnd() * 8;
+          cy += (rnd() - 0.3) * 12;
+          ctx.lineTo(Math.min(cx, x + T - 6), Math.min(Math.max(cy, y + 4), y + T - 6));
+        }
+        ctx.stroke();
+      } else if (roll < 0.17) {
+        // dark stain / damp patch
+        ctx.fillStyle = 'rgba(20, 30, 22, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(x + T / 2, y + T / 2, 14 + rnd() * 12, 9 + rnd() * 8, rnd() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  // Drain grates in a loose grid
+  for (let gy = 4; gy < c.height / T - 2; gy += 7) {
+    for (let gx = 4; gx < c.width / T - 2; gx += 7) {
+      const x = gx * T + 12;
+      const y = gy * T + 12;
+      ctx.fillStyle = '#0c0d10';
+      ctx.fillRect(x, y, 40, 40);
+      ctx.strokeStyle = '#4a4d55';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, 40, 40);
+      ctx.lineWidth = 2;
+      for (let b = 1; b < 5; b++) {
+        ctx.beginPath();
+        ctx.moveTo(x + b * 8, y + 2);
+        ctx.lineTo(x + b * 8, y + 38);
+        ctx.stroke();
+      }
+    }
+  }
+  // Walls: dark brick ring with a lit inner lip
+  const W = TOPDOWN_WALL;
+  ctx.fillStyle = '#0b0c0f';
+  ctx.fillRect(0, 0, c.width, W);
+  ctx.fillRect(0, c.height - W, c.width, W);
+  ctx.fillRect(0, 0, W, c.height);
+  ctx.fillRect(c.width - W, 0, W, c.height);
+  ctx.fillStyle = '#25262c';
+  for (let x = 0; x < c.width; x += 32) {
+    for (let row = 0; row < 3; row++) {
+      const off = row % 2 ? 16 : 0;
+      ctx.fillRect(x + off + 1, row * 16 + 1, 30, 14);
+      ctx.fillRect(x + off + 1, c.height - W + row * 16 + 1, 30, 14);
+    }
+  }
+  for (let y = 0; y < c.height; y += 32) {
+    for (let col = 0; col < 3; col++) {
+      const off = col % 2 ? 16 : 0;
+      ctx.fillRect(col * 16 + 1, y + off + 1, 14, 30);
+      ctx.fillRect(c.width - W + col * 16 + 1, y + off + 1, 14, 30);
+    }
+  }
+  ctx.strokeStyle = 'rgba(158, 107, 255, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(W - 1, W - 1, c.width - 2 * W + 2, c.height - 2 * W + 2);
+  // Inner shadow along the walls
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(W, W, c.width - 2 * W, 18);
+  ctx.fillRect(W, W, 12, c.height - 2 * W);
+  return c;
+}
+
+/** Soft brazier glow, rendered once instead of a new gradient per frame. */
+function buildGlowSprite(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 96;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+  const g = ctx.createRadialGradient(48, 48, 4, 48, 48, 48);
+  g.addColorStop(0, 'rgba(255, 192, 96, 0.32)');
+  g.addColorStop(1, 'rgba(255, 120, 40, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 96, 96);
+  return c;
+}
+
 export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
   ({ simRef, effectsQuality = 'normal', onTargetTap }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -634,6 +763,8 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
     const gearImagesRef = useRef<GearImages>({});
     const arenaAssetsRef = useRef<ArenaAssetImages | null>(null);
     const offscreenArenaRef = useRef<HTMLCanvasElement | null>(null);
+    const prisonFloorRef = useRef<HTMLCanvasElement | null>(null);
+    const glowSpriteRef = useRef<HTMLCanvasElement | null>(null);
     const qualityRef = useRef<DensityLevel>(effectsQuality);
     qualityRef.current = effectsQuality;
 
@@ -723,7 +854,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
       syncBackingSizeRef.current = syncBackingSize;
 
       const render = () => {
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) return;
 
         const snap = simRef.current.getRenderSnapshot();
@@ -732,56 +863,109 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
         const cssW = cameraInfoRef.current.cssW;
         const cssH = cameraInfoRef.current.cssH;
         const viewScale = cssW / VIEW_WIDTH;
-        const worldOffsetY = cssH - ARENA_HEIGHT * viewScale;
-        const camOffsetX = VIEW_WIDTH * 0.5 - snap.cameraX + snap.shakeOffsetX;
-
-        cameraInfoRef.current.viewScale = viewScale;
-        cameraInfoRef.current.worldOffsetY = worldOffsetY;
-        cameraInfoRef.current.camOffsetX = camOffsetX;
+        const q = qualityRef.current;
+        const topDown = snap.movementMode === 'topDown';
+        // Visible world rectangle (used for culling in both modes).
+        let viewLeft: number;
+        let viewRight: number;
+        let viewTop: number;
+        let viewBottom: number;
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        // Cached vaulted dark cavern ceiling gradient covers full viewport
-        let gradCache = vaultGradCacheRef.current;
-        if (!gradCache || gradCache.cssH !== cssH || Math.abs(gradCache.worldOffsetY - worldOffsetY) > 0.5) {
-          const grad = ctx.createLinearGradient(0, 0, 0, Math.max(48, worldOffsetY + 60));
-          grad.addColorStop(0, '#090a0f');
-          grad.addColorStop(0.7, '#11131a');
-          grad.addColorStop(1, '#14161c');
-          gradCache = { grad, cssH, worldOffsetY };
-          vaultGradCacheRef.current = gradCache;
-        }
-        ctx.fillStyle = gradCache.grad;
-        ctx.fillRect(0, 0, cssW, cssH);
+        if (topDown) {
+          const viewH = cssH / viewScale;
+          const sim = simRef.current;
+          if (sim.topDownView.w !== VIEW_WIDTH || Math.abs(sim.topDownView.h - viewH) > 0.5) {
+            sim.topDownView = { w: VIEW_WIDTH, h: viewH };
+          }
+          const camOffsetX = VIEW_WIDTH * 0.5 - snap.cameraX + snap.shakeOffsetX;
+          const camOffsetY = viewH * 0.5 - snap.cameraY + snap.shakeOffsetY;
+          cameraInfoRef.current.viewScale = viewScale;
+          cameraInfoRef.current.worldOffsetY = camOffsetY * viewScale;
+          cameraInfoRef.current.camOffsetX = camOffsetX;
 
-        ctx.save();
-        ctx.translate(0, worldOffsetY);
-        ctx.scale(viewScale, viewScale);
+          ctx.fillStyle = '#07080a';
+          ctx.fillRect(0, 0, cssW, cssH);
 
-        ctx.translate(VIEW_WIDTH * 0.5, ARENA_HEIGHT * 0.5);
-        ctx.rotate(snap.shakeRot);
-        ctx.translate(-VIEW_WIDTH * 0.5 + camOffsetX, -ARENA_HEIGHT * 0.5 + snap.shakeOffsetY);
+          ctx.save();
+          ctx.scale(viewScale, viewScale);
+          ctx.translate(VIEW_WIDTH * 0.5, viewH * 0.5);
+          ctx.rotate(snap.shakeRot);
+          ctx.translate(-VIEW_WIDTH * 0.5 + camOffsetX, -viewH * 0.5 + camOffsetY);
 
-        if (offscreenArenaRef.current) {
-          ctx.drawImage(offscreenArenaRef.current, 0, 0);
-        }
+          viewLeft = snap.cameraX - VIEW_WIDTH * 0.5 - 64;
+          viewRight = snap.cameraX + VIEW_WIDTH * 0.5 + 64;
+          viewTop = snap.cameraY - viewH * 0.5 - 64;
+          viewBottom = snap.cameraY + viewH * 0.5 + 160;
 
-        const q = qualityRef.current;
-        if (q !== 'low') {
-          const flicker = 0.78 + Math.sin(nowSec * 9.5) * 0.16;
-          for (const bx of [118, 768, 1418]) {
+          if (!prisonFloorRef.current) prisonFloorRef.current = buildPrisonFloor();
+          const floor = prisonFloorRef.current;
+          // Blit only the visible slice of the floor.
+          const sx = Math.max(0, Math.floor(viewLeft));
+          const sy = Math.max(0, Math.floor(viewTop));
+          const sw = Math.min(floor.width, Math.ceil(viewRight)) - sx;
+          const sh = Math.min(floor.height, Math.ceil(viewBottom)) - sy;
+          if (sw > 0 && sh > 0) ctx.drawImage(floor, sx, sy, sw, sh, sx, sy, sw, sh);
+        } else {
+          const worldOffsetY = cssH - ARENA_HEIGHT * viewScale;
+          const camOffsetX = VIEW_WIDTH * 0.5 - snap.cameraX + snap.shakeOffsetX;
+
+          cameraInfoRef.current.viewScale = viewScale;
+          cameraInfoRef.current.worldOffsetY = worldOffsetY;
+          cameraInfoRef.current.camOffsetX = camOffsetX;
+
+          // Cached vaulted dark cavern ceiling gradient covers full viewport
+          let gradCache = vaultGradCacheRef.current;
+          if (!gradCache || gradCache.cssH !== cssH || Math.abs(gradCache.worldOffsetY - worldOffsetY) > 0.5) {
+            const grad = ctx.createLinearGradient(0, 0, 0, Math.max(48, worldOffsetY + 60));
+            grad.addColorStop(0, '#090a0f');
+            grad.addColorStop(0.7, '#11131a');
+            grad.addColorStop(1, '#14161c');
+            gradCache = { grad, cssH, worldOffsetY };
+            vaultGradCacheRef.current = gradCache;
+          }
+          ctx.fillStyle = gradCache.grad;
+          ctx.fillRect(0, 0, cssW, cssH);
+
+          ctx.save();
+          ctx.translate(0, worldOffsetY);
+          ctx.scale(viewScale, viewScale);
+
+          ctx.translate(VIEW_WIDTH * 0.5, ARENA_HEIGHT * 0.5);
+          ctx.rotate(snap.shakeRot);
+          ctx.translate(-VIEW_WIDTH * 0.5 + camOffsetX, -ARENA_HEIGHT * 0.5 + snap.shakeOffsetY);
+
+          viewLeft = snap.cameraX - VIEW_WIDTH * 0.5 - 64;
+          viewRight = snap.cameraX + VIEW_WIDTH * 0.5 + 64;
+          viewTop = -Infinity;
+          viewBottom = Infinity;
+
+          if (offscreenArenaRef.current) {
+            // Blit only the visible slice of the arena instead of all 1536px.
+            const src = offscreenArenaRef.current;
+            const sx = Math.max(0, Math.floor(viewLeft));
+            const sw = Math.min(src.width, Math.ceil(viewRight)) - sx;
+            if (sw > 0) ctx.drawImage(src, sx, 0, sw, src.height, sx, 0, sw, src.height);
+          }
+
+          if (q !== 'low') {
+            if (!glowSpriteRef.current) glowSpriteRef.current = buildGlowSprite();
+            const glow = glowSpriteRef.current;
+            const flicker = 0.78 + Math.sin(nowSec * 9.5) * 0.16;
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            const glow = ctx.createRadialGradient(bx, GROUND_Y - 62, 4, bx, GROUND_Y - 62, 42 * flicker);
-            glow.addColorStop(0, `rgba(255, 192, 96, ${0.32 * flicker})`);
-            glow.addColorStop(1, 'rgba(255, 120, 40, 0)');
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(bx, GROUND_Y - 62, 42 * flicker, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.globalAlpha = Math.min(1, flicker / 0.78);
+            for (const bx of [118, 768, 1418]) {
+              if (bx < viewLeft - 50 || bx > viewRight + 50) continue;
+              const r = 42 * flicker;
+              ctx.drawImage(glow, bx - r, GROUND_Y - 62 - r, r * 2, r * 2);
+            }
             ctx.restore();
           }
         }
+        const inView = (x: number, y: number) =>
+          x >= viewLeft && x <= viewRight && y >= viewTop && y <= viewBottom;
 
         // Ground damage zones
         for (const z of snap.zones) {
@@ -804,7 +988,10 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
         }
 
         // Enemies: minimal clutter (only small health bar when actively in combat)
-        for (const e of snap.enemies) {
+        const enemiesToDraw = topDown
+          ? snap.enemies.filter((e) => inView(e.x, e.y)).sort((a, b) => a.y - b.y)
+          : snap.enemies.filter((e) => inView(e.x, e.y));
+        for (const e of enemiesToDraw) {
           const isSelected = snap.selectedTargetId === e.id;
           if (e.kind === 'dummy') {
             drawTrainingDummy(
@@ -1002,6 +1189,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
 
         // Projectiles
         for (const proj of snap.projectiles) {
+          if (!inView(proj.x, proj.y)) continue;
           ctx.save();
           ctx.translate(proj.x, proj.y);
           ctx.beginPath();
@@ -1086,6 +1274,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(
 
         // Styled Damage Numbers (normal / crit / dot / heal / absorb)
         for (const d of snap.damageNumbers) {
+          if (!inView(d.x, d.y)) continue;
           ctx.save();
           ctx.translate(d.x, d.y);
           ctx.scale(d.scale, d.scale);

@@ -7,6 +7,10 @@ interface PerfOverlayProps {
   liveVfx: number;
   entities: number;
   hudRendersPerSec: number;
+  /** Average sim step time per frame (ms). */
+  simMs?: number;
+  /** Average canvas render time per frame (ms). */
+  renderMs?: number;
 }
 
 export const PerfOverlay: React.FC<PerfOverlayProps> = ({
@@ -15,6 +19,8 @@ export const PerfOverlay: React.FC<PerfOverlayProps> = ({
   liveVfx,
   entities,
   hudRendersPerSec,
+  simMs = 0,
+  renderMs = 0,
 }) => {
   return (
     <div
@@ -39,6 +45,9 @@ export const PerfOverlay: React.FC<PerfOverlayProps> = ({
       </div>
       <div className="dstlv-mono" style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
         {frameMs.toFixed(1)} ms
+      </div>
+      <div className="dstlv-mono" style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
+        sim {simMs.toFixed(2)} · draw {renderMs.toFixed(2)}
       </div>
       <div className="dstlv-mono" style={{ fontSize: UITokens.FONT_SMALL, color: UITokens.TEXT_MUTED }}>
         {liveVfx} fx · {entities} ent

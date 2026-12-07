@@ -935,6 +935,9 @@ export interface RenderSnapshot {
   };
   selectedTargetId: string | null;
   cameraX: number;
+  /** Camera centre Y in world units (top-down mode only). */
+  cameraY: number;
+  movementMode: 'sideScroll' | 'topDown';
   shakeOffsetX: number;
   shakeOffsetY: number;
   shakeRot: number;

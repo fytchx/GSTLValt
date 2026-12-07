@@ -117,7 +117,9 @@ import {
   chargeLandingTopDown,
   chaseEnemyTopDown,
   clampToBounds,
+  isOnScreenTopDown,
   moveEnemyTopDown,
+  stepTopDownCamera,
   separateEnemies,
   stepTopDownPlayer,
   type MovementMode,
@@ -513,6 +515,12 @@ export class GameSimulation {
 
   // Camera & Feedback
   public cameraX = 360;
+  public cameraY = 416;
+  /**
+   * Visible world size in top-down mode. The renderer writes this every frame
+   * from the canvas size; the defaults fit a 9:16 phone at 720 world units wide.
+   */
+  public topDownView = { w: VIEW_WIDTH, h: 1280 };
   private shakeAmp = 0;
   private shakeSpan = 0;
   private shakeLeft = 0;
@@ -613,6 +621,8 @@ export class GameSimulation {
     },
     selectedTargetId: null,
     cameraX: 0,
+    cameraY: 0,
+    movementMode: 'sideScroll',
     shakeOffsetX: 0,
     shakeOffsetY: 0,
     shakeRot: 0,
@@ -2281,7 +2291,7 @@ export class GameSimulation {
   private doInterrupt(spell: SpellDef): void {
     const candidates = this.enemiesInRadius(this.p.x, this.p.y, spell.rangeTiles * TILE);
     const best = candidates.find(
-      (e) => isOnScreen(e.x, e.y, this.cameraX) && e.castLeft > 0,
+      (e) => this.onScreen(e.x, e.y) && e.castLeft > 0,
     );
     if (best) {
       this.interruptEnemyCast(best);
@@ -2318,7 +2328,7 @@ export class GameSimulation {
     let bestDist = Infinity;
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (!isOnScreen(e.x, e.y, this.cameraX)) continue;
+      if (!this.onScreen(e.x, e.y)) continue;
       const dx = e.x - fromX;
       const dy = e.y - fromY;
       if (facingFilter !== 0 && Math.sign(dx) !== facingFilter && Math.abs(dx) > 24) {
@@ -2917,6 +2927,10 @@ export class GameSimulation {
       const p = clampToBounds(pl.x, pl.y, PLAYER_HALF_W);
       pl.x = p.x;
       pl.y = p.y;
+      // Snap the camera so it doesn't swoop in from the side-view position.
+      const c = stepTopDownCamera({ x: pl.x, y: pl.y - 40 }, { x: pl.x, y: pl.y - 40 }, this.topDownView, 1);
+      this.cameraX = c.x;
+      this.cameraY = c.y;
     } else {
       pl.y = GROUND_Y;
     }
@@ -3718,7 +3732,27 @@ export class GameSimulation {
     }
   }
 
+  /** On-screen test used by auto-targeting; top-down checks both axes. */
+  private onScreen(x: number, y: number): boolean {
+    if (this.movementMode === 'topDown') {
+      return isOnScreenTopDown(x, y, { x: this.cameraX, y: this.cameraY }, this.topDownView);
+    }
+    return isOnScreen(x, y, this.cameraX);
+  }
+
   private stepCamera(delta: number): void {
+    if (this.movementMode === 'topDown') {
+      const c = stepTopDownCamera(
+        { x: this.cameraX, y: this.cameraY },
+        { x: this.p.x, y: this.p.y - 40 },
+        this.topDownView,
+        delta,
+      );
+      this.cameraX = c.x;
+      this.cameraY = c.y;
+      this.stepShake(delta);
+      return;
+    }
     const desired = this.p.x + this.p.facing * 64;
     const weight = 1 - Math.exp(-8.0 * delta);
     this.cameraX = clamp(
@@ -3726,7 +3760,10 @@ export class GameSimulation {
       VIEW_WIDTH * 0.5,
       ARENA_WIDTH - VIEW_WIDTH * 0.5,
     );
+    this.stepShake(delta);
+  }
 
+  private stepShake(delta: number): void {
     if (this.shakeLeft <= 0) {
       this.shakeOffsetX = 0;
       this.shakeOffsetY = 0;
@@ -4220,6 +4257,8 @@ export class GameSimulation {
 
     snap.selectedTargetId = this.selectedTargetId;
     snap.cameraX = this.cameraX;
+    snap.cameraY = this.cameraY;
+    snap.movementMode = this.movementMode;
     snap.shakeOffsetX = this.shakeOffsetX;
     snap.shakeOffsetY = this.shakeOffsetY;
     snap.shakeRot = this.shakeRot;

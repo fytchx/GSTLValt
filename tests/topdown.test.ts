@@ -89,3 +89,61 @@ runTest('switching back to side-scroll puts the player on the ground', () => {
   for (let i = 0; i < 10; i++) sim.fixedTick();
   assert.equal(sim.movementMode, 'sideScroll');
 });
+
+// --- Chunk 3: two-axis camera -----------------------------------------------
+import {
+  TOPDOWN_ARENA_H,
+  TOPDOWN_ARENA_W,
+  clampCameraAxis,
+  isOnScreenTopDown,
+  stepTopDownCamera,
+} from '../src/engine/movement/topDown';
+
+runTest('camera axis clamps to the room and centres when the view is bigger', () => {
+  assert.equal(clampCameraAxis(0, 720, 1536), 360);
+  assert.equal(clampCameraAxis(5000, 720, 1536), 1536 - 360);
+  assert.equal(clampCameraAxis(800, 720, 1536), 800);
+  assert.equal(clampCameraAxis(100, 2000, 1536), 768, 'view larger than room centres it');
+});
+
+runTest('top-down camera follows the player on both axes', () => {
+  const sim = makeSim();
+  sim.topDownView = { w: 720, h: 1000 };
+  sim.setMovementMode('sideScroll');
+  sim.setMovementMode('topDown');
+  const x0 = sim.cameraX;
+  const y0 = sim.cameraY;
+  sim.input.controlActive = true;
+  sim.input.controlAxisX = 0;
+  sim.input.controlAxisY = -1; // walk up
+  for (let i = 0; i < 90; i++) sim.fixedTick();
+  assert.ok(sim.cameraY < y0 - 100, `camera moved up (${y0.toFixed(0)} -> ${sim.cameraY.toFixed(0)})`);
+  sim.input.controlAxisX = 1;
+  sim.input.controlAxisY = 0;
+  for (let i = 0; i < 90; i++) sim.fixedTick();
+  assert.ok(sim.cameraX > x0 + 100, `camera moved right (${x0.toFixed(0)} -> ${sim.cameraX.toFixed(0)})`);
+  const snap = sim.getRenderSnapshot() as any;
+  assert.equal(snap.movementMode, 'topDown');
+  assert.equal(snap.cameraY, sim.cameraY);
+});
+
+runTest('top-down camera never shows past the walls', () => {
+  const view = { w: 720, h: 1000 };
+  let cam = { x: 768, y: 768 };
+  for (const target of [
+    { x: -500, y: -500 },
+    { x: 5000, y: 5000 },
+  ]) {
+    for (let i = 0; i < 300; i++) cam = stepTopDownCamera(cam, target, view, 1 / 60);
+    assert.ok(cam.x - view.w / 2 >= 0 && cam.x + view.w / 2 <= TOPDOWN_ARENA_W, 'x within room');
+    assert.ok(cam.y - view.h / 2 >= 0 && cam.y + view.h / 2 <= TOPDOWN_ARENA_H, 'y within room');
+  }
+});
+
+runTest('on-screen test uses both axes in top-down', () => {
+  const cam = { x: 768, y: 768 };
+  const view = { w: 720, h: 1000 };
+  assert.ok(isOnScreenTopDown(768, 768, cam, view));
+  assert.ok(!isOnScreenTopDown(768, 768 + 600, cam, view), 'below the view');
+  assert.ok(!isOnScreenTopDown(768 + 400, 768, cam, view), 'right of the view');
+});

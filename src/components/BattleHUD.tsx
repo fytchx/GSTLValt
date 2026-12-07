@@ -106,7 +106,8 @@ const BattleHUDInner: React.FC = () => {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [seenToastNonce, setSeenToastNonce] = useState(() => hud.toastNonce);
   const [flashSlot, setFlashSlot] = useState<number | null>(null);
-  const [perf, setPerf] = useState({ fps: 60, frameMs: 16.7, hudRendersPerSec: 0 });
+  const [perf, setPerf] = useState({ fps: 60, frameMs: 16.7, hudRendersPerSec: 0, simMs: 0, renderMs: 0 });
+  const [movementMode, setMovementModeState] = useState(() => safeSimRef.current.movementMode);
 
   const renderCountRef = useRef(0);
   renderCountRef.current += 1;
@@ -265,6 +266,8 @@ const BattleHUDInner: React.FC = () => {
     let hudSyncAccum = 0;
     let perfTimer = 0;
     let smoothedMs = 16.7;
+    let simMsAcc = 0;
+    let renderMsAcc = 0;
     let lastRenderCounter = renderCountRef.current;
 
     const applyFastDom = (fast: FastHudTelemetry) => {
@@ -392,13 +395,18 @@ const BattleHUDInner: React.FC = () => {
 
         const paused = settingsRef.current.pause_in_menus && anyPopupOpenRef.current;
         if (!paused) {
+          const t0 = performance.now();
           safeSimRef.current.step(dt);
+          const t1 = performance.now();
+          simMsAcc += t1 - t0;
           const events = safeSimRef.current.drainSimEvents();
           for (const ev of events) {
             if (ev.type === 'cue') cueBus.play(ev.cue);
           }
           applyFastDom(safeSimRef.current.getFastHudTelemetry());
+          const t2 = performance.now();
           arenaRef.current?.renderFrame();
+          renderMsAcc += performance.now() - t2;
           hudSyncAccum += dt;
           if (hudSyncAccum >= 0.12) {
             hudSyncAccum = 0;
@@ -416,7 +424,11 @@ const BattleHUDInner: React.FC = () => {
             fps: Math.round(frameCount / perfTimer),
             frameMs: smoothedMs,
             hudRendersPerSec: Math.round(renders / perfTimer),
+            simMs: simMsAcc / Math.max(frameCount, 1),
+            renderMs: renderMsAcc / Math.max(frameCount, 1),
           });
+          simMsAcc = 0;
+          renderMsAcc = 0;
           frameCount = 0;
           perfTimer = 0;
         }
@@ -483,6 +495,7 @@ const BattleHUDInner: React.FC = () => {
         openPanel('dev');
       } else if (!e.repeat && key === 'v') {
         sim.setMovementMode(sim.movementMode === 'topDown' ? 'sideScroll' : 'topDown');
+        setMovementModeState(sim.movementMode);
         sim.showToast(sim.movementMode === 'topDown' ? 'Top-down mode' : 'Side-scroll mode');
         refreshHud();
       } else if (e.key === 'Escape') {
@@ -789,6 +802,8 @@ const BattleHUDInner: React.FC = () => {
             liveVfx={hud.liveVfxCount}
             entities={hud.entityCount}
             hudRendersPerSec={perf.hudRendersPerSec}
+            simMs={perf.simMs}
+            renderMs={perf.renderMs}
           />
         )}
 
@@ -1532,7 +1547,7 @@ const BattleHUDInner: React.FC = () => {
               )}
             </div>
 
-            {settings.jump_button && (
+            {settings.jump_button && movementMode !== 'topDown' && (
               <button
                 type="button"
                 aria-label="Jump"
