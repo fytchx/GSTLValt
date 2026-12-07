@@ -86,6 +86,10 @@ const BattleHUDInner: React.FC = () => {
     });
     sim.hydrateSaveState(loadSaveState());
     sim.setSaveCallback(() => persistSaveState(sim.exportSaveState()));
+    // Survivors pivot preview: open the game with ?mode=topdown (V toggles in-game).
+    if (typeof window !== 'undefined' && /[?&]mode=topdown\b/i.test(window.location.search)) {
+      sim.setMovementMode('topDown');
+    }
     simRef.current = sim;
   }
   const safeSimRef = simRef as React.MutableRefObject<GameSimulation>;
@@ -438,6 +442,7 @@ const BattleHUDInner: React.FC = () => {
       if (key === 'a' || e.key === 'ArrowLeft') sim.input.keyboardLeft = true;
       else if (key === 'd' || e.key === 'ArrowRight') sim.input.keyboardRight = true;
       else if (key === 'w' || e.key === 'ArrowUp' || e.code === 'Space') {
+        if (e.code !== 'Space') sim.input.keyboardUp = true;
         if (!e.repeat) sim.triggerJumpPress();
         sim.input.keyboardJumpHeld = true;
         if (e.code === 'Space') e.preventDefault();
@@ -476,6 +481,10 @@ const BattleHUDInner: React.FC = () => {
         settingsRef.current.tuning_panel
       ) {
         openPanel('dev');
+      } else if (!e.repeat && key === 'v') {
+        sim.setMovementMode(sim.movementMode === 'topDown' ? 'sideScroll' : 'topDown');
+        sim.showToast(sim.movementMode === 'topDown' ? 'Top-down mode' : 'Side-scroll mode');
+        refreshHud();
       } else if (e.key === 'Escape') {
         closeAllPanels();
       }
@@ -487,6 +496,7 @@ const BattleHUDInner: React.FC = () => {
       if (key === 'a' || e.key === 'ArrowLeft') sim.input.keyboardLeft = false;
       else if (key === 'd' || e.key === 'ArrowRight') sim.input.keyboardRight = false;
       else if (key === 'w' || e.key === 'ArrowUp' || e.code === 'Space') {
+        if (e.code !== 'Space') sim.input.keyboardUp = false;
         sim.input.keyboardJumpHeld = false;
       } else if (key === 's' || e.key === 'ArrowDown') {
         sim.input.keyboardDownHeld = false;
@@ -1486,7 +1496,17 @@ const BattleHUDInner: React.FC = () => {
                   haptics={settings.haptics}
                   onChange={(ev, active) => {
                     const sim = safeSimRef.current;
-                    sim.input.controlAxisX = ev.axisX;
+                    if (sim.movementMode === 'topDown') {
+                      // Full speed once the stick passes full_speed_at, in any direction.
+                      const len = Math.hypot(ev.rawX, ev.rawY);
+                      const k =
+                        len > 0 ? Math.min(1, len / Math.max(settings.full_speed_at, 0.001)) / len : 0;
+                      sim.input.controlAxisX = ev.rawX * k;
+                      sim.input.controlAxisY = ev.rawY * k;
+                    } else {
+                      sim.input.controlAxisX = ev.axisX;
+                      sim.input.controlAxisY = 0;
+                    }
                     sim.input.controlActive = active;
                     sim.input.controlDigital = Math.abs(ev.axisX) >= 0.999;
                     sim.input.controlJumpHeld = ev.jumpHeld;

@@ -94,42 +94,67 @@ import {
   SpellRegistry,
   spellToAbilityData,
 } from './registry';
+import {
+  chaseEnemy,
+  CLIMB_REACH,
+  ENEMY_ACCEL,
+  ENEMY_GRAVITY,
+  HOP_BOOST,
+  hopEnemy,
+  KEYBOARD_FRICTION,
+  MAX_JUMP_HEIGHT,
+  moveBody,
+  PAD_FRICTION,
+  patrolEnemy,
+  settleEnemyHop,
+  stepSideScrollPlayer,
+  surfaceYUnder,
+  walkEnemy,
+  type BodyMoveResult,
+} from './movement/sideScroll';
+import {
+  brakeEnemy,
+  chargeLandingTopDown,
+  chaseEnemyTopDown,
+  clampToBounds,
+  moveEnemyTopDown,
+  separateEnemies,
+  stepTopDownPlayer,
+  type MovementMode,
+} from './movement/topDown';
 import { SeededRng } from './rng';
+import {
+  DEFAULT_CHAMBER,
+  ENEMY_HALF_W,
+  GROUND_Y,
+  PLATFORMS,
+  PLAYER_HALF_W,
+  SPAWN_MARKERS,
+  WALL_LEFT_X,
+  WALL_RIGHT_X,
+  type PlatformDef,
+  type SpawnMarkerDef,
+} from './world';
 import { applyStatPipeline } from './statPipeline';
 
-export type PlatformDef = ChamberPlatformDef;
-export type SpawnMarkerDef = ChamberMarkerDef;
-
-const DEFAULT_CHAMBER = ChamberRegistry.vestibule;
-export const GROUND_Y = DEFAULT_CHAMBER.groundY;
-export const WALL_LEFT_X = DEFAULT_CHAMBER.wallLeftX;
-export const WALL_RIGHT_X = DEFAULT_CHAMBER.wallRightX;
-export const PLATFORMS: PlatformDef[] = DEFAULT_CHAMBER.platforms.map((p) => ({ ...p }));
-export const SPAWN_MARKERS: SpawnMarkerDef[] = DEFAULT_CHAMBER.spawnMarkers.map((m) => ({ ...m }));
+export {
+  DEFAULT_CHAMBER,
+  ENEMY_HALF_W,
+  GROUND_Y,
+  PLATFORMS,
+  PLAYER_HALF_W,
+  SPAWN_MARKERS,
+  WALL_LEFT_X,
+  WALL_RIGHT_X,
+} from './world';
+export type { PlatformDef, SpawnMarkerDef } from './world';
 
 export const FIXED_DT = 1 / 60;
-export const PLAYER_HALF_W = 18;
-export const ENEMY_HALF_W = 17;
 
 const SLOT_COUNT = 6;
 const GCD_BASE = 1.5;
 const OUT_OF_COMBAT_TIME = 5.0;
 const RESPAWN_TIME = 15.0;
-const JUMP_BUFFER_TIME = 0.1;
-const COYOTE_TIME = 0.1;
-const DROP_THROUGH_TIME = 0.2;
-const DROP_NUDGE = 2.0;
-const PAD_ACCEL = 6000.0;
-const PAD_FRICTION = 6000.0;
-const KEYBOARD_ACCEL = 4000.0;
-const KEYBOARD_FRICTION = 4000.0;
-
-const ENEMY_GRAVITY = 1900.0;
-const MAX_JUMP_HEIGHT = 160.0;
-const ENEMY_ACCEL = 1600.0;
-const HOP_BOOST = 1.6;
-const CLIMB_REACH = 146.0;
-const HOP_FAILS_BEFORE_REST = 2;
 
 const SCHOOL_HEX: Record<string, string> = {
   Physical: '#d9dbe6',
@@ -159,6 +184,8 @@ function vfxHex(school: string): string {
 
 export interface InputState {
   controlAxisX: number;
+  /** Vertical stick intent in [-1, 1], +1 = down the screen. Top-down mode only. */
+  controlAxisY: number;
   controlActive: boolean;
   controlDigital: boolean;
   controlJumpHeld: boolean;
@@ -166,6 +193,8 @@ export interface InputState {
   keyboardRight: boolean;
   keyboardJumpHeld: boolean;
   keyboardDownHeld: boolean;
+  /** W / ArrowUp held. Top-down mode only (side-scroll reads jump instead). */
+  keyboardUp: boolean;
   buttonJumpHeld: boolean;
 }
 
@@ -203,7 +232,7 @@ interface ActiveEnemyDot {
   school: string;
 }
 
-interface PlayerState {
+export interface PlayerState {
   id: string;
   x: number;
   y: number;
@@ -289,7 +318,7 @@ interface PlayerState {
   gold: number;
 }
 
-interface InternalEnemy {
+export interface InternalEnemy {
   id: string;
   archetypeId: string;
   kind: 'dummy' | 'melee' | 'ranged' | 'archer' | 'brute' | 'imp';
@@ -442,6 +471,7 @@ export class GameSimulation {
   public settings: SettingsState;
   public input: InputState = {
     controlAxisX: 0,
+    controlAxisY: 0,
     controlActive: false,
     controlDigital: false,
     controlJumpHeld: false,
@@ -449,8 +479,12 @@ export class GameSimulation {
     keyboardRight: false,
     keyboardJumpHeld: false,
     keyboardDownHeld: false,
+    keyboardUp: false,
     buttonJumpHeld: false,
   };
+
+  /** 'sideScroll' is the original game; 'topDown' is the survivors pivot. */
+  public movementMode: MovementMode = 'sideScroll';
 
   public players = new Map<string, PlayerState>();
   public localPlayerId = 'player_1';
@@ -2221,22 +2255,11 @@ export class GameSimulation {
   }
 
   private surfaceYUnder(x: number, y: number): number {
-    let bestY = Infinity;
-    if (y <= GROUND_Y + 10 && GROUND_Y >= y - 12 && GROUND_Y <= y + 120) {
-      bestY = GROUND_Y;
-    }
-    for (const plat of PLATFORMS) {
-      const top = plat.y - plat.height * 0.5;
-      const left = plat.x - plat.width * 0.5;
-      const right = plat.x + plat.width * 0.5;
-      if (x >= left && x <= right && top >= y - 12 && top <= y + 120) {
-        if (top < bestY) bestY = top;
-      }
-    }
-    return bestY;
+    return surfaceYUnder(x, y);
   }
 
   private chargeLanding(target: InternalEnemy): { x: number; y: number } {
+    if (this.movementMode === 'topDown') return chargeLandingTopDown(this.p, target);
     const surfaceY = this.surfaceYUnder(target.x, target.y);
     if (!Number.isFinite(surfaceY)) return { x: target.x, y: target.y };
     const side = this.p.x > target.x ? 1 : -1;
@@ -2883,125 +2906,58 @@ export class GameSimulation {
     }
   }
 
-  private stepPlayerPhysics(delta: number): void {
+  public setMovementMode(mode: MovementMode): void {
+    if (mode === this.movementMode) return;
+    this.movementMode = mode;
     const pl = this.p;
-    if (pl.dashLeft > 0) {
-      pl.dashLeft -= delta;
-      pl.vx = pl.facing * pl.dashSpeed;
-      pl.vy = 0;
-      const moved = this.moveBody(
-        pl.x,
-        pl.y,
-        pl.vx,
-        pl.vy,
-        PLAYER_HALF_W,
+    pl.vx = 0;
+    pl.vy = 0;
+    pl.onFloor = true;
+    if (mode === 'topDown') {
+      const p = clampToBounds(pl.x, pl.y, PLAYER_HALF_W);
+      pl.x = p.x;
+      pl.y = p.y;
+    } else {
+      pl.y = GROUND_Y;
+    }
+    for (const e of this.enemies) {
+      e.vx = 0;
+      e.vy = 0;
+      if (mode === 'sideScroll') {
+        e.y = Math.min(e.y, GROUND_Y);
+        e.onFloor = false;
+      }
+    }
+  }
+
+  private stepPlayerPhysics(delta: number): void {
+    if (this.movementMode === 'topDown') {
+      stepTopDownPlayer(
+        this.p,
+        this.input,
+        {
+          getRunSpeed: () => this.effectiveRunSpeed(),
+          baseRunSpeed: this.baseRunSpeed,
+          dashTarget: this.pendingCharge
+            ? { x: this.pendingCharge.landingX, y: this.pendingCharge.landingY }
+            : null,
+        },
         delta,
-        pl.dropThroughActive,
       );
-      pl.x = moved.x;
-      pl.y = moved.y;
-      pl.onFloor = moved.onFloor;
-      stepAnim(pl.anim, delta, pl.vx, pl.vy, pl.onFloor, pl.facing, this.baseRunSpeed);
       return;
     }
-
-    const kbAxis = (this.input.keyboardRight ? 1 : 0) - (this.input.keyboardLeft ? 1 : 0);
-    const axis =
-      this.input.controlActive && Math.abs(this.input.controlAxisX) > 0.001
-        ? this.input.controlAxisX
-        : kbAxis;
-    const digital = this.input.controlActive && this.input.controlDigital;
-    const accel = digital ? PAD_ACCEL : KEYBOARD_ACCEL;
-    const friction = digital ? PAD_FRICTION : KEYBOARD_FRICTION;
-
-    const runSpeed = this.effectiveRunSpeed();
-    if (pl.movementLocked) {
-      pl.vx = moveToward(pl.vx, 0, friction * 1.6 * delta);
-    } else if (Math.abs(axis) > 0.01) {
-      pl.vx = moveToward(pl.vx, axis * runSpeed, accel * delta);
-      pl.facing = axis > 0 ? 1 : -1;
-    } else if (pl.onFloor) {
-      pl.vx = moveToward(pl.vx, 0, PAD_FRICTION * delta);
-    } else {
-      pl.vx = moveToward(pl.vx, 0, KEYBOARD_FRICTION * 0.25 * delta);
-    }
-
-    if (!pl.onFloor) {
-      pl.vy += this.gravity * delta;
-    }
-
-    if (pl.onFloor && pl.vy >= 0) {
-      pl.coyote = COYOTE_TIME;
-      pl.jumping = false;
-    } else {
-      pl.coyote = Math.max(0, pl.coyote - delta);
-    }
-
-    if (pl.jumpPressed) {
-      pl.jumpBuffer = JUMP_BUFFER_TIME;
-      pl.jumpPressed = false;
-    }
-    pl.jumpBuffer = Math.max(0, pl.jumpBuffer - delta);
-
-    if (pl.jumpBuffer > 0 && pl.coyote > 0 && !pl.movementLocked) {
-      pl.vy = this.jumpVelocity;
-      pl.jumpBuffer = 0;
-      pl.coyote = 0;
-      pl.jumping = true;
-      pl.onFloor = false;
-    }
-
-    const jumpHeld =
-      this.input.controlJumpHeld || this.input.keyboardJumpHeld || this.input.buttonJumpHeld;
-    if (pl.jumping && !jumpHeld) {
-      if (pl.vy >= 0) {
-        pl.jumping = false;
-      } else {
-        const floorSpeed = Math.abs(this.jumpVelocity) * Math.sqrt(this.jumpCutMinHeight);
-        if (pl.vy < -floorSpeed) {
-          pl.vy = -floorSpeed;
-        }
-      }
-    }
-
-    const downHeld = this.input.keyboardDownHeld || pl.dropPressed;
-    pl.dropPressed = false;
-    if (downHeld) {
-      if (!pl.dropLatch && pl.onFloor && !pl.dropThroughActive && pl.y < GROUND_Y - 4) {
-        pl.dropLatch = true;
-        pl.dropThroughActive = true;
-        pl.dropTimer = DROP_THROUGH_TIME;
-        pl.y += DROP_NUDGE;
-        pl.vy = Math.max(pl.vy, 40);
-        pl.onFloor = false;
-      }
-    } else {
-      pl.dropLatch = false;
-    }
-
-    if (pl.dropThroughActive) {
-      pl.dropTimer -= delta;
-      if (pl.dropTimer <= 0) {
-        pl.dropThroughActive = false;
-      }
-    }
-
-    const moved = this.moveBody(
-      pl.x,
-      pl.y,
-      pl.vx,
-      pl.vy,
-      PLAYER_HALF_W,
+    stepSideScrollPlayer(
+      this.p,
+      this.input,
+      {
+        gravity: this.gravity,
+        jumpVelocity: this.jumpVelocity,
+        jumpCutMinHeight: this.jumpCutMinHeight,
+        baseRunSpeed: this.baseRunSpeed,
+        getRunSpeed: () => this.effectiveRunSpeed(),
+      },
       delta,
-      pl.dropThroughActive,
     );
-    pl.x = moved.x;
-    pl.y = moved.y;
-    pl.vx = moved.vx;
-    pl.vy = moved.vy;
-    pl.onFloor = moved.onFloor;
-
-    stepAnim(pl.anim, delta, pl.vx, pl.vy, pl.onFloor, pl.facing, runSpeed);
   }
 
   private moveBody(
@@ -3012,43 +2968,8 @@ export class GameSimulation {
     halfW: number,
     delta: number,
     ignoreOneWay: boolean,
-  ): { x: number; y: number; vx: number; vy: number; onFloor: boolean } {
-    let nx = x + vx * delta;
-    let ny = y + vy * delta;
-    let nvx = vx;
-    let nvy = vy;
-    let onFloor = false;
-
-    if (nx < WALL_LEFT_X + halfW) {
-      nx = WALL_LEFT_X + halfW;
-      nvx = 0;
-    } else if (nx > WALL_RIGHT_X - halfW) {
-      nx = WALL_RIGHT_X - halfW;
-      nvx = 0;
-    }
-
-    if (ny >= GROUND_Y) {
-      ny = GROUND_Y;
-      nvy = 0;
-      onFloor = true;
-    }
-
-    if (!ignoreOneWay && nvy >= 0) {
-      for (const plat of PLATFORMS) {
-        const top = plat.y - plat.height * 0.5;
-        const left = plat.x - plat.width * 0.5;
-        const right = plat.x + plat.width * 0.5;
-        if (nx + halfW > left && nx - halfW < right) {
-          if (y <= top + 8 && ny >= top) {
-            ny = top;
-            nvy = 0;
-            onFloor = true;
-          }
-        }
-      }
-    }
-
-    return { x: nx, y: ny, vx: nvx, vy: nvy, onFloor };
+  ): BodyMoveResult {
+    return moveBody(x, y, vx, vy, halfW, delta, ignoreOneWay);
   }
 
   private stepCombat(delta: number): void {
@@ -3363,9 +3284,11 @@ export class GameSimulation {
         continue;
       }
 
+      const topDown = this.movementMode === 'topDown';
       if (e.castLeft > 0) {
         e.castLeft = Math.max(0, e.castLeft - delta);
-        e.vx = moveToward(e.vx, 0, ENEMY_ACCEL * delta);
+        if (topDown) brakeEnemy(e, delta);
+        else e.vx = moveToward(e.vx, 0, ENEMY_ACCEL * delta);
         setCastProgressAnim(e.anim, e.castTotal > 0 ? clamp(1 - e.castLeft / e.castTotal, 0, 1) : 0);
         if (e.castLeft <= 0) {
           this.resolveEnemyCast(e);
@@ -3374,6 +3297,12 @@ export class GameSimulation {
         e.noticeLeft = Math.max(0, e.noticeLeft - delta);
         e.attackWait = Math.max(0, e.attackWait - delta);
         this.thinkEnemy(e, delta);
+      }
+
+      if (topDown) {
+        moveEnemyTopDown(e, delta);
+        stepAnim(e.anim, delta, Math.hypot(e.vx, e.vy), 0, true, e.facing, e.moveSpeed || 120);
+        continue;
       }
 
       if (e.dropLeft > 0) e.dropLeft -= delta;
@@ -3388,6 +3317,7 @@ export class GameSimulation {
 
       stepAnim(e.anim, delta, e.vx, e.vy, e.onFloor, e.facing, e.moveSpeed || 120);
     }
+    if (this.movementMode === 'topDown') separateEnemies(this.enemies);
   }
 
   private effectiveEnemySpeed(e: InternalEnemy): number {
@@ -3396,6 +3326,10 @@ export class GameSimulation {
   }
 
   private thinkEnemy(e: InternalEnemy, delta: number): void {
+    if (this.movementMode === 'topDown') {
+      this.thinkEnemyTopDown(e, delta);
+      return;
+    }
     const pl = this.p;
     const dist = Math.hypot(pl.x - e.x, pl.y - e.y);
     const canAct = !pl.dead;
@@ -3496,6 +3430,27 @@ export class GameSimulation {
     }
   }
 
+  /** Survivors rules: every enemy knows where you are and comes for you. */
+  private thinkEnemyTopDown(e: InternalEnemy, delta: number): void {
+    const pl = this.p;
+    if (pl.dead) {
+      brakeEnemy(e, delta);
+      return;
+    }
+    if (!e.aggroed) {
+      this.spotPlayer(e);
+      e.aggroed = true;
+    }
+    const dist = Math.hypot(pl.x - e.x, pl.y - e.y);
+    if (dist <= e.attackRange && e.attackWait <= 0 && e.noticeLeft <= 0) {
+      brakeEnemy(e, delta);
+      this.beginEnemyCast(e, e.castLabel, e.castTime);
+      return;
+    }
+    const ranged = e.behavior === 'ranged_kiter' || e.behavior === 'ledge_sniper';
+    chaseEnemyTopDown(e, pl, delta, this.effectiveEnemySpeed(e), ranged);
+  }
+
   private spotPlayer(e: InternalEnemy): void {
     if (e.spotted) return;
     e.spotted = true;
@@ -3571,119 +3526,23 @@ export class GameSimulation {
   }
 
   private walkEnemy(e: InternalEnemy, dir: number, delta: number, speed: number): void {
-    e.vx = moveToward(e.vx, dir * speed, ENEMY_ACCEL * delta);
-    if (Math.abs(dir) > 0.01) e.facing = dir > 0 ? 1 : -1;
+    walkEnemy(e, dir, delta, speed);
   }
 
   private patrolEnemy(e: InternalEnemy, delta: number): void {
-    const speed = e.patrolSpeed * (e.slows.length > 0 ? 0.7 : 1);
-    const offset = e.x - e.homeX;
-    if (offset >= e.patrolRange) e.patrolDir = -1;
-    else if (offset <= -e.patrolRange) e.patrolDir = 1;
-    this.walkEnemy(e, e.patrolDir, delta, speed);
+    patrolEnemy(e, delta);
   }
 
   private chaseEnemy(e: InternalEnemy, delta: number, effSpeed: number): void {
-    const pl = this.p;
-    const dx = pl.x - e.x;
-    if (!e.onFloor && e.hopDir !== 0) {
-      e.hopDir = dx > 0 ? 1 : -1;
-      e.vx = e.hopDir * effSpeed * HOP_BOOST;
-      e.facing = e.hopDir > 0 ? 1 : -1;
-      return;
-    }
-    e.hopDir = 0;
-    const rise = e.y - pl.y;
-    if (rise < -70 && Math.abs(dx) < 50 && e.onFloor && e.y < GROUND_Y - 4) {
-      e.dropLeft = 0.22;
-      e.y += 2;
-      e.onFloor = false;
-      return;
-    }
-    let goalX = pl.x;
-    if (rise > 40) {
-      if (rise <= CLIMB_REACH) {
-        this.walkEnemy(e, Math.sign(dx), delta, effSpeed);
-        if (this.withinHopReach(e, rise, effSpeed)) {
-          this.hopEnemy(e, rise, Math.sign(dx));
-        }
-        return;
-      }
-      const step = this.pickStepLedge(e);
-      if (step) {
-        goalX = step.x;
-        const halfW = step.width * 0.5;
-        const stepUp = e.y - (step.y - step.height * 0.5);
-        if (Math.abs(goalX - e.x) < halfW - 24) {
-          this.hopEnemy(e, stepUp, Math.sign(pl.x - e.x));
-          return;
-        }
-      }
-    }
-    this.walkEnemy(e, Math.sign(goalX - e.x), delta, effSpeed);
-  }
-
-  private withinHopReach(e: InternalEnemy, rise: number, effSpeed: number): boolean {
-    const pl = this.p;
-    const ledge = PLATFORMS.find((p) => {
-      const top = p.y - p.height * 0.5;
-      return Math.abs(top - pl.y) <= 8 && Math.abs(p.x - pl.x) <= p.width * 0.5;
-    });
-    if (!ledge) return Math.abs(pl.x - e.x) < 200;
-    const edgeGap = Math.max(0, Math.abs(ledge.x - e.x) - ledge.width * 0.5);
-    const launch = Math.sqrt(2 * ENEMY_GRAVITY * clamp(rise + 20, 40, MAX_JUMP_HEIGHT));
-    const airtime =
-      (launch + Math.sqrt(Math.max(0, launch * launch - 2 * ENEMY_GRAVITY * rise))) /
-      ENEMY_GRAVITY;
-    return edgeGap <= effSpeed * HOP_BOOST * airtime - 14;
+    chaseEnemy(e, this.p, delta, effSpeed);
   }
 
   private hopEnemy(e: InternalEnemy, height: number, dir: number): void {
-    if (e.hopRest > 0 || e.hopWait > 0 || !e.onFloor) return;
-    e.vy = -Math.sqrt(2 * ENEMY_GRAVITY * clamp(height + 20, 40, MAX_JUMP_HEIGHT));
-    e.onFloor = false;
-    e.hopDir = dir >= 0 ? 1 : -1;
-    e.hopWait = 0.5;
-    e.hopAirborne = true;
-    e.hopLeftGround = false;
-    e.hopStartY = e.y;
+    hopEnemy(e, height, dir);
   }
 
   private settleEnemyHop(e: InternalEnemy): void {
-    if (!e.hopAirborne) return;
-    if (!e.onFloor) {
-      e.hopLeftGround = true;
-      return;
-    }
-    if (!e.hopLeftGround) return;
-    e.hopAirborne = false;
-    if (e.y < e.hopStartY - 8) {
-      e.hopFails = 0;
-      return;
-    }
-    e.hopFails += 1;
-    if (e.hopFails >= HOP_FAILS_BEFORE_REST) {
-      e.hopFails = 0;
-      e.hopRest = Math.max(e.hopRestTime, 0);
-    }
-  }
-
-  private pickStepLedge(e: InternalEnemy): PlatformDef | null {
-    const pl = this.p;
-    let best: PlatformDef | null = null;
-    let bestGap = Infinity;
-    for (const p of PLATFORMS) {
-      const top = p.y - p.height * 0.5;
-      const stepUp = e.y - top;
-      if (stepUp < 30 || stepUp > CLIMB_REACH) continue;
-      if (top < pl.y - 8) continue;
-      const gap = Math.abs(top - pl.y);
-      if (gap < bestGap) {
-        bestGap = gap;
-        best = p;
-      }
-    }
-    return best;
+    settleEnemyHop(e);
   }
 
   private stepProjectiles(delta: number): void {
