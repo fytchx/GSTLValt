@@ -1,0 +1,257 @@
+// Survivors meta-progression: gear rarity stat counts, salvage, enhancement,
+// stat aggregation (gear + Skill Tree), enhancers in the sim, rewards, saves.
+import assert from 'node:assert/strict';
+import {
+  CLASSES,
+  ENHANCERS,
+  ENHANCE_COST,
+  GEAR_SLOTS,
+  MAX_PLUS,
+  RARITIES,
+  RARITY,
+  TALENT_TREES,
+  type GearStat,
+} from '../src/survivors/data/index';
+import { enhance, enhanceCost, generateGear, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
+import { canRankUp, equippedItems, loadSave, migrate, newSave, writeSave, SAVE_KEY, type KV } from '../src/survivors/engine/persistence';
+import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
+import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
+
+function runTest(name: string, fn: () => void): void {
+  fn();
+  console.log(`PASS ${name}`);
+}
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+class MemStore implements KV {
+  m = new Map<string, string>();
+  getItem(k: string) {
+    return this.m.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.m.set(k, v);
+  }
+}
+
+runTest('exact stat count per rarity (1/2/3/4/5), distinct stats, enhancer only on Legendary', () => {
+  const rand = seeded(1);
+  let n = 0;
+  for (const rarity of RARITIES) {
+    for (const slot of GEAR_SLOTS) {
+      for (let k = 0; k < 50; k++) {
+        const it = generateGear(`t${n++}`, rand, { rarity, slot });
+        assert.equal(it.stats.length, RARITY[rarity].stats, `${rarity} ${slot}`);
+        assert.equal(new Set(it.stats.map((s) => s.stat)).size, it.stats.length, 'distinct');
+        assert.equal(!!it.enhancer, rarity === 'legendary');
+        for (const s of it.stats) assert.ok(s.value > 0);
+        if (RARITIES.indexOf(rarity) < 2) for (const s of it.stats) assert.ok(['haste', 'mastery', 'crit', 'defense'].includes(s.stat), 'secondary stats only Rare+');
+      }
+    }
+  }
+  assert.deepEqual(RARITIES.map((r) => RARITY[r].stats), [1, 2, 3, 4, 5]);
+});
+
+runTest('Legendary enhancer matches the requested class', () => {
+  const rand = seeded(2);
+  for (const classId of ['warrior', 'mage'] as const) {
+    for (let k = 0; k < 30; k++) {
+      const it = generateGear(`l${k}`, rand, { rarity: 'legendary', classId });
+      assert.equal(ENHANCERS[it.enhancer!].classId, classId);
+    }
+  }
+});
+
+runTest('rarity roll respects weights; caches never give Common', () => {
+  const rand = seeded(3);
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < 5000; i++) {
+    const r = rollRarity(rand);
+    counts[r] = (counts[r] ?? 0) + 1;
+  }
+  assert.ok((counts.common ?? 0) > (counts.legendary ?? 0) * 5);
+  for (let i = 0; i < 500; i++) assert.notEqual(rollRarity(rand, true), 'common');
+});
+
+runTest('salvage yields 5/12/25/50/100 Scrap (+half of enhance Scrap)', () => {
+  const rand = seeded(4);
+  assert.deepEqual(RARITIES.map((r) => salvageValue(generateGear('s', rand, { rarity: r }))), [5, 12, 25, 50, 100]);
+  const it = generateGear('s2', rand, { rarity: 'rare' });
+  it.plus = 2;
+  assert.equal(salvageValue(it), 25 + Math.floor((10 + 25) / 2));
+});
+
+runTest('enhancement +0..+5 costs the curve, needs both currencies, caps at +5', () => {
+  assert.deepEqual(ENHANCE_COST, [
+    { gold: 50, scrap: 10 }, { gold: 120, scrap: 25 }, { gold: 250, scrap: 50 }, { gold: 450, scrap: 90 }, { gold: 800, scrap: 150 },
+  ]);
+  const it = generateGear('e', seeded(5), { rarity: 'epic' });
+  let w = { gold: 49, scrap: 999 };
+  assert.equal(enhance(it, w), null, 'not enough gold');
+  w = { gold: 5000, scrap: 5 };
+  assert.equal(enhance(it, w), null, 'not enough scrap');
+  w = { gold: 5000, scrap: 1000 };
+  for (let i = 0; i < MAX_PLUS; i++) w = enhance(it, w)!;
+  assert.equal(it.plus, 5);
+  assert.deepEqual(w, { gold: 5000 - 1670, scrap: 1000 - 325 });
+  assert.equal(enhanceCost(it), null);
+  assert.equal(enhance(it, w), null);
+  assert.ok(Math.abs(enhancedValue(0.1, 5) - 0.15) < 1e-9, '+10% per rank');
+});
+
+runTest('statCalc aggregates class base + gear (with +) + Skill Tree', () => {
+  const g1 = { id: 'a', slot: 'weapon' as const, rarity: 'uncommon' as const, name: 'x', plus: 2, stats: [{ stat: 'haste' as GearStat, value: 0.05 }, { stat: 'crit' as GearStat, value: 0.02 }] };
+  const g2 = { id: 'b', slot: 'armor' as const, rarity: 'rare' as const, name: 'y', plus: 0, stats: [{ stat: 'haste' as GearStat, value: 0.03 }, { stat: 'maxHp' as GearStat, value: 12 }, { stat: 'defense' as GearStat, value: 0.04 }] };
+  const gb = gearBonus([g1, g2, null]);
+  assert.ok(Math.abs((gb.haste ?? 0) - (0.05 * 1.2 + 0.03)) < 1e-9);
+  const tb = talentBonus('warrior', { might: 3, tempo: 2, keystone: 1, skin: 9 /* clamped to 3 */ });
+  assert.ok(Math.abs((tb.damage ?? 0) - 0.12) < 1e-9);
+  assert.ok(Math.abs((tb.haste ?? 0) - 0.08) < 1e-9);
+  assert.ok(Math.abs((tb.defense ?? 0) - 0.09) < 1e-9);
+  assert.equal(tb.rerolls, 1);
+  const rs = computeRunStats(CLASSES.warrior, gb, tb);
+  assert.equal(rs.maxHp, 240 + 12);
+  assert.ok(Math.abs(rs.haste - (0.06 + 0.03 + 0.08)) < 1e-9);
+  assert.ok(Math.abs(rs.defense - (0.18 + 0.04 + 0.09)) < 1e-9);
+  assert.ok(Math.abs(rs.crit - (0.08 + 0.024)) < 1e-9);
+  assert.ok(Math.abs(rs.synergyMul - 1.15) < 1e-9);
+  assert.equal(rs.rerolls, 1);
+  // the sim honours them
+  const sim = new SurvivorsSim({ classId: 'warrior', bonuses: [gb, tb], rerollTokens: 2 });
+  assert.equal(sim.maxHp, 252);
+  assert.equal(sim.rerolls, 3);
+});
+
+runTest('Haste really shortens cooldowns in the sim', () => {
+  const count = (haste: number) => {
+    const sim = new SurvivorsSim({ classId: 'warrior', seed: 1, bonuses: [{ haste }] });
+    sim.hp = sim.maxHp = 1e9;
+    for (let i = 0; i < 8; i++) sim.spawnEnemy('thrall', sim.px + 40, sim.py + i * 4).hp = 1e6;
+    for (let i = 0; i < 60 * 10; i++) sim.step();
+    return sim.stats.damageDealt;
+  };
+  assert.ok(count(0.5) > count(0) * 1.3);
+});
+
+runTest('Skill Tree tier gates and costs', () => {
+  const s = newSave();
+  s.talentEssence = 100;
+  const tree = TALENT_TREES.warrior;
+  const t2 = tree.find((n) => n.tier === 2)!;
+  const t1 = tree.find((n) => n.tier === 1)!;
+  assert.equal(canRankUp(s, 'warrior', t2), false, 'tier 2 locked at 0 points');
+  s.talents.warrior[t1.id] = 3;
+  assert.equal(canRankUp(s, 'warrior', t2), true);
+  assert.equal(canRankUp(s, 'warrior', t1), false, 'max rank');
+  for (const cls of ['warrior', 'mage'] as const) {
+    assert.equal(TALENT_TREES[cls].length, 9);
+    assert.equal(TALENT_TREES[cls].filter((n) => n.keystone).length, 1);
+  }
+});
+
+runTest('enhancers: only the matching class activates; each does something', () => {
+  const leg = (enhancer: string) => ({ id: enhancer, slot: 'relic' as const, rarity: 'legendary' as const, name: 'L', plus: 0, stats: [], enhancer });
+  assert.deepEqual(activeEnhancers([leg('rimeblink'), leg('ironBastion')], 'mage'), ['rimeblink']);
+
+  // Rimeblink: foes at the destination get hit
+  const m = new SurvivorsSim({ classId: 'mage', enhancers: ['rimeblink'] });
+  const far = m.spawnEnemy('thrall', m.px + 190, m.py);
+  m.input.mx = 1;
+  m.input.dash = true;
+  m.step();
+  assert.ok(far.hp < far.maxHp && far.chill > 0);
+
+  // Iron Bastion: getting hit claps nearby foes
+  const w = new SurvivorsSim({ classId: 'warrior', enhancers: ['ironBastion'] });
+  w.abilities.length = 0;
+  const near = w.spawnEnemy('thrall', w.px + 10, w.py);
+  near.hp = near.maxHp = 1e6;
+  w.step();
+  w.step();
+  assert.ok(near.hp < 1e6, 'bastion clap');
+
+  // Juggernaut's Wake: charge leaves fissures
+  const j = new SurvivorsSim({ classId: 'warrior', enhancers: ['juggernautsWake'] });
+  j.input.mx = 1;
+  j.input.dash = true;
+  for (let i = 0; i < 6; i++) j.step();
+  assert.ok(j.zones.some((z) => z.kind === 'fissure'));
+
+  // Ley-Conduit: more output than without
+  const dmg = (enh: string[]) => {
+    const s = new SurvivorsSim({ classId: 'mage', seed: 4, enhancers: enh });
+    s.hp = s.maxHp = 1e9;
+    for (let i = 0; i < 12; i++) s.spawnEnemy('thrall', s.px + 60 + i * 3, s.py).hp = 1e6;
+    for (const e of s.enemies) e.maxHp = 1e6;
+    (s as unknown as { spawnAcc: number }).spawnAcc = -1e9;
+    for (let i = 0; i < 60 * 10; i++) s.step();
+    return s.stats.damageDealt;
+  };
+  assert.ok(dmg(['leyConduit']) > dmg([]) * 1.05);
+
+  // Cinderheart: burning deaths explode
+  const c = new SurvivorsSim({ classId: 'mage', enhancers: ['cinderheart'] });
+  c.abilities.length = 0;
+  const victim = c.spawnEnemy('thrall', c.px + 200, c.py);
+  const bystander = c.spawnEnemy('thrall', c.px + 230, c.py);
+  bystander.hp = bystander.maxHp = 1e6;
+  victim.burn = 2;
+  victim.burnDps = 1;
+  c.hurtEnemy(victim, 1e4);
+  c.step();
+  assert.ok(bystander.hp < 1e6, 'cinder blast');
+
+  // Executioner's Oath: synergy kill refunds charge CD
+  const x = new SurvivorsSim({ classId: 'warrior', enhancers: ['executionersOath'] });
+  x.dashCd = 3;
+  const v = x.spawnEnemy('thrall', x.px + 300, x.py);
+  x.hurtEnemy(v, 1e4, true);
+  assert.ok(Math.abs(x.dashCd - 2.5) < 1e-9);
+});
+
+runTest('gold is found in runs and rewards scale with time and wins', () => {
+  const sim = new SurvivorsSim({ seed: 2 });
+  for (let i = 0; i < 60 * 60; i++) {
+    sim.step();
+    if (sim.state === 'levelup') sim.choose(0);
+  }
+  assert.ok(sim.goldFound > 0, `gold ${sim.goldFound}`);
+  let id = 0;
+  const next = () => `r${id++}`;
+  const short = runRewards({ time: 30, level: 3, kills: 20, won: false, goldFound: 2, classId: 'warrior' }, seeded(1), next);
+  const long = runRewards({ time: 420, level: 20, kills: 900, won: false, goldFound: 80, classId: 'warrior' }, seeded(1), next);
+  const win = runRewards({ time: 640, level: 28, kills: 1800, won: true, goldFound: 150, classId: 'mage' }, seeded(1), next);
+  assert.equal(short.items.length, 0);
+  assert.ok(long.gold > short.gold && long.talentEssence > short.talentEssence && long.items.length >= 2);
+  assert.ok(win.gold > long.gold && win.talentEssence >= 5);
+  assert.ok(RARITIES.indexOf(win.items[win.items.length - 1].rarity) >= 2, 'win guarantees a Rare+');
+});
+
+runTest('save round-trips, migrates junk, and drops dangling equips', () => {
+  const store = new MemStore();
+  const s = newSave();
+  s.gold = 321;
+  s.talents.mage.might = 2;
+  const it = generateGear('g1', seeded(9), { slot: 'ring', rarity: 'epic' });
+  s.inventory.push(it);
+  s.equipped.mage.ring = 'g1';
+  s.equipped.warrior.weapon = 'nope';
+  writeSave(s, store);
+  const back = loadSave(store);
+  assert.equal(back.gold, 321);
+  assert.equal(back.talents.mage.might, 2);
+  assert.equal(equippedItems(back, 'mage')[3]?.id, 'g1');
+  assert.equal(back.equipped.warrior.weapon, null);
+  store.setItem(SAVE_KEY, '{not json');
+  assert.equal(loadSave(store).gold, 0);
+  assert.equal(migrate({ gold: -5, rerollTokens: 99 }).gold, 0);
+  assert.equal(migrate({ rerollTokens: 99 }).rerollTokens, 5);
+  assert.equal(loadSave(null).version, 1);
+  void STEP;
+});

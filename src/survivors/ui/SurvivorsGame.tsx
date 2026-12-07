@@ -1,25 +1,167 @@
-// Survivors root: Campfire (class + 2-of-3 starters) -> run -> end screen.
+// Survivors root: owns the persistent save. Campfire (class, 2-of-3
+// starters, Armory, Skill Tree, reroll tokens) -> run -> rewards -> Campfire.
 
-import React, { useCallback, useState } from 'react';
-import { CampfireHub, loadLastSetup, type RunSetup } from './CampfireHub';
+import React, { useCallback, useRef, useState } from 'react';
+import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
+import { enhance, generateGear, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
+import { canRankUp, equippedItems, itemId, loadSave, writeSave, type SaveData } from '../engine/persistence';
+import type { SurvivorsSim } from '../engine/sim';
+import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
+import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
+import { CampfireHub, type RunPick, type RunSetup } from './CampfireHub';
+import { SkillTreeModal } from './SkillTreeModal';
 import { SurvivorsHUD } from './SurvivorsHUD';
 import './survivors.css';
 
+/** Build a run from the pick + whatever is saved for that class. */
+export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
+  const items = equippedItems(save, pick.classId);
+  return {
+    ...pick,
+    bonuses: [gearBonus(items), talentBonus(pick.classId, save.talents[pick.classId])],
+    enhancers: activeEnhancers(items, pick.classId),
+    rerollTokens: save.rerollTokens,
+  };
+}
+
 export const SurvivorsGame: React.FC = () => {
+  const [save, setSave] = useState<SaveData>(() => loadSave());
+  const saveRef = useRef(save);
   const [setup, setSetup] = useState<RunSetup | null>(null);
   const [runKey, setRunKey] = useState(0);
-  const start = useCallback((s: RunSetup) => {
-    setSetup(s);
+  const [panel, setPanel] = useState<{ kind: 'armory' | 'tree'; classId: ClassId } | null>(null);
+
+  /** Mutate a copy of the save, persist it, re-render. */
+  const update = useCallback((fn: (s: SaveData) => void) => {
+    const next: SaveData = JSON.parse(JSON.stringify(saveRef.current));
+    fn(next);
+    saveRef.current = next;
+    writeSave(next);
+    setSave(next);
+    return next;
+  }, []);
+
+  const start = useCallback((pick: RunPick) => {
+    setPanel(null);
+    setSetup(buildRunSetup(saveRef.current, pick));
     setRunKey((k) => k + 1);
   }, []);
-  if (!setup) return <CampfireHub onStart={start} />;
+
+  const finish = useCallback(
+    (sim: SurvivorsSim): RunRewards => {
+      let rewards: RunRewards = { gold: 0, talentEssence: 0, items: [] };
+      update((s) => {
+        rewards = runRewards(
+          { time: sim.stats.time, level: sim.level, kills: sim.stats.kills, won: sim.state === 'won', goldFound: sim.goldFound, classId: sim.cls.id },
+          Math.random,
+          () => itemId(s),
+        );
+        s.gold += rewards.gold;
+        s.talentEssence += rewards.talentEssence;
+        // free keystone rerolls are spent first, then bought tokens
+        s.rerollTokens = Math.max(0, s.rerollTokens - Math.max(0, sim.rerollsUsed - sim.base.rerolls));
+        // full inventory: salvage overflow automatically
+        for (const it of rewards.items) {
+          if (s.inventory.length < SHOP.inventoryCap) s.inventory.push(it);
+          else s.scrap += salvageValue(it);
+        }
+        s.record.runs++;
+        if (sim.state === 'won') s.record.wins++;
+        s.record.bestTime = Math.max(s.record.bestTime, sim.stats.time);
+      });
+      return rewards;
+    },
+    [update],
+  );
+
+  const armory: ArmoryActions = {
+    equip: (classId, item) => update((s) => void (s.equipped[classId][item.slot] = item.id)),
+    unequip: (classId, item) =>
+      update((s) => {
+        if (s.equipped[classId][item.slot] === item.id) s.equipped[classId][item.slot] = null;
+      }),
+    enhance: (item) =>
+      update((s) => {
+        const it = s.inventory.find((i) => i.id === item.id);
+        if (!it) return;
+        const w = enhance(it, { gold: s.gold, scrap: s.scrap });
+        if (w) {
+          s.gold = w.gold;
+          s.scrap = w.scrap;
+        }
+      }),
+    salvage: (item) =>
+      update((s) => {
+        const idx = s.inventory.findIndex((i) => i.id === item.id);
+        if (idx < 0) return;
+        s.scrap += salvageValue(s.inventory[idx]);
+        s.inventory.splice(idx, 1);
+        for (const c of Object.keys(s.equipped) as ClassId[])
+          for (const k of Object.keys(s.equipped[c]) as (keyof SaveData['equipped'][ClassId])[]) if (s.equipped[c][k] === item.id) s.equipped[c][k] = null;
+      }),
+    buyCache: (classId) => {
+      let out: GearItem | null = null;
+      update((s) => {
+        if (s.gold < SHOP.cacheCost || s.inventory.length >= SHOP.inventoryCap) return;
+        s.gold -= SHOP.cacheCost;
+        out = generateGear(itemId(s), Math.random, { rarity: rollRarity(Math.random, true), classId });
+        s.inventory.push(out);
+      });
+      return out;
+    },
+  };
+
+  const rankUp = (classId: ClassId, node: TalentNode) =>
+    update((s) => {
+      if (!canRankUp(s, classId, node)) return;
+      s.talentEssence -= node.cost;
+      s.talents[classId][node.id] = (s.talents[classId][node.id] ?? 0) + 1;
+    });
+
+  const refund = (classId: ClassId) =>
+    update((s) => {
+      for (const n of TALENT_TREES[classId]) s.talentEssence += (s.talents[classId][n.id] ?? 0) * n.cost;
+      s.talents[classId] = {};
+    });
+
+  if (setup) {
+    return (
+      <SurvivorsHUD
+        key={runKey}
+        setup={setup}
+        onFinish={finish}
+        onRestart={() => start(setup)}
+        onQuit={() => setSetup(null)}
+      />
+    );
+  }
+
   return (
-    <SurvivorsHUD
-      key={runKey}
-      setup={setup}
-      onRestart={() => start(setup ?? loadLastSetup())}
-      onQuit={() => setSetup(null)}
-    />
+    <>
+      <CampfireHub
+        save={save}
+        onStart={start}
+        onArmory={(classId) => setPanel({ kind: 'armory', classId })}
+        onTree={(classId) => setPanel({ kind: 'tree', classId })}
+        onBuyToken={() =>
+          update((s) => {
+            if (s.gold < SHOP.rerollTokenCost || s.rerollTokens >= SHOP.maxRerollTokens) return;
+            s.gold -= SHOP.rerollTokenCost;
+            s.rerollTokens++;
+          })
+        }
+      />
+      {panel?.kind === 'armory' && <ArmoryOverlay save={save} classId={panel.classId} actions={armory} onClose={() => setPanel(null)} />}
+      {panel?.kind === 'tree' && (
+        <SkillTreeModal
+          save={save}
+          classId={panel.classId}
+          onRank={(n) => rankUp(panel.classId, n)}
+          onReset={() => refund(panel.classId)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+    </>
   );
 };
 

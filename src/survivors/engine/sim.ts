@@ -25,7 +25,7 @@ import {
   type ClassId,
   type EnemyKind,
   type MovementDef,
-} from '../data';
+} from '../data/index';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 
 export const STEP = 1 / 60;
@@ -180,8 +180,12 @@ export interface SimOptions {
   /** Two of the class's three starters. Defaults to the first two. */
   starters?: string[];
   seed?: number;
-  /** Gear + talent bonuses (chunk 4b). */
+  /** Gear + talent bonuses. */
   bonuses?: Partial<StatBonus>[];
+  /** Active Legendary class enhancers (ids from data/gear.ts). */
+  enhancers?: string[];
+  /** Reroll tokens bought with Gold, added to the run's free rerolls. */
+  rerollTokens?: number;
 }
 
 function rng(seed: number): () => number {
@@ -196,6 +200,7 @@ function rng(seed: number): () => number {
 }
 
 const CELL = 64;
+const GOLD_CHANCE: Partial<Record<EnemyKind, number>> = { thrall: 0.12, stalker: 0.2, hexer: 0.45 };
 
 export class SurvivorsSim {
   readonly cls: ClassDef;
@@ -228,6 +233,14 @@ export class SurvivorsSim {
   /** Battle Shout buff seconds left. */
   shoutBuff = 0;
   rerolls: number;
+  rerollsUsed = 0;
+  /** Gold picked up this run (paid out at run end). */
+  goldFound = 0;
+  readonly enhancers: Set<string>;
+  private ironCd = 0;
+  private castCount = 0;
+  private fissureAcc = 0;
+  private blasts: number[] = []; // x, y, damage triples (deferred explosions)
 
   level = 1;
   xp = 0;
@@ -273,7 +286,8 @@ export class SurvivorsSim {
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []));
     this.maxHp = this.base.maxHp;
     this.hp = this.maxHp;
-    this.rerolls = this.base.rerolls;
+    this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
+    this.enhancers = new Set(opts.enhancers ?? []);
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
     this.starters = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
     for (const id of this.starters) this.addAbility(id);
@@ -429,6 +443,7 @@ export class SurvivorsSim {
   reroll(): boolean {
     if (this.state !== 'levelup' || this.rerolls <= 0) return false;
     this.rerolls--;
+    this.rerollsUsed++;
     this.choices = this.buildChoices();
     return true;
   }
@@ -635,7 +650,10 @@ export class SurvivorsSim {
     e.flash = 0.1;
     this.stats.damageDealt += amount;
     if (showText) this.pushText(e.x, e.y - e.radius, amount, crit);
-    if (e.hp <= 0) this.killEnemy(e);
+    if (e.hp <= 0) {
+      if (synergy && this.enhancers.has('executionersOath')) this.dashCd = Math.max(0, this.dashCd - 0.5);
+      this.killEnemy(e);
+    }
   }
 
   private chillEnemy(e: Enemy, sec: number): void {
@@ -675,12 +693,20 @@ export class SurvivorsSim {
       return;
     }
     this.dropGem(e.x, e.y, ENEMIES[e.kind].xp);
+    const gc = GOLD_CHANCE[e.kind] ?? 0;
+    if (this.rand() < gc) this.goldFound += 1 + (e.kind === 'hexer' ? 1 : 0);
+    // Cinderheart: queue (never recurse into queries mid-iteration)
+    if (e.burn > 0 && this.enhancers.has('cinderheart') && this.blasts.length < 30) this.blasts.push(e.x, e.y, e.maxHp * 0.35);
   }
 
   private hurtPlayer(dmg: number): void {
     if (this.invuln > 0 || this.state !== 'playing') return;
     this.hp -= dmg * (1 - this.base.defense);
     this.hurtFlash = 0.18;
+    if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
+      this.ironCd = 3;
+      this.blasts.push(this.px, this.py, -20); // negative = mini Thunder Clap
+    }
     if (this.hp <= 0) {
       this.hp = 0;
       this.state = 'dead';
@@ -875,8 +901,9 @@ export class SurvivorsSim {
     if (m.id === 'blink') {
       const ox = this.px;
       const oy = this.py;
-      this.px = this.clampX(this.px + dx * m.distance);
-      this.py = this.clampY(this.py + dy * m.distance);
+      const dist = m.distance * this.base.dashRangeMul;
+      this.px = this.clampX(this.px + dx * dist);
+      this.py = this.clampY(this.py + dy * dist);
       // frost afterimage at the origin
       this.rebuildGrid();
       const hits = this.queryCopy(ox, oy, m.width);
@@ -885,6 +912,14 @@ export class SurvivorsSim {
         this.hurtEnemy(e, m.damage);
       }
       this.pushFx('blink', ox, oy, 0, 0, m.width, m.color, 0.5, this.px, this.py);
+      if (this.enhancers.has('rimeblink')) {
+        const at = this.queryCopy(this.px, this.py, 110);
+        for (const e of at) {
+          this.chillEnemy(e, 2);
+          this.hurtEnemy(e, 20);
+        }
+        this.pushFx('nova', this.px, this.py, 0, 0, 110, '#9fdcff', 0.35);
+      }
       return;
     }
     this.dashDx = dx;
@@ -956,6 +991,7 @@ export class SurvivorsSim {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.shoutBuff = Math.max(0, this.shoutBuff - dt);
+    this.ironCd = Math.max(0, this.ironCd - dt);
     this.hp = Math.min(this.maxHp, this.hp + RUN.regenPerSecond * dt);
 
     // --- player movement
@@ -986,7 +1022,14 @@ export class SurvivorsSim {
 
     // --- charge collisions
     if (this.dashTime > 0) {
-      const hits = this.queryCopy(this.px, this.py, this.move.width);
+      const hits = this.queryCopy(this.px, this.py, this.move.width * this.base.dashRangeMul);
+      if (this.enhancers.has('juggernautsWake')) {
+        this.fissureAcc -= STEP;
+        if (this.fissureAcc <= 0) {
+          this.fissureAcc = 0.05;
+          this.addZone('fissure', this.px, this.py, 26, 20, 3);
+        }
+      }
       for (const e of hits) {
         if (this.dashHit.has(e.id)) continue;
         this.dashHit.add(e.id);
@@ -1000,8 +1043,16 @@ export class SurvivorsSim {
     for (const a of this.abilities) {
       a.cd -= dt * hasteMul;
       if (a.cd <= 0) {
-        if (this.cast(a)) a.cd = a.cooldown;
-        else a.cd = 0.1;
+        if (this.cast(a)) {
+          a.cd = a.cooldown;
+          // Ley-Conduit: every 4th cast fires again at 70%
+          if (this.enhancers.has('leyConduit') && a.def.kind !== 'trail' && ++this.castCount % 4 === 0) {
+            const d0 = a.damage;
+            a.damage = d0 * 0.7;
+            this.cast(a);
+            a.damage = d0;
+          }
+        } else a.cd = 0.1;
       }
     }
 
@@ -1009,6 +1060,7 @@ export class SurvivorsSim {
     this.stepShots(dt);
     this.stepZones(dt);
     this.stepGems(dt);
+    this.flushBlasts();
 
     for (const f of this.fx) if (f.alive && (f.life -= dt) <= 0) f.alive = false;
     for (const t of this.texts) {
@@ -1300,6 +1352,26 @@ export class SurvivorsSim {
         this.chillEnemy(e, 0.5);
         this.hurtEnemy(e, z.dps * 0.4, false, false, false);
       }
+    }
+  }
+
+  private flushBlasts(): void {
+    if (this.blasts.length === 0) return;
+    const list = this.blasts;
+    this.blasts = [];
+    for (let i = 0; i < list.length; i += 3) {
+      const x = list[i];
+      const y = list[i + 1];
+      const v = list[i + 2];
+      if (v < 0) {
+        // Iron Bastion mini Thunder Clap
+        const hits = this.queryCopy(x, y, 90);
+        for (const e of hits) {
+          this.chillEnemy(e, 1.2);
+          this.hurtEnemy(e, -v);
+        }
+        this.pushFx('nova', x, y, 0, 0, 90, '#73ccff', 0.3);
+      } else this.explode(x, y, 60, v, '#ff8a3d', false);
     }
   }
 

@@ -3,7 +3,7 @@
 // No shadowBlur, no per-frame gradients, no per-frame allocations beyond a
 // few numbers.
 
-import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data';
+import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
 import type { SurvivorsSim } from '../engine/sim';
 
 type Sprite = HTMLCanvasElement;
@@ -349,7 +349,7 @@ export class SurvivorsRenderer {
     for (const z of sim.zones) {
       if (z.x < left || z.x > right || z.y < top || z.y > bottom) continue;
       ctx.globalAlpha = 0.25 + 0.35 * (z.life / z.maxLife);
-      ctx.fillStyle = '#ff8a3d';
+      ctx.fillStyle = z.kind === 'fissure' ? '#e0622e' : '#ff8a3d';
       ctx.beginPath();
       ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
       ctx.fill();

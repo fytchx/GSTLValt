@@ -1,9 +1,11 @@
-// Aggregates a run's starting stats: class base + gear + Class Skill Tree.
-// Chunk 4a: gear/talent bonuses are an empty StatBonus; chunk 4b plugs real
-// gear and trees in here without touching the sim.
+// Aggregates a run's starting stats: class base + equipped gear + Class
+// Skill Tree. gearBonus()/talentBonus() turn saved state into StatBonus.
 
-import type { ClassDef } from '../data/classes';
+import type { ClassDef, ClassId } from '../data/classes';
 import { RUN } from '../data/enemies';
+import { ENHANCERS, ENHANCE_STEP, type GearSlot } from '../data/gear';
+import { TALENT_TREES } from '../data/talentTrees';
+import type { GearItem } from './lootAndCraft';
 
 /** Additive bonuses. Percent stats are fractions (0.1 = +10%). */
 export interface StatBonus {
@@ -16,12 +18,13 @@ export interface StatBonus {
   pull: number; // percent Essence pickup radius
   damage: number; // percent
   dashCooldown: number; // percent reduction of movement-ability cooldown
+  dashRange: number; // percent: Blink distance / Charge stun width
   synergyDamage: number; // percent, applied on top of mastery
   rerolls: number; // free level-up rerolls per run
 }
 
 export function emptyBonus(): StatBonus {
-  return { haste: 0, mastery: 0, crit: 0, defense: 0, maxHp: 0, moveSpeed: 0, pull: 0, damage: 0, dashCooldown: 0, synergyDamage: 0, rerolls: 0 };
+  return { haste: 0, mastery: 0, crit: 0, defense: 0, maxHp: 0, moveSpeed: 0, pull: 0, damage: 0, dashCooldown: 0, dashRange: 0, synergyDamage: 0, rerolls: 0 };
 }
 
 export function addBonus(a: StatBonus, b: Partial<StatBonus>): StatBonus {
@@ -41,6 +44,7 @@ export interface RunStats {
   damageMul: number;
   pullMul: number;
   dashCdMul: number;
+  dashRangeMul: number;
   synergyMul: number;
   rerolls: number;
 }
@@ -58,7 +62,51 @@ export function computeRunStats(cls: ClassDef, ...bonuses: Partial<StatBonus>[])
     damageMul: 1 + b.damage,
     pullMul: 1 + b.pull,
     dashCdMul: Math.max(0.4, 1 - b.dashCooldown),
+    dashRangeMul: 1 + b.dashRange,
     synergyMul: 1 + b.synergyDamage,
     rerolls: b.rerolls,
   };
 }
+
+/** Value of one rolled stat after enhancement. */
+export function enhancedValue(value: number, plus: number): number {
+  return value * (1 + ENHANCE_STEP * plus);
+}
+
+/** Sum of every rolled stat on the given items, enhancement included. */
+export function gearBonus(items: (GearItem | null | undefined)[]): Partial<StatBonus> {
+  const out: Partial<StatBonus> = {};
+  for (const it of items) {
+    if (!it) continue;
+    for (const st of it.stats) {
+      const v = enhancedValue(st.value, it.plus);
+      out[st.stat] = (out[st.stat] ?? 0) + v;
+    }
+  }
+  return out;
+}
+
+/** Legendary enhancers that are active for this class. */
+export function activeEnhancers(items: (GearItem | null | undefined)[], classId: ClassId): string[] {
+  const out: string[] = [];
+  for (const it of items) {
+    const e = it?.enhancer ? ENHANCERS[it.enhancer] : undefined;
+    if (e && e.classId === classId && !out.includes(e.id)) out.push(e.id);
+  }
+  return out;
+}
+
+/** Skill Tree ranks -> bonus. */
+export function talentBonus(classId: ClassId, ranks: Record<string, number>): Partial<StatBonus> {
+  let b = emptyBonus();
+  for (const node of TALENT_TREES[classId]) {
+    const r = Math.min(node.maxRank, ranks[node.id] ?? 0);
+    if (r <= 0) continue;
+    const scaled: Partial<StatBonus> = {};
+    for (const k of Object.keys(node.perRank) as (keyof StatBonus)[]) scaled[k] = (node.perRank[k] ?? 0) * r;
+    b = addBonus(b, scaled);
+  }
+  return b;
+}
+
+export type Equipped = Record<GearSlot, string | null>;

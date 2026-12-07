@@ -1,0 +1,109 @@
+// Gear: 4 slots, shared stats, strict rarity stat counts, Legendary class
+// enhancers, enhancement costs. Pure data; rolling lives in engine/lootAndCraft.ts.
+
+import type { ClassId } from './classes';
+
+export type GearSlot = 'weapon' | 'armor' | 'relic' | 'ring';
+export const GEAR_SLOTS: GearSlot[] = ['weapon', 'armor', 'relic', 'ring'];
+export const SLOT_NAMES: Record<GearSlot, string> = { weapon: 'Weapon', armor: 'Armor', relic: 'Relic', ring: 'Ring' };
+
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+export interface RarityDef {
+  id: Rarity;
+  name: string;
+  /** EXACT number of rolled stats (tested). */
+  stats: number;
+  salvage: number; // Scrap
+  /** Multiplier on stat roll ranges. */
+  power: number;
+  color: string;
+  /** Drop weight from run rewards. */
+  weight: number;
+  /** Drop weight from a bought Armory Cache. */
+  cacheWeight: number;
+}
+
+export const RARITY: Record<Rarity, RarityDef> = {
+  common: { id: 'common', name: 'Common', stats: 1, salvage: 5, power: 1, color: '#c9ccd6', weight: 50, cacheWeight: 0 },
+  uncommon: { id: 'uncommon', name: 'Uncommon', stats: 2, salvage: 12, power: 1.2, color: '#5cd675', weight: 28, cacheWeight: 45 },
+  rare: { id: 'rare', name: 'Rare', stats: 3, salvage: 25, power: 1.45, color: '#4f9dff', weight: 14, cacheWeight: 35 },
+  epic: { id: 'epic', name: 'Epic', stats: 4, salvage: 50, power: 1.75, color: '#b06cff', weight: 6, cacheWeight: 15 },
+  legendary: { id: 'legendary', name: 'Legendary', stats: 5, salvage: 100, power: 2.1, color: '#ff9a2e', weight: 2, cacheWeight: 5 },
+};
+
+/** Stats gear can roll. The first four are the core stats. */
+export type GearStat = 'haste' | 'mastery' | 'crit' | 'defense' | 'maxHp' | 'moveSpeed' | 'pull';
+export const CORE_STATS: GearStat[] = ['haste', 'mastery', 'crit', 'defense'];
+/** Secondary stats only roll on Rare and better. */
+export const SECONDARY_STATS: GearStat[] = ['maxHp', 'moveSpeed', 'pull'];
+
+export interface GearStatDef {
+  id: GearStat;
+  name: string;
+  /** Base roll range before rarity power (fraction, or flat for maxHp). */
+  min: number;
+  max: number;
+  percent: boolean;
+}
+
+export const GEAR_STATS: Record<GearStat, GearStatDef> = {
+  haste: { id: 'haste', name: 'Haste', min: 0.02, max: 0.04, percent: true },
+  mastery: { id: 'mastery', name: 'Mastery', min: 0.03, max: 0.05, percent: true },
+  crit: { id: 'crit', name: 'Crit', min: 0.015, max: 0.03, percent: true },
+  defense: { id: 'defense', name: 'Defense', min: 0.015, max: 0.03, percent: true },
+  maxHp: { id: 'maxHp', name: 'Max HP', min: 8, max: 16, percent: false },
+  moveSpeed: { id: 'moveSpeed', name: 'Move Speed', min: 0.015, max: 0.03, percent: true },
+  pull: { id: 'pull', name: 'Essence Pull', min: 0.06, max: 0.12, percent: true },
+};
+
+/** Each slot's guaranteed first stat comes from its theme. */
+export const SLOT_THEME: Record<GearSlot, GearStat[]> = {
+  weapon: ['crit', 'mastery'],
+  armor: ['defense', 'maxHp'],
+  relic: ['mastery', 'haste'],
+  ring: ['haste', 'crit'],
+};
+
+export const SLOT_ITEM_NAMES: Record<GearSlot, string[]> = {
+  weapon: ['Warden-Breaker', 'Chainsplitter', 'Ley-Edge', 'Cell Cleaver', 'Ashen Rod', 'Ember Staff'],
+  armor: ['Gaoler Plate', 'Ironbound Hauberk', 'Vaultweave Robe', 'Ashcloth Mantle', 'Thrall-Hide Vest'],
+  relic: ['Ley Shard', 'Shackle Idol', 'Dread Lantern', 'Vault Sigil', 'Ember Phylactery'],
+  ring: ['Band of the Pit', 'Turnkey Loop', 'Ley-Ring', 'Ember Signet', 'Frostbound Ring'],
+};
+
+export interface EnhancerDef {
+  id: string;
+  name: string;
+  classId: ClassId;
+  description: string;
+}
+
+export const ENHANCERS: Record<string, EnhancerDef> = {
+  juggernautsWake: { id: 'juggernautsWake', name: "Juggernaut's Wake", classId: 'warrior', description: 'Charge leaves a burning fissure that damages and slows.' },
+  executionersOath: { id: 'executionersOath', name: "Executioner's Oath", classId: 'warrior', description: 'Synergy kills refund 0.5s of Charge cooldown.' },
+  ironBastion: { id: 'ironBastion', name: 'Iron Bastion', classId: 'warrior', description: 'Taking damage triggers a free mini Thunder Clap (3s cooldown).' },
+  rimeblink: { id: 'rimeblink', name: 'Rimeblink', classId: 'mage', description: 'Blink triggers a free mini Frost Nova at your destination.' },
+  cinderheart: { id: 'cinderheart', name: 'Cinderheart', classId: 'mage', description: 'Burning enemies explode on death for 35% of their max HP.' },
+  leyConduit: { id: 'leyConduit', name: 'Ley-Conduit', classId: 'mage', description: 'Every 4th auto-cast fires twice at 70% power.' },
+};
+
+export const MAX_PLUS = 5;
+/** Cost to go from +n to +(n+1), indexed by n. */
+export const ENHANCE_COST: { gold: number; scrap: number }[] = [
+  { gold: 50, scrap: 10 },
+  { gold: 120, scrap: 25 },
+  { gold: 250, scrap: 50 },
+  { gold: 450, scrap: 90 },
+  { gold: 800, scrap: 150 },
+];
+/** Each + rank adds 10% to every rolled stat. */
+export const ENHANCE_STEP = 0.1;
+
+export const SHOP = {
+  cacheCost: 150, // Gold for an Armory Cache (Uncommon or better)
+  rerollTokenCost: 60,
+  maxRerollTokens: 5,
+  inventoryCap: 60,
+};

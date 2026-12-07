@@ -3,7 +3,7 @@
 // and statCalc aggregation.
 import assert from 'node:assert/strict';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
-import { ABILITIES, CLASSES, MAX_ABILITY_LEVEL, MOVEMENT, RUN, SYNERGIES, synergyForPair } from '../src/survivors/data';
+import { ABILITIES, CLASSES, MAX_ABILITY_LEVEL, MOVEMENT, RUN, SYNERGIES, synergyForPair } from '../src/survivors/data/index';
 import { computeRunStats } from '../src/survivors/engine/statCalc';
 
 function runTest(name: string, fn: () => void): void {

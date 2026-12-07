@@ -1,18 +1,27 @@
 import React, { useState } from 'react';
-import { ABILITIES, CLASSES, CLASS_ORDER, MOVEMENT, synergyForPair, type ClassId } from '../data';
+import { ABILITIES, CLASSES, CLASS_ORDER, MOVEMENT, SHOP, synergyForPair, type ClassId } from '../data/index';
+import type { SaveData } from '../engine/persistence';
+import type { StatBonus } from '../engine/statCalc';
 
-export interface RunSetup {
+export interface RunPick {
   classId: ClassId;
   starters: string[];
 }
 
+/** Everything a run needs: the pick plus gear/talent bonuses from the save. */
+export interface RunSetup extends RunPick {
+  bonuses: Partial<StatBonus>[];
+  enhancers: string[];
+  rerollTokens: number;
+}
+
 const SAVE_KEY = 'dreadspire.survivors.lastSetup.v1';
 
-export function loadLastSetup(): RunSetup {
+export function loadLastSetup(): RunPick {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
-      const s = JSON.parse(raw) as RunSetup;
+      const s = JSON.parse(raw) as RunPick;
       const cls = CLASSES[s.classId];
       if (cls && s.starters?.length === 2 && s.starters.every((id) => cls.starters.includes(id as never))) return s;
     }
@@ -22,7 +31,7 @@ export function loadLastSetup(): RunSetup {
   return { classId: 'warrior', starters: CLASSES.warrior.starters.slice(0, 2) };
 }
 
-function saveSetup(s: RunSetup): void {
+function saveSetup(s: RunPick): void {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   } catch {
@@ -31,8 +40,16 @@ function saveSetup(s: RunSetup): void {
 }
 
 /** Campfire: pick a class, then 2 of its 3 starter abilities. */
-export const CampfireHub: React.FC<{ onStart: (s: RunSetup) => void }> = ({ onStart }) => {
-  const [setup, setSetup] = useState<RunSetup>(loadLastSetup);
+interface HubProps {
+  save: SaveData;
+  onStart: (s: RunPick) => void;
+  onArmory: (classId: ClassId) => void;
+  onTree: (classId: ClassId) => void;
+  onBuyToken: () => void;
+}
+
+export const CampfireHub: React.FC<HubProps> = ({ save, onStart, onArmory, onTree, onBuyToken }) => {
+  const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const cls = CLASSES[setup.classId];
   const move = MOVEMENT[cls.movement];
 
@@ -55,6 +72,13 @@ export const CampfireHub: React.FC<{ onStart: (s: RunSetup) => void }> = ({ onSt
       <div className="sv-fire" aria-hidden />
       <h1>Dreadspire</h1>
       <p className="sv-sub">The Prison of the Ley-Vaults</p>
+
+      <div className="sv-wallet">
+        <span className="sv-cur-gold">● {save.gold}</span>
+        <span className="sv-cur-te">✦ {save.talentEssence}</span>
+        <span className="sv-cur-scrap">⚙ {save.scrap}</span>
+        <span className="sv-cur-tok">↻ {save.rerollTokens}</span>
+      </div>
 
       <div className="sv-class-tabs" role="tablist">
         {CLASS_ORDER.map((id) => (
@@ -107,6 +131,18 @@ export const CampfireHub: React.FC<{ onStart: (s: RunSetup) => void }> = ({ onSt
             'Pick two to see their synergy.'
           )}
         </div>
+      </div>
+
+      <div className="sv-camp-row">
+        <button className="sv-btn" onClick={() => onArmory(setup.classId)}>Armory</button>
+        <button className="sv-btn" onClick={() => onTree(setup.classId)}>Skill Tree</button>
+        <button
+          className="sv-btn"
+          disabled={save.gold < SHOP.rerollTokenCost || save.rerollTokens >= SHOP.maxRerollTokens}
+          onClick={onBuyToken}
+        >
+          Reroll ↻ {SHOP.rerollTokenCost}●
+        </button>
       </div>
 
       <button

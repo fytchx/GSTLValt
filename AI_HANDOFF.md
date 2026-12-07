@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 4a, 2026-12-07.
+every chunk. Last update: chunk 4b, 2026-12-07.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -31,13 +31,18 @@ All three checks (tsc, npm test, build) must stay green after every change.
   - `synergies.ts` Lv5+Lv5 pairs (`synergyForPair`)
   - `passives.ts` in-run passive draft cards
   - `enemies.ts` enemies, `RUN` constants, `xpToNext`, `spawnRate`
+  - `gear.ts` slots, rarities (exact stat counts, salvage, weights), stat ranges, Legendary class enhancers, enhance cost curve, `SHOP` prices
+  - `talentTrees.ts` 9-node Skill Tree per class, tier gates
   - `index.ts` re-exports
 - `engine/`
   - `sim.ts` the whole simulation: pooled entities, spatial hash, auto-cast by ability `kind`, statuses (chill, freeze, stun, burn, bleed, armor break), synergies by id, draft/reroll, Warden. NOTE: `query()` reuses one array — use `queryCopy()` if you need to call another query while iterating.
-  - `statCalc.ts` `computeRunStats(class, ...bonuses)` — the hook for gear + talent trees (chunk 4b). Haste, Mastery, Crit, Defense are already honoured by the sim.
+  - `statCalc.ts` `computeRunStats(class, ...bonuses)`, `gearBonus`, `talentBonus`, `activeEnhancers`. Haste, Mastery, Crit, Defense, Max HP, move speed, pull, dash CD/range, synergy damage, rerolls all reach the sim.
+  - `lootAndCraft.ts` `generateGear` (strict counts), `rollRarity`, `salvageValue`, `enhance`, `runRewards` (Gold/Talent Essence/gear at run end)
+  - `persistence.ts` versioned localStorage save (`SaveData`), `migrate`, `loadSave`/`writeSave`, Skill Tree rules `canRankUp`/`pointsSpent`
+  - Enhancers live in sim.ts (search `enhancers.has`). Deferred explosions go through `blasts` + `flushBlasts()` so kills never recurse into a query.
 - `canvas/renderer.ts` cached offscreen floor/sprites, camera, all VFX
-- `ui/` `SurvivorsGame.tsx` (root) -> `CampfireHub.tsx` (class + 2-of-3 starters, remembers last pick in localStorage) -> `SurvivorsHUD.tsx` (run screen, game loop) with `LevelUpModal.tsx`, `RunEndModal.tsx`; styles in `survivors.css`
-- Tests: `tests/survivors.test.ts`
+- `ui/` `SurvivorsGame.tsx` (root, owns the save; `buildRunSetup` turns save + pick into run bonuses) -> `CampfireHub.tsx` (wallet, class, 2-of-3 starters, Armory / Skill Tree / buy reroll token) -> `SurvivorsHUD.tsx` (run screen, game loop; calls `onFinish` once to pay out) with `LevelUpModal.tsx` (reroll button), `RunEndModal.tsx` (rewards); overlays `ArmoryOverlay.tsx`, `SkillTreeModal.tsx`; `format.ts`; styles in `survivors.css`
+- Tests: `tests/survivors.test.ts` (combat), `tests/survivors_meta.test.ts` (gear, craft, trees, enhancers, rewards, saves)
 
 Legacy ARPG code (`src/components`, `src/engine`, `src/canvas`) is dormant; do
 not delete it (legacy tests still run).
@@ -54,17 +59,18 @@ not delete it (legacy tests still run).
   always offers a synergy-completing pick and badges it; reroll plumbing
   (0 tokens until 4b); statCalc with Haste/Mastery/Crit/Defense.
 
-## NEXT TASK: chunk 4b (meta-progression)
-From the master plan, not started yet:
-1. `data/gear.ts`: slots weapon/armor/relic/ring; stats Haste, Mastery, Crit, Defense (+ Max HP, Move Speed, Pull on high tiers); rarities Common..Legendary with EXACT stat counts 1/2/3/4/5(+1 class enhancer); salvage 5/12/25/50/100 Scrap; enhancer list (Juggernaut's Wake, Executioner's Oath, Iron Bastion, Rimeblink, Cinderheart, Ley-Conduit).
-2. `data/talentTrees.ts`: 9 nodes per class in 3 tiers (3 ranks minor, 1 rank keystone) per the master plan.
-3. `engine/lootAndCraft.ts` (generator, salvage, enhance +0..+5 with Gold+Scrap cost curve 50/10, 120/25, 250/50, 450/90, 800/150), `engine/persistence.ts` (versioned localStorage: gold, talentEssence, scrap, inventory, equipped per class, trees, reroll tokens).
-4. Feed gear + tree bonuses into `computeRunStats` via `SimOptions.bonuses`; implement legendary enhancer behaviours in sim.ts.
-5. UI: `ArmoryOverlay.tsx`, `SkillTreeModal.tsx`, buttons on CampfireHub; `RunEndModal` grants/displays Gold, Talent Essence, gear drops; Gold reroll tokens.
-6. Tests: exact stat counts per rarity, salvage, enhance costs, tree aggregation in statCalc, save/load round-trip.
-Then chunk 5 (elite champions every 2 min, gear chests), 6 (VFX/telegraph polish), 7 (ascension tier + balance).
+- **4b:** meta-progression. Gear (4 slots, Common..Legendary with exactly 1-5 stats, secondary stats Rare+ only, 6 Legendary class enhancers all implemented), Armory (equip per class, compare deltas, enhance +1..+5 with Gold+Scrap, salvage, 150-Gold Armory Cache = Uncommon+), Skill Trees (9 nodes, tier gates 3/6 points, refund button), Gold found in runs (thrall 12%, stalker 20%, hexer 45%) + end-of-run payout, Talent Essence (1 per 2 min + level/6 + 5 for Warden), gear drops (1 at 1:00, +1 per 3:00, +2 on a win with a guaranteed Rare+), reroll tokens (60 Gold, max 5) + keystone free reroll. Save key `dreadspire.survivors.save` v1. Runs still start fresh in-run; only Gold, Talent Essence, Scrap, gear, trees and tokens persist.
+
+## NEXT TASK: chunk 5 (elites, chests)
+1. `data/enemies.ts`: named Elite Prison Champions (e.g. 3 kinds with an affix each) spawning every 2:00; boss-like CC resistance (`boss: true` style flag or an `elite` flag).
+2. Elites drop a Gear Chest (pickup in-run; contents granted at run end via `runRewards`) and a Talent Essence cluster (add `talentFound` to the sim like `goldFound`).
+3. Renderer: elite crown/aura, chest sprite; HUD: elite incoming banner.
+4. Tests: elites spawn on the 2-minute cadence, drop chest + TE, rewards include them.
+Then chunk 6 (VFX/telegraph polish, damage-number toggle, layout polish), 7 (ascension tier after the Warden + balance of drop/stat curves).
 
 ## Known issues / notes
+- Upgrading on device: `cp -r` never deletes moved files. When a chunk moves/deletes files, give the owner an explicit `rm -f` list (chunk 4a: src/survivors/{data.ts,sim.ts,render.ts,survivors.css,SurvivorsGame.tsx}). Imports use `../data/index` so a stale data.ts cannot shadow the folder.
 - Not yet play-tested in a real browser by the AI (no headless browser in the build sandbox); renderer is smoke-tested with a mock canvas. Owner tests on Android Chrome.
+- Economy (first guess, tune in data/gear.ts + lootAndCraft.runRewards): a 3-minute run pays roughly 100 Gold and 1-3 Talent Essence.
 - Balance (bot runs): standing still dies around 2:30; kiting bots reach 3-6 min. Humans do better. Tune in `data/`.
 - Perf: worst case 260 unkillable foes + full Lv5 kit: ~0.1 ms (Warrior) / ~0.27 ms (Mage) per sim step headless.

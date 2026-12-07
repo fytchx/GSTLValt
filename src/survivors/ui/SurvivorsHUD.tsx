@@ -3,12 +3,13 @@
 // re-renders when the run state changes (level-up, pause, death, victory).
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ABILITIES, MAX_ABILITY_LEVEL, RUN, SYNERGIES } from '../data';
+import { ABILITIES, MAX_ABILITY_LEVEL, RUN, SYNERGIES } from '../data/index';
 import { STEP, SurvivorsSim, type Choice } from '../engine/sim';
 import { SurvivorsRenderer } from '../canvas/renderer';
 import { LevelUpModal } from './LevelUpModal';
 import { RunEndModal } from './RunEndModal';
 import type { RunSetup } from './CampfireHub';
+import type { RunRewards } from '../engine/lootAndCraft';
 
 function fmtTime(t: number): string {
   const s = Math.max(0, Math.floor(t));
@@ -23,11 +24,17 @@ interface Stick {
   y: number;
 }
 
-export const SurvivorsHUD: React.FC<{ setup: RunSetup; onRestart: () => void; onQuit: () => void }> = ({ setup, onRestart, onQuit }) => {
+export const SurvivorsHUD: React.FC<{
+  setup: RunSetup;
+  onRestart: () => void;
+  onQuit: () => void;
+  /** Called exactly once when the run ends; pays out and returns the rewards. */
+  onFinish: (sim: SurvivorsSim) => RunRewards;
+}> = ({ setup, onRestart, onQuit, onFinish }) => {
   const debug = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<SurvivorsSim | null>(null);
-  if (!simRef.current) simRef.current = new SurvivorsSim({ classId: setup.classId, starters: setup.starters, seed: (Date.now() & 0xffff) + 1 });
+  if (!simRef.current) simRef.current = new SurvivorsSim({ classId: setup.classId, starters: setup.starters, seed: (Date.now() & 0xffff) + 1, bonuses: setup.bonuses, enhancers: setup.enhancers, rerollTokens: setup.rerollTokens });
   const sim = simRef.current;
 
   const hpRef = useRef<HTMLDivElement>(null);
@@ -48,6 +55,9 @@ export const SurvivorsHUD: React.FC<{ setup: RunSetup; onRestart: () => void; on
   const [banner, setBanner] = useState<string | null>(null);
   const [abilityCount, setAbilityCount] = useState(sim.abilities.length);
   const pausedRef = useRef(false);
+  const [rewards, setRewards] = useState<RunRewards | null>(null);
+  const finishedRef = useRef(false);
+  const goldRef = useRef<HTMLSpanElement>(null);
   pausedRef.current = paused;
 
   const keys = useRef(new Set<string>());
@@ -137,6 +147,7 @@ export const SurvivorsHUD: React.FC<{ setup: RunSetup; onRestart: () => void; on
           timeRef.current.textContent = sim.wardenSpawned ? 'THE WARDEN' : fmtTime(RUN.duration - sim.time);
         }
         if (killsRef.current) killsRef.current.textContent = `${sim.stats.kills}`;
+        if (goldRef.current) goldRef.current.textContent = `${sim.goldFound}`;
         const chips = chipsRef.current?.children;
         if (chips) {
           for (let i = 0; i < chips.length && i < sim.abilities.length; i++) {
@@ -159,6 +170,10 @@ export const SurvivorsHUD: React.FC<{ setup: RunSetup; onRestart: () => void; on
         lastState = sim.state;
         setRunState(sim.state);
         setChoices(sim.state === 'levelup' ? sim.choices.slice() : []);
+        if ((sim.state === 'dead' || sim.state === 'won') && !finishedRef.current) {
+          finishedRef.current = true;
+          setRewards(onFinish(sim));
+        }
       }
       if (sim.newSynergies.length) {
         const id = sim.newSynergies.shift()!;
@@ -274,6 +289,7 @@ export const SurvivorsHUD: React.FC<{ setup: RunSetup; onRestart: () => void; on
           <span ref={lvRef} className="sv-lv">Lv 1</span>
           <span ref={timeRef} className="sv-time">10:00</span>
           <span className="sv-kills">☠ <span ref={killsRef}>0</span></span>
+          <span className="sv-gold">● <span ref={goldRef}>0</span></span>
           <button className="sv-pause" aria-label="Pause" onClick={() => setPaused(true)}>II</button>
         </div>
         <div className="sv-xp"><div ref={xpRef} className="sv-xp-fill" /></div>
@@ -344,6 +360,7 @@ export const SurvivorsHUD: React.FC<{ setup: RunSetup; onRestart: () => void; on
         <RunEndModal
           won={runState === 'won'}
           stats={sim.stats}
+          rewards={rewards}
           synergies={[...sim.synergies].map((id) => SYNERGIES.find((x) => x.id === id)?.name ?? id)}
           onRestart={onRestart}
           onCampfire={onQuit}
