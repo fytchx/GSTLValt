@@ -1,5 +1,14 @@
 import React from 'react';
-import { BattleHUD } from './components/BattleHUD';
+import { SurvivorsGame } from './survivors/SurvivorsGame';
+
+// The Survivors slice is the game now. The old ARPG (gear, loot, bag, forge,
+// talents, 6-slot grid) stays in the repo, dormant, behind ?legacy.
+const LEGACY =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('legacy');
+// Loaded only when asked for, so the Survivors bundle stays small.
+const LegacyHUD = React.lazy(() =>
+  import('./components/BattleHUD').then((m) => ({ default: m.BattleHUD })),
+);
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -47,7 +56,13 @@ class AppErrorBoundary extends React.Component<
 export const App: React.FC = () => {
   return (
     <AppErrorBoundary>
-      <BattleHUD />
+      {LEGACY ? (
+        <React.Suspense fallback={null}>
+          <LegacyHUD />
+        </React.Suspense>
+      ) : (
+        <SurvivorsGame />
+      )}
     </AppErrorBoundary>
   );
 };

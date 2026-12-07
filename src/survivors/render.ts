@@ -1,0 +1,473 @@
+// Survivors renderer. Everything that can be drawn once is drawn once into an
+// offscreen canvas (floor, enemy bodies, player, gems) and blitted after.
+// No shadowBlur, no per-frame gradients, no per-frame allocations beyond a
+// few numbers.
+
+import { ENEMIES, RUN, type EnemyKind } from './data';
+import type { SurvivorsSim } from './sim';
+
+type Sprite = HTMLCanvasElement;
+
+function makeCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w);
+  c.height = Math.ceil(h);
+  return c;
+}
+
+/** Seeded noise so the floor looks the same every run. */
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+export function buildFloor(): HTMLCanvasElement {
+  const W = RUN.arenaW;
+  const H = RUN.arenaH;
+  const c = makeCanvas(W, H);
+  const g = c.getContext('2d', { alpha: false })!;
+  const r = lcg(7);
+  g.fillStyle = '#15161b';
+  g.fillRect(0, 0, W, H);
+  // flagstones
+  const T = 64;
+  for (let y = 0; y < H; y += T) {
+    for (let x = 0; x < W; x += T) {
+      const shade = 26 + Math.floor(r() * 12);
+      g.fillStyle = `rgb(${shade},${shade + 1},${shade + 5})`;
+      g.fillRect(x + 1, y + 1, T - 2, T - 2);
+      if (r() < 0.25) {
+        g.strokeStyle = 'rgba(0,0,0,0.45)';
+        g.lineWidth = 1.2;
+        g.beginPath();
+        const sx = x + r() * T;
+        const sy = y + r() * T;
+        g.moveTo(sx, sy);
+        g.lineTo(sx + (r() - 0.5) * 40, sy + (r() - 0.5) * 40);
+        g.lineTo(sx + (r() - 0.5) * 50, sy + (r() - 0.5) * 50);
+        g.stroke();
+      }
+      if (r() < 0.08) {
+        g.fillStyle = 'rgba(40,60,45,0.25)';
+        g.beginPath();
+        g.ellipse(x + r() * T, y + r() * T, 10 + r() * 18, 6 + r() * 12, r() * 3, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+  // drain grates
+  for (let i = 0; i < 10; i++) {
+    const gx = RUN.wall + 80 + r() * (W - 2 * RUN.wall - 160);
+    const gy = RUN.wall + 80 + r() * (H - 2 * RUN.wall - 160);
+    g.fillStyle = '#0c0c10';
+    g.fillRect(gx, gy, 40, 28);
+    g.strokeStyle = '#3a3d47';
+    g.lineWidth = 2;
+    for (let k = 0; k < 5; k++) {
+      g.beginPath();
+      g.moveTo(gx + 4 + k * 8, gy + 2);
+      g.lineTo(gx + 4 + k * 8, gy + 26);
+      g.stroke();
+    }
+  }
+  // chains bolted to the floor (prison mood)
+  g.strokeStyle = 'rgba(120,110,95,0.35)';
+  g.lineWidth = 2;
+  for (let i = 0; i < 14; i++) {
+    const cx = RUN.wall + 60 + r() * (W - 2 * RUN.wall - 120);
+    const cy = RUN.wall + 60 + r() * (H - 2 * RUN.wall - 120);
+    const ang = r() * Math.PI * 2;
+    for (let k = 0; k < 6; k++) {
+      g.beginPath();
+      g.ellipse(cx + Math.cos(ang) * k * 9, cy + Math.sin(ang) * k * 9, 5, 3, ang + (k % 2) * 1.57, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  // wall ring
+  const w = RUN.wall;
+  g.fillStyle = '#26221f';
+  g.fillRect(0, 0, W, w);
+  g.fillRect(0, H - w, W, w);
+  g.fillRect(0, 0, w, H);
+  g.fillRect(W - w, 0, w, H);
+  g.strokeStyle = '#3d362f';
+  g.lineWidth = 2;
+  for (let y = 0; y < H; y += 16) {
+    const off = (y / 16) % 2 ? 16 : 0;
+    for (let x = off; x < W; x += 32) {
+      if (x > w && x < W - w && y > w && y < H - w) continue;
+      g.strokeRect(x, y, 32, 16);
+    }
+  }
+  g.strokeStyle = '#8c6330';
+  g.lineWidth = 3;
+  g.strokeRect(w, w, W - 2 * w, H - 2 * w);
+  // braziers in the corners (static glow baked in)
+  const corners: Array<[number, number]> = [[w + 30, w + 30], [W - w - 30, w + 30], [w + 30, H - w - 30], [W - w - 30, H - w - 30]];
+  for (const [bx, by] of corners) {
+    const grd = g.createRadialGradient(bx, by, 2, bx, by, 110);
+    grd.addColorStop(0, 'rgba(242,122,46,0.35)');
+    grd.addColorStop(1, 'rgba(242,122,46,0)');
+    g.fillStyle = grd;
+    g.fillRect(bx - 110, by - 110, 220, 220);
+    g.fillStyle = '#3a3330';
+    g.fillRect(bx - 10, by - 10, 20, 20);
+    g.fillStyle = '#f27a2e';
+    g.beginPath();
+    g.arc(bx, by, 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
+}
+
+function enemySprite(kind: EnemyKind): Sprite {
+  const d = ENEMIES[kind];
+  const R = d.radius;
+  const S = R * 2 + 8;
+  const c = makeCanvas(S, S);
+  const g = c.getContext('2d')!;
+  const m = S / 2;
+  // ground shadow
+  g.fillStyle = 'rgba(0,0,0,0.4)';
+  g.beginPath();
+  g.ellipse(m, m + R * 0.55, R, R * 0.45, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = d.color;
+  g.strokeStyle = '#0b0c10';
+  g.lineWidth = 2;
+  if (kind === 'thrall') {
+    g.beginPath();
+    g.arc(m, m, R, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.strokeStyle = '#5a5a52';
+    g.beginPath();
+    g.moveTo(m - R, m + 2);
+    g.lineTo(m + R, m + 2);
+    g.stroke();
+  } else if (kind === 'stalker') {
+    g.beginPath();
+    g.moveTo(m, m - R - 2);
+    g.lineTo(m + R, m + R * 0.7);
+    g.lineTo(m - R, m + R * 0.7);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  } else if (kind === 'hexer') {
+    g.beginPath();
+    g.moveTo(m, m - R - 3);
+    g.lineTo(m + R, m);
+    g.lineTo(m, m + R + 1);
+    g.lineTo(m - R, m);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#f0db85';
+    g.beginPath();
+    g.arc(m, m - 2, 3, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    g.beginPath();
+    g.arc(m, m, R, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 3;
+    g.stroke();
+    g.fillStyle = '#2a1414';
+    g.fillRect(m - R * 0.6, m - R * 0.25, R * 1.2, R * 0.3);
+    g.fillStyle = '#ffd147';
+    g.fillRect(m - R * 0.45, m - R * 0.2, 6, 5);
+    g.fillRect(m + R * 0.45 - 6, m - R * 0.2, 6, 5);
+  }
+  // eyes for small enemies
+  if (kind !== 'warden') {
+    g.fillStyle = '#ffcf70';
+    g.fillRect(m - 4, m - 3, 2, 2);
+    g.fillRect(m + 2, m - 3, 2, 2);
+  }
+  return c;
+}
+
+function whiteSprite(src: Sprite): Sprite {
+  const c = makeCanvas(src.width, src.height);
+  const g = c.getContext('2d')!;
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function playerSprite(): Sprite {
+  const S = 44;
+  const c = makeCanvas(S, S);
+  const g = c.getContext('2d')!;
+  const m = S / 2;
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.beginPath();
+  g.ellipse(m, m + 10, 15, 6, 0, 0, Math.PI * 2);
+  g.fill();
+  // body
+  g.fillStyle = '#7a5a38';
+  g.strokeStyle = '#0b0c10';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(m, m, 13, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // pauldrons
+  g.fillStyle = '#9aa0ad';
+  g.beginPath();
+  g.arc(m - 11, m - 2, 6, 0, Math.PI * 2);
+  g.arc(m + 11, m - 2, 6, 0, Math.PI * 2);
+  g.fill();
+  // helm
+  g.fillStyle = '#c8a46a';
+  g.beginPath();
+  g.arc(m, m - 3, 7, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  return c;
+}
+
+function gemSprite(color: string, size: number): Sprite {
+  const S = size * 2 + 4;
+  const c = makeCanvas(S, S);
+  const g = c.getContext('2d')!;
+  const m = S / 2;
+  g.fillStyle = color;
+  g.strokeStyle = 'rgba(255,255,255,0.7)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(m, m - size);
+  g.lineTo(m + size * 0.7, m);
+  g.lineTo(m, m + size);
+  g.lineTo(m - size * 0.7, m);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  return c;
+}
+
+export class SurvivorsRenderer {
+  private floor: HTMLCanvasElement;
+  private enemySprites: Record<string, Sprite> = {};
+  private enemyFlash: Record<string, Sprite> = {};
+  private player: Sprite;
+  private gemSmall: Sprite;
+  private gemBig: Sprite;
+  camX = 0;
+  camY = 0;
+  /** World units visible across the narrow screen axis. */
+  zoom = 1;
+
+  constructor() {
+    this.floor = buildFloor();
+    for (const k of Object.keys(ENEMIES) as EnemyKind[]) {
+      this.enemySprites[k] = enemySprite(k);
+      this.enemyFlash[k] = whiteSprite(this.enemySprites[k]);
+    }
+    this.player = playerSprite();
+    this.gemSmall = gemSprite('#7fd6ff', 5);
+    this.gemBig = gemSprite('#c79bff', 7);
+  }
+
+  draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, alpha = 1): void {
+    // World scale: show ~430 world px across the short side, so portrait
+    // phones see a little more vertically.
+    const short = Math.min(cssW, cssH);
+    this.zoom = short / 430;
+    const viewW = cssW / this.zoom;
+    const viewH = cssH / this.zoom;
+    // camera follows the player, clamped to the room
+    const tx = sim.px - viewW / 2;
+    const ty = sim.py - viewH / 2;
+    const k = Math.min(1, 0.18 * alpha + 0.12);
+    this.camX += (tx - this.camX) * k;
+    this.camY += (ty - this.camY) * k;
+    this.camX = clampAxis(this.camX, viewW, RUN.arenaW);
+    this.camY = clampAxis(this.camY, viewH, RUN.arenaH);
+    const cx = this.camX;
+    const cy = this.camY;
+    const s = this.zoom * dpr;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(0, 0, cssW * dpr, cssH * dpr);
+    ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+
+    // floor: blit the visible slice only
+    const sx = Math.max(0, Math.floor(cx));
+    const sy = Math.max(0, Math.floor(cy));
+    const sw = Math.min(RUN.arenaW - sx, Math.ceil(viewW) + 2);
+    const sh = Math.min(RUN.arenaH - sy, Math.ceil(viewH) + 2);
+    if (sw > 0 && sh > 0) ctx.drawImage(this.floor, sx, sy, sw, sh, sx, sy, sw, sh);
+
+    const left = cx - 60;
+    const right = cx + viewW + 60;
+    const top = cy - 60;
+    const bottom = cy + viewH + 60;
+
+    // telegraphs (under everything)
+    for (const f of sim.fx) {
+      if (f.kind !== 'slam') continue;
+      const p = 1 - f.life / f.maxLife;
+      ctx.globalAlpha = 0.25 + 0.35 * p;
+      ctx.fillStyle = '#5a1414';
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = '#eb5757';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.radius * p, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // gems
+    for (const g of sim.gems) {
+      if (g.x < left || g.x > right || g.y < top || g.y > bottom) continue;
+      const spr = g.value >= 3 ? this.gemBig : this.gemSmall;
+      ctx.drawImage(spr, g.x - spr.width / 2, g.y - spr.height / 2);
+    }
+
+    // enemies: cheap y-sort by insertion into buckets would be nicer, but a
+    // plain sort on <=260 items is ~10µs, fine.
+    const list = sim.enemies;
+    list.sort(byY);
+    for (const e of list) {
+      if (e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
+      const spr = e.flash > 0 ? this.enemyFlash[e.kind] : this.enemySprites[e.kind];
+      ctx.drawImage(spr, e.x - spr.width / 2, e.y - spr.height / 2);
+      if (e.slow > 0) {
+        ctx.strokeStyle = '#73ccff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // player
+    const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
+    if (!blink) ctx.drawImage(this.player, sim.px - this.player.width / 2, sim.py - this.player.height / 2);
+    // facing tick (weapon)
+    ctx.strokeStyle = '#d9dbe6';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(sim.px + sim.faceX * 10, sim.py + sim.faceY * 10);
+    ctx.lineTo(sim.px + sim.faceX * 22, sim.py + sim.faceY * 22);
+    ctx.stroke();
+
+    // shots
+    for (const sh of sim.shots) {
+      if (sh.x < left || sh.x > right || sh.y < top || sh.y > bottom) continue;
+      if (sh.friendly) {
+        ctx.fillStyle = '#d99947';
+        ctx.save();
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sim.time * 18);
+        ctx.fillRect(-6, -2, 12, 4);
+        ctx.fillRect(-2, -6, 4, 12);
+        ctx.restore();
+      } else if (sh.windup > 0) {
+        // telegraph: a growing ring where the bolt forms
+        ctx.strokeStyle = '#a676e0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, 4 + (0.55 - sh.windup) * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.moveTo(sh.x, sh.y);
+        ctx.lineTo(sh.x + sh.vx * 0.6, sh.y + sh.vy * 0.6);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = '#c99bff';
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ability effects
+    for (const f of sim.fx) {
+      if (f.kind === 'slam') continue;
+      const p = f.life / f.maxLife;
+      ctx.globalAlpha = Math.max(0, p);
+      ctx.strokeStyle = f.color;
+      ctx.fillStyle = f.color;
+      if (f.kind === 'arc') {
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius * (0.75 + 0.25 * (1 - p)), f.angle - f.arc, f.angle + f.arc);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, p) * 0.18;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.radius, f.angle - f.arc, f.angle + f.arc);
+        ctx.closePath();
+        ctx.fill();
+      } else if (f.kind === 'nova' || f.kind === 'synergy') {
+        ctx.lineWidth = f.kind === 'synergy' ? 6 : 4;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius * (1 - p * 0.6), 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (f.kind === 'charge') {
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(sim.px, sim.py);
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Warden health bar over head
+    if (sim.warden && sim.warden.alive) {
+      const w = sim.warden;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(w.x - 40, w.y - w.radius - 16, 80, 7);
+      ctx.fillStyle = w.hp < w.maxHp * 0.35 ? '#ff3b3b' : '#eb5757';
+      ctx.fillRect(w.x - 39, w.y - w.radius - 15, 78 * Math.max(0, w.hp / w.maxHp), 5);
+    }
+
+    // damage numbers
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const t of sim.texts) {
+      if (t.x < left || t.x > right || t.y < top || t.y > bottom) continue;
+      ctx.globalAlpha = Math.min(1, t.life * 3);
+      ctx.fillStyle = t.crit ? '#ffd147' : '#eef0f6';
+      ctx.fillText(String(t.value), t.x, t.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** Snap the camera to the player (run start). */
+  snap(sim: SurvivorsSim, cssW: number, cssH: number): void {
+    const short = Math.min(cssW, cssH);
+    this.zoom = short / 430;
+    const viewW = cssW / this.zoom;
+    const viewH = cssH / this.zoom;
+    this.camX = clampAxis(sim.px - viewW / 2, viewW, RUN.arenaW);
+    this.camY = clampAxis(sim.py - viewH / 2, viewH, RUN.arenaH);
+  }
+}
+
+function byY(a: { y: number }, b: { y: number }): number {
+  return a.y - b.y;
+}
+
+export function clampAxis(cam: number, view: number, world: number): number {
+  if (view >= world) return (world - view) / 2;
+  return Math.max(0, Math.min(world - view, cam));
+}
