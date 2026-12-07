@@ -1,5 +1,5 @@
 import React from 'react';
-import { SurvivorsGame } from './survivors/SurvivorsGame';
+import { SurvivorsGame } from './survivors/ui/SurvivorsGame';
 
 // The Survivors slice is the game now. The old ARPG (gear, loot, bag, forge,
 // talents, 6-slot grid) stays in the repo, dormant, behind ?legacy.
