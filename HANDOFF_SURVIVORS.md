@@ -16,16 +16,28 @@ survivors-like (Vampire Survivors style). Abilities AUTO-FIRE.
   When you INTEND to change side-scroll behavior, update `EXPECTED`.
 - simulation.ts: 4,580 -> 4,346 lines.
 
+## Done: chunk 2 (top-down movement, behind a switch)
+- `src/engine/movement/topDown.ts`: free 2D player movement (stick or WASD,
+  no gravity, jump/drop swallowed), arena bounds `TOPDOWN_BOUNDS`, charge
+  dashes toward their landing point, enemies steer straight at the player in
+  2D (ranged ones hold keepMin..keepMax), O(n^2) separation so swarms don't
+  stack, `chargeLandingTopDown`.
+- `GameSimulation.movementMode` ('sideScroll' default | 'topDown') and
+  `setMovementMode()`. In topDown every enemy aggroes immediately
+  (`thinkEnemyTopDown`). Side-scroll code path untouched (parity test passes).
+- InputState gained `controlAxisY` and `keyboardUp`. BattleHUD feeds the
+  joystick's full 2D vector in topDown (full speed past full_speed_at).
+- Try it: open the game with `?mode=topdown`, or press V to toggle.
+- `tests/topdown.test.ts`: 5 checks (diagonal move, bounds, W key, enemies
+  converge without stacking, switching back).
+- Not yet: camera only follows X and the art is still side-view (chunk 3).
+
 ## Checks (all must stay green)
     npx tsc --noEmit
-    npm test          # 4 suites
+    npm test          # 5 suites
     npx vite build
 
 ## Next chunks (one at a time, commit after each)
-2. `movement/topDown.ts`: free 2D movement from the joystick (x and y axes,
-   no gravity), arena bounds instead of ground/ledges; enemies steer straight
-   at the player with simple separation. Add a `movementMode: 'sideScroll' |
-   'topDown'` switch on the sim; default stays sideScroll until parity.
 3. Camera: follow player on both axes in `stepCamera`; ArenaCanvas draws a
    tiled top-down floor instead of the side-view background and ledges.
 4. Auto-fire: each equipped ability casts itself on cooldown at the nearest

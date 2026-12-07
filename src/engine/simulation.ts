@@ -112,6 +112,16 @@ import {
   walkEnemy,
   type BodyMoveResult,
 } from './movement/sideScroll';
+import {
+  brakeEnemy,
+  chargeLandingTopDown,
+  chaseEnemyTopDown,
+  clampToBounds,
+  moveEnemyTopDown,
+  separateEnemies,
+  stepTopDownPlayer,
+  type MovementMode,
+} from './movement/topDown';
 import { SeededRng } from './rng';
 import {
   DEFAULT_CHAMBER,
@@ -174,6 +184,8 @@ function vfxHex(school: string): string {
 
 export interface InputState {
   controlAxisX: number;
+  /** Vertical stick intent in [-1, 1], +1 = down the screen. Top-down mode only. */
+  controlAxisY: number;
   controlActive: boolean;
   controlDigital: boolean;
   controlJumpHeld: boolean;
@@ -181,6 +193,8 @@ export interface InputState {
   keyboardRight: boolean;
   keyboardJumpHeld: boolean;
   keyboardDownHeld: boolean;
+  /** W / ArrowUp held. Top-down mode only (side-scroll reads jump instead). */
+  keyboardUp: boolean;
   buttonJumpHeld: boolean;
 }
 
@@ -457,6 +471,7 @@ export class GameSimulation {
   public settings: SettingsState;
   public input: InputState = {
     controlAxisX: 0,
+    controlAxisY: 0,
     controlActive: false,
     controlDigital: false,
     controlJumpHeld: false,
@@ -464,8 +479,12 @@ export class GameSimulation {
     keyboardRight: false,
     keyboardJumpHeld: false,
     keyboardDownHeld: false,
+    keyboardUp: false,
     buttonJumpHeld: false,
   };
+
+  /** 'sideScroll' is the original game; 'topDown' is the survivors pivot. */
+  public movementMode: MovementMode = 'sideScroll';
 
   public players = new Map<string, PlayerState>();
   public localPlayerId = 'player_1';
@@ -2240,6 +2259,7 @@ export class GameSimulation {
   }
 
   private chargeLanding(target: InternalEnemy): { x: number; y: number } {
+    if (this.movementMode === 'topDown') return chargeLandingTopDown(this.p, target);
     const surfaceY = this.surfaceYUnder(target.x, target.y);
     if (!Number.isFinite(surfaceY)) return { x: target.x, y: target.y };
     const side = this.p.x > target.x ? 1 : -1;
@@ -2886,7 +2906,46 @@ export class GameSimulation {
     }
   }
 
+  public setMovementMode(mode: MovementMode): void {
+    if (mode === this.movementMode) return;
+    this.movementMode = mode;
+    const pl = this.p;
+    pl.vx = 0;
+    pl.vy = 0;
+    pl.onFloor = true;
+    if (mode === 'topDown') {
+      const p = clampToBounds(pl.x, pl.y, PLAYER_HALF_W);
+      pl.x = p.x;
+      pl.y = p.y;
+    } else {
+      pl.y = GROUND_Y;
+    }
+    for (const e of this.enemies) {
+      e.vx = 0;
+      e.vy = 0;
+      if (mode === 'sideScroll') {
+        e.y = Math.min(e.y, GROUND_Y);
+        e.onFloor = false;
+      }
+    }
+  }
+
   private stepPlayerPhysics(delta: number): void {
+    if (this.movementMode === 'topDown') {
+      stepTopDownPlayer(
+        this.p,
+        this.input,
+        {
+          getRunSpeed: () => this.effectiveRunSpeed(),
+          baseRunSpeed: this.baseRunSpeed,
+          dashTarget: this.pendingCharge
+            ? { x: this.pendingCharge.landingX, y: this.pendingCharge.landingY }
+            : null,
+        },
+        delta,
+      );
+      return;
+    }
     stepSideScrollPlayer(
       this.p,
       this.input,
@@ -3225,9 +3284,11 @@ export class GameSimulation {
         continue;
       }
 
+      const topDown = this.movementMode === 'topDown';
       if (e.castLeft > 0) {
         e.castLeft = Math.max(0, e.castLeft - delta);
-        e.vx = moveToward(e.vx, 0, ENEMY_ACCEL * delta);
+        if (topDown) brakeEnemy(e, delta);
+        else e.vx = moveToward(e.vx, 0, ENEMY_ACCEL * delta);
         setCastProgressAnim(e.anim, e.castTotal > 0 ? clamp(1 - e.castLeft / e.castTotal, 0, 1) : 0);
         if (e.castLeft <= 0) {
           this.resolveEnemyCast(e);
@@ -3236,6 +3297,12 @@ export class GameSimulation {
         e.noticeLeft = Math.max(0, e.noticeLeft - delta);
         e.attackWait = Math.max(0, e.attackWait - delta);
         this.thinkEnemy(e, delta);
+      }
+
+      if (topDown) {
+        moveEnemyTopDown(e, delta);
+        stepAnim(e.anim, delta, Math.hypot(e.vx, e.vy), 0, true, e.facing, e.moveSpeed || 120);
+        continue;
       }
 
       if (e.dropLeft > 0) e.dropLeft -= delta;
@@ -3250,6 +3317,7 @@ export class GameSimulation {
 
       stepAnim(e.anim, delta, e.vx, e.vy, e.onFloor, e.facing, e.moveSpeed || 120);
     }
+    if (this.movementMode === 'topDown') separateEnemies(this.enemies);
   }
 
   private effectiveEnemySpeed(e: InternalEnemy): number {
@@ -3258,6 +3326,10 @@ export class GameSimulation {
   }
 
   private thinkEnemy(e: InternalEnemy, delta: number): void {
+    if (this.movementMode === 'topDown') {
+      this.thinkEnemyTopDown(e, delta);
+      return;
+    }
     const pl = this.p;
     const dist = Math.hypot(pl.x - e.x, pl.y - e.y);
     const canAct = !pl.dead;
@@ -3356,6 +3428,27 @@ export class GameSimulation {
       }
       if (Math.abs(dx) > 4) e.facing = dx > 0 ? 1 : -1;
     }
+  }
+
+  /** Survivors rules: every enemy knows where you are and comes for you. */
+  private thinkEnemyTopDown(e: InternalEnemy, delta: number): void {
+    const pl = this.p;
+    if (pl.dead) {
+      brakeEnemy(e, delta);
+      return;
+    }
+    if (!e.aggroed) {
+      this.spotPlayer(e);
+      e.aggroed = true;
+    }
+    const dist = Math.hypot(pl.x - e.x, pl.y - e.y);
+    if (dist <= e.attackRange && e.attackWait <= 0 && e.noticeLeft <= 0) {
+      brakeEnemy(e, delta);
+      this.beginEnemyCast(e, e.castLabel, e.castTime);
+      return;
+    }
+    const ranged = e.behavior === 'ranged_kiter' || e.behavior === 'ledge_sniper';
+    chaseEnemyTopDown(e, pl, delta, this.effectiveEnemySpeed(e), ranged);
   }
 
   private spotPlayer(e: InternalEnemy): void {
