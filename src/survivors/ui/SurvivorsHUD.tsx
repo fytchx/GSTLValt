@@ -1,3 +1,4 @@
+import { playSfx, unlockAudio } from '../audio/sfx';
 // Run screen: canvas + ornate lean HUD. The game loop never goes through React:
 // the canvas and HUD bars are written directly each frame, and React only
 // re-renders when the run state changes (level-up, pause, death, victory).
@@ -162,6 +163,10 @@ export const SurvivorsHUD: React.FC<{
         const n = Math.max(1, Math.ceil(dt / STEP - 1e-6));
         const sub = dt / n;
         for (let i = 0; i < n; i++) sim.step(sub);
+      }
+      if (sim.sfxQueue.length > 0) {
+        for (const sfx of sim.sfxQueue) playSfx(sfx);
+        sim.sfxQueue.length = 0;
       }
 
       renderer.draw(ctx, sim, cssW, cssH, dpr, dt);
@@ -333,6 +338,7 @@ export const SurvivorsHUD: React.FC<{
   }, [settings.stickMode, settings.stickSize, settings.stickOpacity, settings.leftHanded]);
 
   const onDown = (e: React.PointerEvent) => {
+    unlockAudio();
     if (stick.current) return;
     (e.target as Element).setPointerCapture?.(e.pointerId);
     let ox = e.clientX;

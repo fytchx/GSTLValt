@@ -23,6 +23,8 @@ export interface Settings {
   quality: 'low' | 'medium' | 'high';
   screenShake: boolean;
   vibration: boolean;
+  sfx: boolean;
+  sfxVolume: number;
   showFps: boolean;
   /** Pause when you switch apps or lock the phone. */
   autoPause: boolean;
@@ -40,6 +42,8 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'medium',
   screenShake: true,
   vibration: true,
+  sfx: true,
+  sfxVolume: 0.65,
   showFps: false,
   autoPause: true,
 };
@@ -70,6 +74,8 @@ function sanitize(s: Settings): Settings {
     stickOpacity: clamp(s.stickOpacity, 0.15, 1, DEFAULT_SETTINGS.stickOpacity),
     effects: s.effects === 'reduced' ? 'reduced' : 'full',
     quality: s.quality in QUALITY_DPR ? s.quality : DEFAULT_SETTINGS.quality,
+    sfx: typeof s.sfx === 'boolean' ? s.sfx : DEFAULT_SETTINGS.sfx,
+    sfxVolume: clamp(s.sfxVolume, 0, 1, DEFAULT_SETTINGS.sfxVolume),
   };
 }
 

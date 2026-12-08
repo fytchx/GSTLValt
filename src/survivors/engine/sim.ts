@@ -1,3 +1,4 @@
+import type { SfxKind } from '../audio/sfx';
 // Survivors simulation. Pure TypeScript, no DOM, no React.
 // Fixed 60 Hz step. Every live entity lives in a pooled array and dead ones
 // are swap-compacted back into a pool, so steady-state frames allocate
@@ -395,6 +396,7 @@ export class SurvivorsSim {
   talentFound = 0;
   /** Announcements for the HUD; it shifts them off. */
   banners: SimBanner[] = [];
+  sfxQueue: SfxKind[] = [];
   /** Timeline events that already fired (tests, debugging). */
   firedEvents: ActEvent[] = [];
   private randomHandlers: Partial<Record<RandomEventKind, RandomEventHandler>> = {};
@@ -715,6 +717,7 @@ export class SurvivorsSim {
       this.pendingLevels++;
     }
     if (this.pendingLevels > 0 && this.state === 'playing') {
+      this.sfxQueue.push('levelUp');
       this.state = 'levelup';
       this.choices = this.buildChoices();
     }
@@ -859,8 +862,10 @@ export class SurvivorsSim {
     e.hp -= amount;
     e.flash = 0.1;
     this.stats.damageDealt += amount;
+    this.sfxQueue.push(crit ? 'crit' : 'hit');
     if (showText) this.pushText(e.x, e.y - e.radius, amount, crit);
     if (e.hp <= 0) {
+      this.sfxQueue.push('kill');
       if (synergy && this.enhancers.has('executionersOath')) this.dashCd = Math.max(0, this.dashCd - 0.5);
       this.killEnemy(e);
     }
@@ -917,6 +922,7 @@ export class SurvivorsSim {
     if (this.invuln > 0 || this.devGod || this.state !== 'playing') return;
     this.hp -= dmg * (1 - this.base.defense);
     this.hurtFlash = 0.18;
+    this.sfxQueue.push('hurt');
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
       this.ironCd = 3;
       this.blasts.push(this.px, this.py, -20); // negative = mini Thunder Clap
@@ -1142,6 +1148,7 @@ export class SurvivorsSim {
     }
     const m = this.move;
     this.dashCd = m.cooldown * this.base.dashCdMul;
+    this.sfxQueue.push('dash');
     this.invuln = m.invuln;
     this.faceX = dx;
     this.faceY = dy;
@@ -1285,6 +1292,7 @@ export class SurvivorsSim {
         this.wardenSpawned = true;
         const [x, y] = this.spawnPoint();
         this.warden = this.spawnEnemy(ev.boss, x, y);
+        this.sfxQueue.push('boss');
         this.banners.push({ text: ENEMIES[ev.boss].name.toUpperCase(), sub: 'The final guard awakens', color: '#eb5757' });
       } else if (ev.type === 'random') {
         const h = this.randomHandlers[ev.kind];
@@ -1313,6 +1321,7 @@ export class SurvivorsSim {
     e.attackCd = af.burst ? af.burst.cooldown : 3;
     this.elitesAlive.push(e);
     if (!silentBanner) {
+      this.sfxQueue.push('boss');
       this.banners.push({ text: 'ELITE INCOMING', sub: `${def.name} · ${af.name}`, color: def.color });
     }
     return e;
@@ -1381,6 +1390,7 @@ export class SurvivorsSim {
           });
         } else {
           this.chestsFound++;
+          this.sfxQueue.push('chest');
           this.banners.push({ text: 'GEAR CHEST', sub: 'Opens when the run ends', color: '#e0a040' });
         }
         continue;
@@ -2131,6 +2141,7 @@ export class SurvivorsSim {
         g.y += (dy / d) * v * dt;
         if (d < 14) {
           g.alive = false;
+          this.sfxQueue.push('xp');
           this.gainXp(g.value);
         }
       }

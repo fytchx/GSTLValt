@@ -1,3 +1,4 @@
+import { unlockAudio } from '../audio/sfx';
 import React, { useMemo, useState } from 'react';
 import {
   ABILITIES,
