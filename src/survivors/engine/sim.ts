@@ -12,6 +12,8 @@ import {
   ACTS,
   AFFIXES,
   ELITE_RULES,
+  MIMIC_ELITE,
+  TRADER_RULES,
   CLASSES,
   ENEMIES,
   MAX_ABILITIES,
@@ -85,7 +87,25 @@ export interface Enemy {
 export interface Chest {
   x: number;
   y: number;
+  mimic: boolean;
   alive: boolean;
+}
+
+/** Chunk 6: Dark Trader NPC standing in the world until approached. */
+export interface TraderNpc {
+  x: number;
+  y: number;
+  alive: boolean;
+}
+
+export interface TraderOffer {
+  id: 'heal' | 'reroll' | 'level';
+  name: string;
+  desc: string;
+  cost: number;
+  glyph: string;
+  color: string;
+  bought: boolean;
 }
 
 /** Something the HUD should announce (elite incoming, boss, chest). */
@@ -217,7 +237,7 @@ export interface RunSummary {
   level: number;
 }
 
-export type RunState = 'playing' | 'levelup' | 'dead' | 'won';
+export type RunState = 'playing' | 'levelup' | 'trader' | 'dead' | 'won';
 
 export interface SimInput {
   mx: number;
@@ -345,6 +365,9 @@ export class SurvivorsSim {
   chests: Chest[] = [];
   /** Gear Chests picked up this run (opened at run end). */
   chestsFound = 0;
+  /** Chunk 6: active Dark Trader NPC in the world. */
+  trader: TraderNpc | null = null;
+  traderOffers: TraderOffer[] = [];
   /** Talent Essence picked up this run (paid out at run end). */
   talentFound = 0;
   /** Announcements for the HUD; it shifts them off. */
@@ -373,6 +396,8 @@ export class SurvivorsSim {
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
     this.starters = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
     for (const id of this.starters) this.addAbility(id);
+    this.onRandomEvent('mimic', () => this.spawnMimicChest());
+    this.onRandomEvent('darkTrader', () => this.spawnDarkTrader());
   }
 
   // ------------------------------------------------------------- abilities
@@ -1082,6 +1107,15 @@ export class SurvivorsSim {
     this.pendingLevels = prevPending;
   }
 
+  /** Dev menu: spawn a Mimic chest or Dark Trader nearby. */
+  devSpawnMimic(): void {
+    this.spawnMimicChest();
+  }
+
+  devSpawnTrader(): void {
+    this.spawnDarkTrader();
+  }
+
   /** Dev menu: spawn `count` of any enemy kind on the spawn ring. */
   devSpawn(kind: EnemyKind, count: number): void {
     for (let i = 0; i < count && this.enemies.length < RUN.maxEnemies; i++) {
@@ -1121,10 +1155,10 @@ export class SurvivorsSim {
   }
 
   /** Spawn a named Champion with one random affix from the act's pool. */
-  spawnElite(def: EliteDef, affix?: AffixId): Enemy {
+  spawnElite(def: EliteDef, affix?: AffixId, at?: [number, number], silentBanner = false): Enemy {
     const pool = this.act.affixPool;
     const af = AFFIXES[affix ?? pool[(this.rand() * pool.length) | 0]];
-    const [x, y] = this.spawnPoint();
+    const [x, y] = at ?? this.spawnPoint();
     const e = this.spawnEnemy(def.base, x, y);
     e.elite = true;
     e.eliteId = def.id;
@@ -1139,30 +1173,53 @@ export class SurvivorsSim {
     e.kbMul = af.unstoppable ? 0 : ELITE_RULES.knockbackMul;
     e.attackCd = af.burst ? af.burst.cooldown : 3;
     this.elitesAlive.push(e);
-    this.banners.push({ text: 'ELITE INCOMING', sub: `${def.name} · ${af.name}`, color: def.color });
+    if (!silentBanner) {
+      this.banners.push({ text: 'ELITE INCOMING', sub: `${def.name} · ${af.name}`, color: def.color });
+    }
     return e;
   }
 
   /** Elite (or any future champion) definition behind an enemy. */
   eliteDef(e: Enemy): EliteDef | undefined {
-    return e.elite ? this.act.elites[e.eliteId] : undefined;
+    if (!e.elite) return undefined;
+    if (e.eliteId === MIMIC_ELITE.id) return MIMIC_ELITE;
+    return this.act.elites[e.eliteId];
   }
 
   private killElite(e: Enemy): void {
-    const def = this.act.elites[e.eliteId];
+    const def = this.eliteDef(e);
     this.dropGem(e.x, e.y, def?.xp ?? 20);
     this.goldFound += ELITE_RULES.gold;
     this.talentFound += ELITE_RULES.talentCluster;
     this.elitesKilled++;
     const i = this.elitesAlive.indexOf(e);
     if (i >= 0) this.elitesAlive.splice(i, 1);
-    this.dropChest(e.x, e.y);
+    if (e.eliteId === MIMIC_ELITE.id) {
+      this.dropChest(e.x - 16, e.y);
+      this.dropChest(e.x + 16, e.y);
+    } else {
+      this.dropChest(e.x, e.y);
+    }
     this.pushFx('nova', e.x, e.y, 0, 0, 70, def?.color ?? '#e0a040', 0.35);
   }
 
-  /** Drop a Gear Chest pickup (also used by chunk 6 Mimics / Traders). */
-  dropChest(x: number, y: number): void {
-    this.chests.push({ x, y, alive: true });
+  /** Drop a Gear Chest pickup (or a disguised Mimic chest). */
+  dropChest(x: number, y: number, mimic = false): void {
+    this.chests.push({ x, y, mimic, alive: true });
+  }
+
+  spawnMimicChest(): void {
+    const ang = this.rand() * Math.PI * 2;
+    const dist = 135;
+    this.dropChest(this.px + Math.cos(ang) * dist, this.py + Math.sin(ang) * dist, true);
+    this.banners.push({ text: 'STRANGE CHEST', sub: 'A gilded chest glints nearby', color: MIMIC_ELITE.color });
+  }
+
+  spawnDarkTrader(): void {
+    const ang = this.rand() * Math.PI * 2;
+    const dist = 155;
+    this.trader = { x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, alive: true };
+    this.banners.push({ text: 'DARK TRADER', sub: 'A hooded merchant awaits nearby', color: '#9c7bff' });
   }
 
   private stepChests(): void {
@@ -1173,13 +1230,98 @@ export class SurvivorsSim {
       const dy = this.py - c.y;
       if (dx * dx + dy * dy < r * r) {
         c.alive = false;
-        this.chestsFound++;
-        this.banners.push({ text: 'GEAR CHEST', sub: 'Opens when the run ends', color: '#e0a040' });
+        if (c.mimic) {
+          const m = this.spawnElite(MIMIC_ELITE, undefined, [c.x, c.y], true);
+          const af = AFFIXES[m.affix as AffixId];
+          this.pushFx('nova', c.x, c.y, 0, 0, 80, MIMIC_ELITE.color, 0.4);
+          this.banners.push({
+            text: 'MIMIC AMBUSH!',
+            sub: `${MIMIC_ELITE.name}${af ? ` · ${af.name}` : ''}`,
+            color: MIMIC_ELITE.color,
+          });
+        } else {
+          this.chestsFound++;
+          this.banners.push({ text: 'GEAR CHEST', sub: 'Opens when the run ends', color: '#e0a040' });
+        }
         continue;
       }
       this.chests[n++] = c;
     }
     this.chests.length = n;
+  }
+
+  private stepTrader(): void {
+    const t = this.trader;
+    if (!t || !t.alive) return;
+    const dx = this.px - t.x;
+    const dy = this.py - t.y;
+    const r = TRADER_RULES.interactRadius;
+    if (dx * dx + dy * dy < r * r) {
+      t.alive = false;
+      this.trader = null;
+      this.traderOffers = [
+        {
+          id: 'heal',
+          name: 'Crimson Draught',
+          desc: `Restore ${Math.round(TRADER_RULES.healFraction * 100)}% Max HP.`,
+          cost: TRADER_RULES.healCost,
+          glyph: '+',
+          color: '#e05353',
+          bought: false,
+        },
+        {
+          id: 'reroll',
+          name: 'Fate Die',
+          desc: '+1 Draft Reroll for this run.',
+          cost: TRADER_RULES.rerollCost,
+          glyph: '↻',
+          color: '#ffd147',
+          bought: false,
+        },
+        {
+          id: 'level',
+          name: 'Forbidden Tome',
+          desc: 'Gain +1 Level immediately.',
+          cost: TRADER_RULES.levelCost,
+          glyph: '★',
+          color: '#7fd6ff',
+          bought: false,
+        },
+      ];
+      this.state = 'trader';
+    }
+  }
+
+  /** Purchase one of the Dark Trader's 3 offers using run Gold. */
+  buyTraderOffer(index: number): boolean {
+    if (this.state !== 'trader') return false;
+    const o = this.traderOffers[index];
+    if (!o || o.bought || this.goldFound < o.cost) return false;
+    this.goldFound -= o.cost;
+    o.bought = true;
+    if (o.id === 'heal') {
+      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * TRADER_RULES.healFraction));
+    } else if (o.id === 'reroll') {
+      this.rerolls++;
+    } else if (o.id === 'level') {
+      this.level++;
+      this.stats.level = this.level;
+      this.xpNext = xpToNext(this.level);
+      this.pendingLevels++;
+    }
+    return true;
+  }
+
+  /** Leave the Dark Trader and resume (or open pending level-up draft). */
+  closeTrader(): void {
+    if (this.state !== 'trader') return;
+    this.traderOffers = [];
+    if (this.pendingLevels > 0) {
+      this.state = 'levelup';
+      this.choices = this.buildChoices();
+    } else {
+      this.state = 'playing';
+    }
   }
 
   /** Molten affix: telegraphed fire burst around the elite. */
@@ -1312,6 +1454,7 @@ export class SurvivorsSim {
     this.stepZones(dt);
     this.stepGems(dt);
     this.stepChests();
+    this.stepTrader();
     this.flushBlasts();
 
     for (const f of this.fx) if (f.alive && (f.life -= dt) <= 0) f.alive = false;

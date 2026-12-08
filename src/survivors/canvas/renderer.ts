@@ -446,7 +446,7 @@ export class SurvivorsRenderer {
         if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
         const bob = Math.sin(sim.time * 4) * 2;
         ctx.globalAlpha = 0.35 + 0.15 * Math.sin(sim.time * 6);
-        ctx.fillStyle = '#e0a040';
+        ctx.fillStyle = c.mimic ? '#d48cff' : '#e0a040';
         ctx.beginPath();
         ctx.ellipse(c.x, c.y + 8, 16, 6, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -458,6 +458,54 @@ export class SurvivorsRenderer {
           ctx.strokeStyle = '#e0a040';
           ctx.strokeRect(c.x - 10, c.y - 6 + bob, 20, 14);
         }
+      }
+    }
+
+    // Dark Trader NPC (hooded merchant with arcane aura + nameplate)
+    if (sim.trader && sim.trader.alive) {
+      const tr = sim.trader;
+      if (tr.x >= left && tr.x <= right && tr.y >= top && tr.y <= bottom) {
+        const pulse = 1 + 0.08 * Math.sin(sim.time * 4);
+        const bob = Math.sin(sim.time * 3) * 1.5;
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = '#9c7bff';
+        ctx.beginPath();
+        ctx.ellipse(tr.x, tr.y + 10, 22 * pulse, 9 * pulse, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = '#9c7bff';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // cloak & hood
+        ctx.fillStyle = '#1b1628';
+        ctx.beginPath();
+        ctx.moveTo(tr.x, tr.y - 16 + bob);
+        ctx.lineTo(tr.x + 12, tr.y + 10 + bob);
+        ctx.lineTo(tr.x - 12, tr.y + 10 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#9c7bff';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // glowing eyes + gold lantern
+        ctx.fillStyle = '#d4b8ff';
+        ctx.fillRect(tr.x - 4, tr.y - 8 + bob, 2.5, 2.5);
+        ctx.fillRect(tr.x + 1.5, tr.y - 8 + bob, 2.5, 2.5);
+        ctx.fillStyle = '#ffd147';
+        ctx.beginPath();
+        ctx.arc(tr.x + 10, tr.y + 2 + bob, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '700 9px Cinzel, serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#000';
+        ctx.strokeText('DARK TRADER', tr.x, tr.y - 22);
+        ctx.fillStyle = '#d8c4ff';
+        ctx.fillText('DARK TRADER', tr.x, tr.y - 22);
       }
     }
 

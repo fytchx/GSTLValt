@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Choice } from '../engine/sim';
 import { iconFor } from './icons';
+import { CurrencyIcon, HeaderPlaque, OrnatePanel } from './OrnateUI';
 
 interface Props {
   level: number;
@@ -13,34 +14,47 @@ interface Props {
 /** Pause-on-level-up draft: pick 1 of 3, with synergy badges. */
 export const LevelUpModal: React.FC<Props> = ({ level, choices, rerolls, onPick, onReroll }) => (
   <div className="sv-modal">
-    <h2>Level {level}</h2>
-    <p className="sv-modal-sub">Choose one</p>
-    {choices.map((c, i) => (
-      <button
-        key={c.type + c.id}
-        className={`sv-card${c.completesSynergy ? ' sv-card-syn-ready' : ''}`}
-        onClick={() => onPick(i)}
-        style={{ borderColor: c.color }}
-      >
-        <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>
-          {iconFor(c.id) ? <img src={iconFor(c.id)!} alt="" /> : c.glyph}
-        </span>
-        <span className="sv-card-body">
-          <span className="sv-card-name">
-            {c.name}
-            <em>{c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? '' : `Lv ${c.level}`}</em>
+    <OrnatePanel className="sv-modal-box sv-enter-anim">
+      <HeaderPlaque>
+        <h2 className="sv-plaque-h2">Level {level}</h2>
+      </HeaderPlaque>
+      <p className="sv-modal-sub">Choose an ability or upgrade</p>
+
+      <div className="sv-choice-list">
+        {choices.map((c, i) => (
+          <button
+            key={c.type + c.id}
+            className={`sv-card${c.completesSynergy ? ' sv-card-syn-ready' : ''}`}
+            onClick={() => onPick(i)}
+            style={{ borderColor: c.color }}
+          >
+            <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>
+              {iconFor(c.id) ? <img src={iconFor(c.id)!} alt="" /> : c.glyph}
+            </span>
+            <span className="sv-card-body">
+              <span className="sv-card-name">
+                <span>{c.name}</span>
+                <em>{c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
+              </span>
+              <span className="sv-card-text">{c.text}</span>
+              {c.completesSynergy ? (
+                <span className="sv-card-badge">SYNERGY READY: {c.completesSynergy}</span>
+              ) : (
+                c.synergyHint && <span className="sv-card-syn">Synergy path: {c.synergyHint}</span>
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {rerolls > 0 && (
+        <button className="sv-btn sv-btn-reroll" onClick={onReroll}>
+          <span className="sv-btn-inline">
+            <CurrencyIcon kind="rerollTokens" size={16} />
+            <span>Reroll Draft ({rerolls})</span>
           </span>
-          <span className="sv-card-text">{c.text}</span>
-          {c.completesSynergy ? (
-            <span className="sv-card-badge">SYNERGY: {c.completesSynergy}</span>
-          ) : (
-            c.synergyHint && <span className="sv-card-syn">Synergy path: {c.synergyHint}</span>
-          )}
-        </span>
-      </button>
-    ))}
-    {rerolls > 0 && (
-      <button className="sv-btn" onClick={onReroll}>Reroll ({rerolls})</button>
-    )}
+        </button>
+      )}
+    </OrnatePanel>
   </div>
 );

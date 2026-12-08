@@ -1,17 +1,5 @@
-// Developer menu. Visible to everyone for now; set DEV_MENU = false (or gate
+// Developer menu. Always visible for testing; set DEV_MENU = false (or gate
 // it on `import.meta.env.DEV`) before a public release.
-//
-// Everything here is generated from the data registries, never hand-listed:
-//   currencies  <- data/currencies.ts CURRENCIES
-//   gear        <- CLASSES, GEAR_SLOTS, RARITIES, ENHANCERS (+ engine generateGear)
-//   talents     <- TALENT_TREES
-//   abilities   <- the class's starters + extras (data/classes.ts)
-//   passives    <- PASSIVES
-//   enemies     <- ENEMIES (bosses flagged)
-//   elites      <- the current act's `elites`, affixes <- AFFIXES
-//   time jumps  <- the current act's `timeline`
-// So new classes, abilities, gear, currencies, acts and events show up here
-// with no edits to this file.
 
 import React, { useState } from 'react';
 import {
@@ -39,14 +27,15 @@ import { generateGear } from '../engine/lootAndCraft';
 import { itemId, newSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { fmtTime } from './format';
+import { CurrencyIcon, HeaderPlaque, OrnatePanel } from './OrnateUI';
 
 export const DEV_MENU = true;
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <>
+  <div className="sv-dev-block">
     <div className="sv-dev-section">{title}</div>
     <div className="sv-dev-grid">{children}</div>
-  </>
+  </div>
 );
 
 function Tabs<T extends string>({ tabs, value, onChange }: { tabs: T[]; value: T; onChange: (t: T) => void }) {
@@ -75,8 +64,10 @@ type RunTab = 'Run' | 'Build' | 'Spawn';
 export const RunDevMenu: React.FC<RunProps> = ({ sim, onClose }) => {
   const [tab, setTab] = useState<RunTab>('Run');
   const [, force] = useState(0);
-  const act = (fn: () => void) => () => {
+  const [toast, setToast] = useState<string | null>(null);
+  const act = (fn: () => void, note?: string) => () => {
     fn();
+    if (note) setToast(note);
     force((n) => n + 1);
   };
   const [affix, setAffix] = useState<AffixId | 'random'>('random');
@@ -87,94 +78,210 @@ export const RunDevMenu: React.FC<RunProps> = ({ sim, onClose }) => {
   const jumps = [...new Set(sim.act.timeline.map((e) => e.at))].sort((a, b) => a - b);
 
   return (
-    <div className="sv-modal sv-dev">
-      <h2>Dev Menu</h2>
-      <div className="sv-dev-info">
-        {sim.act.name} · {fmtTime(sim.time)} · {sim.wave.name} · Lv {sim.level} · {sim.enemies.length} foes
-      </div>
-      <Tabs tabs={['Run', 'Build', 'Spawn'] as RunTab[]} value={tab} onChange={setTab} />
+    <div className="sv-modal sv-dev-wrap">
+      <OrnatePanel className="sv-modal-box sv-dev sv-enter-anim">
+        <div className="sv-dev-head">
+          <HeaderPlaque>
+            <h2 className="sv-plaque-h2">Run Dev Tools</h2>
+          </HeaderPlaque>
+          <button className="sv-x" aria-label="Close" onClick={onClose}>
+            ✕
+          </button>
+        </div>
 
-      {tab === 'Run' && (
-        <>
-          <Section title="Player">
-            <button className={`sv-btn ${sim.devGod ? 'sv-dev-on' : ''}`} onClick={act(() => (sim.devGod = !sim.devGod))}>
-              God mode {sim.devGod ? 'ON' : 'OFF'}
-            </button>
-            <button className="sv-btn" onClick={act(() => sim.devHeal())}>Full heal</button>
-            <button className="sv-btn" onClick={act(() => sim.devKillAll())}>Kill all</button>
-            <button className="sv-btn" onClick={act(() => (sim.goldFound += 100))}>+100 run Gold</button>
-            <button className="sv-btn" onClick={act(() => (sim.talentFound += 5))}>+5 run TE</button>
-            <button className="sv-btn" onClick={act(() => sim.dropChest(sim.px + 40, sim.py))}>Drop Gear Chest</button>
-          </Section>
-          <Section title="Jump to (timeline)">
-            {jumps.map((t) => (
-              <button key={t} className="sv-btn" disabled={sim.time >= t} onClick={act(() => sim.devJumpTo(t))}>
-                {fmtTime(t)}
-              </button>
-            ))}
-            <button className="sv-btn" onClick={act(() => sim.devJumpTo(sim.time + 30))}>+30 s</button>
-          </Section>
-        </>
-      )}
+        <div className="sv-dev-info">
+          {sim.act.name} · {fmtTime(sim.time)} · {sim.wave.name} · Lv {sim.level} · {Math.ceil(sim.hp)}/{sim.maxHp} HP ·{' '}
+          {sim.enemies.length} foes
+        </div>
+        {toast && <div className="sv-dev-toast">{toast}</div>}
 
-      {tab === 'Build' && (
-        <>
-          <Section title={`Level (now ${sim.level})`}>
-            {[1, 5, 10].map((n) => (
-              <button key={n} className="sv-btn" onClick={act(() => sim.devAddLevels(n, autoPick))}>+{n} level{n > 1 ? 's' : ''}</button>
-            ))}
-            <button className={`sv-btn ${autoPick ? 'sv-dev-on' : ''}`} onClick={() => setAutoPick(!autoPick)}>
-              Auto-pick {autoPick ? 'ON' : 'OFF'}
-            </button>
-          </Section>
-          <Section title="Abilities (tap = Lv max)">
-            <button className="sv-btn" onClick={act(() => sim.devMaxAbilities())}>Max all owned</button>
-            {pool.map((id) => (
-              <button key={id} className={`sv-btn ${owned.has(id) ? 'sv-dev-on' : ''}`} onClick={act(() => sim.setAbilityLevel(id, MAX_ABILITY_LEVEL))}>
-                {ABILITIES[id]?.name ?? id}{owned.has(id) ? ` Lv${owned.get(id)}` : ''}
-              </button>
-            ))}
-          </Section>
-          <Section title="Passives (+1 rank)">
-            {Object.values(PASSIVES).map((p) => (
-              <button key={p.id} className="sv-btn" onClick={act(() => sim.devApply('passive', p.id))}>
-                {p.name} {sim.passives[p.id] ? `(${sim.passives[p.id]})` : ''}
-              </button>
-            ))}
-          </Section>
-        </>
-      )}
+        <Tabs tabs={['Run', 'Build', 'Spawn'] as RunTab[]} value={tab} onChange={setTab} />
 
-      {tab === 'Spawn' && (
-        <>
-          <Section title="Enemies">
-            {[1, 10, 50].map((n) => (
-              <button key={n} className={`sv-btn ${count === n ? 'sv-dev-on' : ''}`} onClick={() => setCount(n)}>x{n}</button>
-            ))}
-            {(Object.keys(ENEMIES) as EnemyKind[]).map((k) => (
-              <button key={k} className="sv-btn" onClick={act(() => sim.devSpawn(k, ENEMIES[k].boss ? 1 : count))}>
-                {ENEMIES[k].name}{ENEMIES[k].boss ? ' (boss)' : ''}
-              </button>
-            ))}
-          </Section>
-          <Section title="Elite affix">
-            {(['random', ...Object.keys(AFFIXES)] as (AffixId | 'random')[]).map((id) => (
-              <button key={id} className={`sv-btn ${affix === id ? 'sv-dev-on' : ''}`} onClick={() => setAffix(id)}>
-                {id === 'random' ? 'Random' : AFFIXES[id].name}
-              </button>
-            ))}
-          </Section>
-          <Section title={`Elites (${sim.act.name})`}>
-            {Object.values(sim.act.elites).map((d) => (
-              <button key={d.id} className="sv-btn" style={{ color: d.color }} onClick={act(() => sim.spawnElite(d, affix === 'random' ? undefined : affix))}>
-                {d.name}
-              </button>
-            ))}
-          </Section>
-        </>
-      )}
+        <div className="sv-dev-scroll">
+          {tab === 'Run' && (
+            <>
+              <Section title="Quick Combat Controls">
+                <button
+                  className={`sv-btn ${sim.devGod ? 'sv-dev-on' : ''}`}
+                  onClick={act(() => (sim.devGod = !sim.devGod), `God Mode ${!sim.devGod ? 'ON' : 'OFF'}`)}
+                >
+                  God mode {sim.devGod ? 'ON' : 'OFF'}
+                </button>
+                <button className="sv-btn" onClick={act(() => sim.devHeal(), 'Restored full HP')}>
+                  Full heal
+                </button>
+                <button className="sv-btn" onClick={act(() => sim.devKillAll(), 'Cleared active enemies')}>
+                  Kill all foes
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={act(() => {
+                    for (const id of sim.cls.starters) sim.setAbilityLevel(id, MAX_ABILITY_LEVEL);
+                  }, 'Maxed all starter abilities & synergies')}
+                >
+                  Max Starters
+                </button>
+              </Section>
 
-      <button className="sv-btn sv-btn-primary" onClick={onClose}>Close</button>
+              <Section title="Run Loot">
+                <button className="sv-btn" onClick={act(() => (sim.goldFound += 100), '+100 Gold')}>
+                  +100 run Gold
+                </button>
+                <button className="sv-btn" onClick={act(() => (sim.talentFound += 5), '+5 Talent Essence')}>
+                  +5 run TE
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={act(() => sim.dropChest(sim.px + 40, sim.py), 'Dropped Gear Chest nearby')}
+                >
+                  Drop Gear Chest
+                </button>
+                <button className="sv-btn" onClick={act(() => sim.grantLevel(), 'Granted level-up draft')}>
+                  Grant Level Up
+                </button>
+              </Section>
+
+              <Section title="Timeline Jumps">
+                {jumps.map((t) => (
+                  <button
+                    key={t}
+                    className="sv-btn"
+                    disabled={sim.time >= t}
+                    onClick={act(() => sim.devJumpTo(t), `Jumped to ${fmtTime(t)}`)}
+                  >
+                    {fmtTime(t)}
+                  </button>
+                ))}
+                <button className="sv-btn" onClick={act(() => sim.devJumpTo(sim.time + 30), '+30s forward')}>
+                  +30 s
+                </button>
+                <button
+                  className="sv-btn sv-btn-primary"
+                  disabled={sim.wardenSpawned}
+                  onClick={act(() => sim.devJumpTo(sim.act.duration), 'Spawned The Warden')}
+                >
+                  Spawn Warden
+                </button>
+              </Section>
+            </>
+          )}
+
+          {tab === 'Build' && (
+            <>
+              <Section title={`Level (now ${sim.level})`}>
+                {[1, 5, 10].map((n) => (
+                  <button
+                    key={n}
+                    className="sv-btn"
+                    onClick={act(() => sim.devAddLevels(n, autoPick), `+${n} level(s)`)}
+                  >
+                    +{n} level{n > 1 ? 's' : ''}
+                  </button>
+                ))}
+                <button className={`sv-btn ${autoPick ? 'sv-dev-on' : ''}`} onClick={() => setAutoPick(!autoPick)}>
+                  Auto-pick {autoPick ? 'ON' : 'OFF'}
+                </button>
+              </Section>
+              <Section title="Abilities (tap = Lv max)">
+                <button className="sv-btn" onClick={act(() => sim.devMaxAbilities(), 'Maxed all owned abilities')}>
+                  Max all owned
+                </button>
+                {pool.map((id) => (
+                  <button
+                    key={id}
+                    className={`sv-btn ${owned.has(id) ? 'sv-dev-on' : ''}`}
+                    onClick={act(
+                      () => sim.setAbilityLevel(id, MAX_ABILITY_LEVEL),
+                      `${ABILITIES[id]?.name ?? id} -> Lv ${MAX_ABILITY_LEVEL}`,
+                    )}
+                  >
+                    {ABILITIES[id]?.name ?? id}
+                    {owned.has(id) ? ` Lv${owned.get(id)}` : ''}
+                  </button>
+                ))}
+              </Section>
+              <Section title="Passives (+1 rank)">
+                {Object.values(PASSIVES).map((p) => (
+                  <button
+                    key={p.id}
+                    className="sv-btn"
+                    onClick={act(() => sim.devApply('passive', p.id), `${p.name} +1`)}
+                  >
+                    {p.name} {sim.passives[p.id] ? `(${sim.passives[p.id]})` : ''}
+                  </button>
+                ))}
+              </Section>
+            </>
+          )}
+
+          {tab === 'Spawn' && (
+            <>
+              <Section title="Enemies">
+                {[1, 10, 50].map((n) => (
+                  <button key={n} className={`sv-btn ${count === n ? 'sv-dev-on' : ''}`} onClick={() => setCount(n)}>
+                    x{n}
+                  </button>
+                ))}
+                {(Object.keys(ENEMIES) as EnemyKind[]).map((k) => (
+                  <button
+                    key={k}
+                    className="sv-btn"
+                    onClick={act(
+                      () => sim.devSpawn(k, ENEMIES[k].boss ? 1 : count),
+                      `Spawned ${ENEMIES[k].boss ? 1 : count} ${ENEMIES[k].name}`,
+                    )}
+                  >
+                    {ENEMIES[k].name}
+                    {ENEMIES[k].boss ? ' (boss)' : ''}
+                  </button>
+                ))}
+              </Section>
+              <Section title="Elite affix">
+                {(['random', ...Object.keys(AFFIXES)] as (AffixId | 'random')[]).map((id) => (
+                  <button key={id} className={`sv-btn ${affix === id ? 'sv-dev-on' : ''}`} onClick={() => setAffix(id)}>
+                    {id === 'random' ? 'Random' : AFFIXES[id].name}
+                  </button>
+                ))}
+              </Section>
+              <Section title="Random Events (Chunk 6)">
+                <button
+                  className="sv-btn"
+                  style={{ color: '#d48cff' }}
+                  onClick={act(() => sim.devSpawnMimic(), 'Spawned Mimic Chest')}
+                >
+                  Mimic Chest
+                </button>
+                <button
+                  className="sv-btn"
+                  style={{ color: '#9c7bff' }}
+                  onClick={act(() => sim.devSpawnTrader(), 'Spawned Dark Trader')}
+                >
+                  Dark Trader
+                </button>
+              </Section>
+              <Section title={`Elites (${sim.act.name})`}>
+                {Object.values(sim.act.elites).map((d) => (
+                  <button
+                    key={d.id}
+                    className="sv-btn"
+                    style={{ color: d.color }}
+                    onClick={act(
+                      () => sim.spawnElite(d, affix === 'random' ? undefined : affix),
+                      `Spawned ${d.name}`,
+                    )}
+                  >
+                    {d.name}
+                  </button>
+                ))}
+              </Section>
+            </>
+          )}
+        </div>
+
+        <button className="sv-btn sv-btn-primary" onClick={onClose}>
+          Resume
+        </button>
+      </OrnatePanel>
     </div>
   );
 };
@@ -187,105 +294,297 @@ interface HubProps {
   onClose: () => void;
 }
 
-type HubTab = 'Currency' | 'Gear' | 'Talents' | 'Save';
+type HubTab = 'Presets' | 'Currency' | 'Gear' | 'Talents' | 'Save';
 
 export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
-  const [tab, setTab] = useState<HubTab>('Currency');
+  const [tab, setTab] = useState<HubTab>('Presets');
   const classIds = Object.keys(CLASSES) as ClassId[];
   const [cls, setCls] = useState<ClassId>(classIds[0]);
   const [slot, setSlot] = useState<GearSlot | 'any'>('any');
   const [rarity, setRarity] = useState<Rarity>(RARITIES[RARITIES.length - 1]);
   const [plus, setPlus] = useState(0);
   const [wipeArmed, setWipeArmed] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const addGear = (n: number) =>
+  const addGear = (n: number) => {
     update((s) => {
       for (let i = 0; i < n && s.inventory.length < SHOP.inventoryCap; i++) {
-        const it = generateGear(itemId(s), Math.random, { classId: cls, rarity, slot: slot === 'any' ? undefined : slot });
+        const it = generateGear(itemId(s), Math.random, {
+          classId: cls,
+          rarity,
+          slot: slot === 'any' ? undefined : slot,
+        });
         it.plus = plus;
         s.inventory.push(it);
       }
     });
+    setToast(`Added ${n} ${cap(rarity)} item(s)`);
+  };
+
+  const equipLegendarySet = (targetCls: ClassId) => {
+    update((s) => {
+      for (const sl of GEAR_SLOTS) {
+        if (s.inventory.length >= SHOP.inventoryCap) break;
+        const it = generateGear(itemId(s), Math.random, { classId: targetCls, rarity: 'legendary', slot: sl });
+        it.plus = 3;
+        s.inventory.push(it);
+        s.equipped[targetCls][sl] = it.id;
+      }
+    });
+    setToast(`Equipped +3 Legendary set for ${CLASSES[targetCls].name}`);
+  };
 
   return (
-    <div className="sv-modal sv-dev">
-      <h2>Dev Menu</h2>
-      <Tabs tabs={['Currency', 'Gear', 'Talents', 'Save'] as HubTab[]} value={tab} onChange={setTab} />
-
-      {tab === 'Currency' &&
-        CURRENCIES.map((c) => (
-          <Section key={c.key} title={`${c.glyph} ${c.name}: ${save[c.key]}`}>
-            <button className="sv-btn" onClick={() => update((s) => void (s[c.key] = Math.max(0, s[c.key] - c.devStep)))}>−{c.devStep}</button>
-            <button className="sv-btn" onClick={() => update((s) => void (s[c.key] = Math.min(c.max ?? Infinity, s[c.key] + c.devStep)))}>+{c.devStep}</button>
-            <button className="sv-btn" onClick={() => update((s) => void (s[c.key] = 0))}>Set 0</button>
-            <button className="sv-btn" onClick={() => update((s) => void (s[c.key] = c.max ?? s[c.key] + c.devStep * 10))}>
-              {c.max !== undefined ? `Max (${c.max})` : `+${c.devStep * 10}`}
-            </button>
-          </Section>
-        ))}
-
-      {tab === 'Gear' && (
-        <>
-          <Section title="Class">
-            {classIds.map((id) => (
-              <button key={id} className={`sv-btn ${cls === id ? 'sv-dev-on' : ''}`} onClick={() => setCls(id)}>{CLASSES[id].name}</button>
-            ))}
-          </Section>
-          <Section title="Slot">
-            {(['any', ...GEAR_SLOTS] as (GearSlot | 'any')[]).map((id) => (
-              <button key={id} className={`sv-btn ${slot === id ? 'sv-dev-on' : ''}`} onClick={() => setSlot(id)}>{id === 'any' ? 'Any' : SLOT_NAMES[id]}</button>
-            ))}
-          </Section>
-          <Section title="Rarity">
-            {RARITIES.map((r) => (
-              <button key={r} className={`sv-btn ${rarity === r ? 'sv-dev-on' : ''}`} style={{ color: RARITY[r].color }} onClick={() => setRarity(r)}>{cap(r)}</button>
-            ))}
-          </Section>
-          <Section title={`Enhancement +${plus}`}>
-            <button className="sv-btn" onClick={() => setPlus(Math.max(0, plus - 1))}>−1</button>
-            <button className="sv-btn" onClick={() => setPlus(Math.min(MAX_PLUS, plus + 1))}>+1</button>
-          </Section>
-          <Section title={`Inventory ${save.inventory.length} / ${SHOP.inventoryCap}`}>
-            <button className="sv-btn sv-btn-primary" onClick={() => addGear(1)}>Add 1</button>
-            <button className="sv-btn" onClick={() => addGear(GEAR_SLOTS.length)}>Add {GEAR_SLOTS.length}</button>
-            <button className="sv-btn" onClick={() => update((s) => {
-              const keep = new Set(Object.values(s.equipped).flatMap((e) => Object.values(e)));
-              s.inventory = s.inventory.filter((it) => keep.has(it.id));
-            })}>Clear unequipped</button>
-          </Section>
-        </>
-      )}
-
-      {tab === 'Talents' &&
-        classIds.map((id) => {
-          const spent = Object.values(save.talents[id] ?? {}).reduce((a, b) => a + b, 0);
-          return (
-            <Section key={id} title={`${CLASSES[id].name}: ${spent} ranks`}>
-              <button className="sv-btn" onClick={() => update((s) => {
-                s.talents[id] = Object.fromEntries(TALENT_TREES[id].map((n) => [n.id, n.maxRank]));
-              })}>Max all</button>
-              <button className="sv-btn" onClick={() => update((s) => void (s.talents[id] = {}))}>Reset</button>
-            </Section>
-          );
-        })}
-
-      {tab === 'Save' && (
-        <Section title={`Runs ${save.record.runs} · Wins ${save.record.wins} · Best ${fmtTime(save.record.bestTime)}`}>
-          <button className="sv-btn" onClick={() => update((s) => void (s.record = { runs: 0, wins: 0, bestTime: 0 }))}>Reset records</button>
-          <button
-            className={`sv-btn ${wipeArmed ? 'sv-dev-danger' : ''}`}
-            onClick={() => {
-              if (!wipeArmed) return setWipeArmed(true);
-              update((s) => Object.assign(s, newSave()));
-              setWipeArmed(false);
-            }}
-          >
-            {wipeArmed ? 'Tap again to wipe' : 'Wipe all progress'}
+    <div className="sv-modal sv-dev-wrap">
+      <OrnatePanel className="sv-modal-box sv-dev sv-enter-anim">
+        <div className="sv-dev-head">
+          <HeaderPlaque>
+            <h2 className="sv-plaque-h2">Hub Dev Tools</h2>
+          </HeaderPlaque>
+          <button className="sv-x" aria-label="Close" onClick={onClose}>
+            ✕
           </button>
-        </Section>
-      )}
+        </div>
 
-      <button className="sv-btn sv-btn-primary" onClick={onClose}>Close</button>
+        <div className="sv-dev-wallet">
+          <span className="sv-wallet-item sv-cur-gold">
+            <CurrencyIcon kind="gold" size={14} /> {save.gold.toLocaleString()}
+          </span>
+          <span className="sv-wallet-item sv-cur-te">
+            <CurrencyIcon kind="talentEssence" size={14} /> {save.talentEssence}
+          </span>
+          <span className="sv-wallet-item sv-cur-scrap">
+            <CurrencyIcon kind="scrap" size={14} /> {save.scrap.toLocaleString()}
+          </span>
+          <span className="sv-wallet-item sv-cur-tok">
+            <CurrencyIcon kind="rerollTokens" size={14} /> {save.rerollTokens}
+          </span>
+        </div>
+
+        {toast && <div className="sv-dev-toast">{toast}</div>}
+
+        <Tabs tabs={['Presets', 'Currency', 'Gear', 'Talents', 'Save'] as HubTab[]} value={tab} onChange={setTab} />
+
+        <div className="sv-dev-scroll">
+          {tab === 'Presets' && (
+            <>
+              <Section title="Quick Test Kits">
+                <button
+                  className="sv-btn sv-btn-primary"
+                  onClick={() => {
+                    update((s) => {
+                      s.gold += 5000;
+                      s.talentEssence += 100;
+                      s.scrap += 1000;
+                      s.rerollTokens = SHOP.maxRerollTokens;
+                    });
+                    setToast('Granted +5,000 Gold, +100 TE, +1,000 Scrap, Max Rerolls');
+                  }}
+                >
+                  Wealth Pack
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={() => {
+                    update((s) => {
+                      for (const id of classIds) {
+                        s.talents[id] = Object.fromEntries(TALENT_TREES[id].map((n) => [n.id, n.maxRank]));
+                      }
+                    });
+                    setToast('Maxed all talents for every Legend');
+                  }}
+                >
+                  Max All Talents
+                </button>
+                {classIds.map((id) => (
+                  <button key={id} className="sv-btn" onClick={() => equipLegendarySet(id)}>
+                    +3 Leg Set ({CLASSES[id].name})
+                  </button>
+                ))}
+              </Section>
+              <Section title="Record & Bag">
+                <button
+                  className="sv-btn"
+                  onClick={() => {
+                    update((s) => {
+                      s.record.runs = Math.max(1, s.record.runs + 1);
+                      s.record.wins += 1;
+                      s.record.bestTime = Math.max(s.record.bestTime, 600);
+                    });
+                    setToast('Recorded a 10:00 Victory');
+                  }}
+                >
+                  Simulate Win
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={() => {
+                    update((s) => {
+                      const keep = new Set(Object.values(s.equipped).flatMap((e) => Object.values(e)));
+                      s.inventory = s.inventory.filter((it) => keep.has(it.id));
+                    });
+                    setToast('Cleared unequipped items');
+                  }}
+                >
+                  Clear Unequipped
+                </button>
+              </Section>
+            </>
+          )}
+
+          {tab === 'Currency' &&
+            CURRENCIES.map((c) => (
+              <Section key={c.key} title={`${c.name}: ${save[c.key]}`}>
+                <button
+                  className="sv-btn"
+                  onClick={() => update((s) => void (s[c.key] = Math.max(0, s[c.key] - c.devStep)))}
+                >
+                  −{c.devStep}
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={() => update((s) => void (s[c.key] = Math.min(c.max ?? Infinity, s[c.key] + c.devStep)))}
+                >
+                  +{c.devStep}
+                </button>
+                <button className="sv-btn" onClick={() => update((s) => void (s[c.key] = 0))}>
+                  Set 0
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={() => update((s) => void (s[c.key] = c.max ?? s[c.key] + c.devStep * 10))}
+                >
+                  {c.max !== undefined ? `Max (${c.max})` : `+${c.devStep * 10}`}
+                </button>
+              </Section>
+            ))}
+
+          {tab === 'Gear' && (
+            <>
+              <Section title="Class">
+                {classIds.map((id) => (
+                  <button
+                    key={id}
+                    className={`sv-btn ${cls === id ? 'sv-dev-on' : ''}`}
+                    onClick={() => setCls(id)}
+                  >
+                    {CLASSES[id].name}
+                  </button>
+                ))}
+              </Section>
+              <Section title="Slot">
+                {(['any', ...GEAR_SLOTS] as (GearSlot | 'any')[]).map((id) => (
+                  <button
+                    key={id}
+                    className={`sv-btn ${slot === id ? 'sv-dev-on' : ''}`}
+                    onClick={() => setSlot(id)}
+                  >
+                    {id === 'any' ? 'Any' : SLOT_NAMES[id]}
+                  </button>
+                ))}
+              </Section>
+              <Section title="Rarity">
+                {RARITIES.map((r) => (
+                  <button
+                    key={r}
+                    className={`sv-btn ${rarity === r ? 'sv-dev-on' : ''}`}
+                    style={{ color: RARITY[r].color }}
+                    onClick={() => setRarity(r)}
+                  >
+                    {cap(r)}
+                  </button>
+                ))}
+              </Section>
+              <Section title={`Enhancement +${plus}`}>
+                <button className="sv-btn" onClick={() => setPlus(Math.max(0, plus - 1))}>
+                  −1
+                </button>
+                <button className="sv-btn" onClick={() => setPlus(Math.min(MAX_PLUS, plus + 1))}>
+                  +1
+                </button>
+              </Section>
+              <Section title={`Inventory ${save.inventory.length} / ${SHOP.inventoryCap}`}>
+                <button className="sv-btn sv-btn-primary" onClick={() => addGear(1)}>
+                  Add 1
+                </button>
+                <button className="sv-btn" onClick={() => addGear(GEAR_SLOTS.length)}>
+                  Add {GEAR_SLOTS.length}
+                </button>
+                <button
+                  className="sv-btn"
+                  onClick={() => {
+                    update((s) => {
+                      const keep = new Set(Object.values(s.equipped).flatMap((e) => Object.values(e)));
+                      s.inventory = s.inventory.filter((it) => keep.has(it.id));
+                    });
+                    setToast('Cleared unequipped items');
+                  }}
+                >
+                  Clear unequipped
+                </button>
+              </Section>
+            </>
+          )}
+
+          {tab === 'Talents' &&
+            classIds.map((id) => {
+              const spent = Object.values(save.talents[id] ?? {}).reduce((a, b) => a + b, 0);
+              return (
+                <Section key={id} title={`${CLASSES[id].name}: ${spent} ranks`}>
+                  <button
+                    className="sv-btn"
+                    onClick={() => {
+                      update((s) => {
+                        s.talents[id] = Object.fromEntries(TALENT_TREES[id].map((n) => [n.id, n.maxRank]));
+                      });
+                      setToast(`Maxed ${CLASSES[id].name} talents`);
+                    }}
+                  >
+                    Max all
+                  </button>
+                  <button
+                    className="sv-btn"
+                    onClick={() => {
+                      update((s) => void (s.talents[id] = {}));
+                      setToast(`Reset ${CLASSES[id].name} talents`);
+                    }}
+                  >
+                    Reset
+                  </button>
+                </Section>
+              );
+            })}
+
+          {tab === 'Save' && (
+            <Section title={`Runs ${save.record.runs} · Wins ${save.record.wins} · Best ${fmtTime(save.record.bestTime)}`}>
+              <button
+                className="sv-btn"
+                onClick={() => {
+                  update((s) => void (s.record = { runs: 0, wins: 0, bestTime: 0 }));
+                  setToast('Reset run records');
+                }}
+              >
+                Reset records
+              </button>
+              <button
+                className={`sv-btn ${wipeArmed ? 'sv-dev-danger' : ''}`}
+                onClick={() => {
+                  if (!wipeArmed) return setWipeArmed(true);
+                  update((s) => Object.assign(s, newSave()));
+                  setWipeArmed(false);
+                  setToast('Wiped all save progress');
+                }}
+              >
+                {wipeArmed ? 'Confirm Wipe?' : 'Wipe all progress'}
+              </button>
+            </Section>
+          )}
+        </div>
+
+        <button className="sv-btn sv-btn-primary" onClick={onClose}>
+          Close
+        </button>
+      </OrnatePanel>
     </div>
   );
 };

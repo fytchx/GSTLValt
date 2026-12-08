@@ -88,6 +88,28 @@ export const ELITE_RULES = {
   bannerSeconds: 2.6,
 };
 
+/** Chunk 6: Vault Mimic (ambush elite from a fake chest, drops 2 Gear Chests). */
+export const MIMIC_ELITE: EliteDef = {
+  id: 'mimic',
+  name: 'Vault Mimic',
+  base: 'stalker',
+  hpMul: 30,
+  speedMul: 1.05,
+  damageMul: 2.1,
+  radiusMul: 1.45,
+  xp: 30,
+  color: '#d48cff',
+};
+
+/** Chunk 6: Dark Trader NPC (spawns mid-run, offers 3 deals for run Gold). */
+export const TRADER_RULES = {
+  interactRadius: 30,
+  healCost: 30,
+  healFraction: 0.6,
+  rerollCost: 45,
+  levelCost: 60,
+};
+
 export const AFFIXES: Record<AffixId, AffixDef> = {
   hasted: { id: 'hasted', name: 'Hasted', desc: 'Moves 45% faster.', color: '#f2d06b', speedMul: 1.45 },
   molten: {
@@ -117,10 +139,11 @@ export const ACTS: Record<ActId, ActDefinition> = {
     ],
     timeline: [
       { at: 150, type: 'elite', elite: 'jailerKrag' },
+      { at: 200, type: 'random', kind: 'mimic', chance: 0.65 },
       { at: 300, type: 'elite', elite: 'vexIronBound' },
+      { at: 380, type: 'random', kind: 'darkTrader', chance: 0.55 },
       { at: 450, type: 'elite', elite: 'pyreKeeperVane' },
       { at: 600, type: 'boss', boss: 'warden' },
-      // chunk 6 adds e.g. { at: 200, type: 'random', kind: 'mimic', chance: 0.5 }
     ],
     elites: {
       jailerKrag: { id: 'jailerKrag', name: 'Jailer Krag', base: 'thrall', hpMul: 22, speedMul: 1.1, damageMul: 2, radiusMul: 1.5, xp: 20, color: '#e0a040' },

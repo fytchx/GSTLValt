@@ -1,6 +1,6 @@
 // Act timeline, named elites, affixes, CC resistance, Gear Chests.
 import assert from 'node:assert/strict';
-import { ACTS, AFFIXES, ELITE_RULES, ENEMIES } from '../src/survivors/data/index';
+import { ACTS, AFFIXES, ELITE_RULES, ENEMIES, MIMIC_ELITE, TRADER_RULES } from '../src/survivors/data/index';
 import { SurvivorsSim } from '../src/survivors/engine/sim';
 import { runRewards } from '../src/survivors/engine/lootAndCraft';
 
@@ -29,7 +29,7 @@ const priv = (sim: SurvivorsSim) => sim as any;
 runTest('Act 1 is a 10:00 run with elites at 2:30, 5:00, 7:30 and the Warden at 10:00', () => {
   const a = ACTS.prison;
   assert.equal(a.duration, 600);
-  assert.deepEqual(a.timeline.map((e) => e.at), [150, 300, 450, 600]);
+  assert.deepEqual(a.timeline.map((e) => e.at), [150, 200, 300, 380, 450, 600]);
   assert.deepEqual(a.waves.map((w) => w.from), [0, 150, 300, 450]);
 });
 
@@ -49,12 +49,12 @@ runTest('each elite fires once, in order, then the Warden at 10:00', () => {
   at(sim, 600);
   assert.equal(sim.wardenSpawned, true);
   assert.equal(sim.warden?.kind, 'warden');
-  assert.deepEqual(sim.firedEvents.map((e) => e.type), ['elite', 'elite', 'elite', 'boss']);
+  assert.deepEqual(sim.firedEvents.map((e) => e.type), ['elite', 'random', 'elite', 'random', 'elite', 'boss']);
 });
 
 runTest('jumping past several events fires all of them in order', () => {
   const sim = at(new SurvivorsSim({ seed: 5 }), 601);
-  assert.deepEqual(sim.firedEvents.map((e) => e.at), [150, 300, 450, 600]);
+  assert.deepEqual(sim.firedEvents.map((e) => e.at), [150, 200, 300, 380, 450, 600]);
 });
 
 runTest('elites have one affix, more HP and CC resistance', () => {
@@ -167,7 +167,7 @@ runTest('dev tools: jump fires the timeline, god mode blocks damage, max abiliti
   assert.ok(sim.abilities.every((a) => a.level === 5));
   sim.devKillAll();
   assert.equal(sim.elitesAlive.length, 0);
-  assert.equal(sim.chests.length, 2);
+  assert.equal(sim.chests.filter((c) => !c.mimic).length, 2);
 });
 
 runTest('dev tools: add levels (auto-pick), apply passive, spawn any enemy', () => {
@@ -199,6 +199,52 @@ runTest('infinite map: no walls, far enemies recycle to the ring, queries work a
   priv(sim).rebuildGrid();
   const near = sim.enemies[0];
   assert.ok(sim.query(near.x, near.y, 5).includes(near));
+});
+
+runTest('chunk 6: mimic chest ambushes with Vault Mimic and drops 2 chests on kill', () => {
+  const sim = new SurvivorsSim({ seed: 30 });
+  sim.devGod = true;
+  sim.spawnMimicChest();
+  assert.equal(sim.chests.length, 1);
+  assert.equal(sim.chests[0].mimic, true);
+  sim.px = sim.chests[0].x;
+  sim.py = sim.chests[0].y;
+  sim.step();
+  assert.equal(sim.chestsFound, 0);
+  assert.equal(sim.chests.length, 0);
+  assert.equal(sim.elitesAlive.length, 1);
+  assert.equal(sim.elitesAlive[0].eliteId, MIMIC_ELITE.id);
+  priv(sim).killEnemy(sim.elitesAlive[0]);
+  assert.equal(sim.elitesAlive.length, 0);
+  assert.equal(sim.chests.length, 2);
+  assert.ok(sim.chests.every((c) => !c.mimic));
+});
+
+runTest('chunk 6: dark trader pauses run, sells heal/reroll/level for Gold, and resumes', () => {
+  const sim = new SurvivorsSim({ seed: 31 });
+  sim.hp = 50;
+  sim.goldFound = TRADER_RULES.healCost + TRADER_RULES.rerollCost + TRADER_RULES.levelCost;
+  const rerollsBefore = sim.rerolls;
+  const levelBefore = sim.level;
+  sim.spawnDarkTrader();
+  assert.ok(sim.trader?.alive);
+  sim.px = sim.trader!.x;
+  sim.py = sim.trader!.y;
+  sim.step();
+  assert.equal(sim.state, 'trader');
+  assert.equal(sim.trader, null);
+  assert.equal(sim.traderOffers.length, 3);
+  assert.equal(sim.buyTraderOffer(0), true); // heal
+  assert.ok(sim.hp > 50);
+  assert.equal(sim.buyTraderOffer(0), false); // already sold
+  assert.equal(sim.buyTraderOffer(1), true); // reroll
+  assert.equal(sim.rerolls, rerollsBefore + 1);
+  assert.equal(sim.buyTraderOffer(2), true); // level
+  assert.equal(sim.goldFound, 0);
+  sim.closeTrader();
+  assert.equal(sim.level, levelBefore + 1);
+  assert.equal(sim.state, 'levelup');
+  assert.equal(sim.choices.length, 3);
 });
 
 if (failed) {

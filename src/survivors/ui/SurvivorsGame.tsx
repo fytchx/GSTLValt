@@ -1,5 +1,5 @@
-// Survivors root: owns the persistent save. Campfire (class, 2-of-3
-// starters, Armory, Skill Tree, reroll tokens) -> run -> rewards -> Campfire.
+// Survivors root: owns persistent SaveData and coordinates Title Screen ->
+// Campfire Hub (Hero, Armory, Talents, Settings tabs) -> Run -> Rewards.
 
 import React, { useCallback, useRef, useState } from 'react';
 import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
@@ -7,12 +7,12 @@ import { enhance, generateGear, rollRarity, runRewards, salvageValue, type GearI
 import { canRankUp, equippedItems, itemId, loadSave, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
-import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
-import { CampfireHub, type RunPick, type RunSetup } from './CampfireHub';
-import { SkillTreeModal } from './SkillTreeModal';
+import type { ArmoryActions } from './ArmoryOverlay';
+import { CampfireHub, type HubTab, type RunPick, type RunSetup } from './CampfireHub';
+import { DEV_MENU, HubDevMenu } from './DevMenu';
 import { SettingsModal } from './SettingsModal';
 import { SurvivorsHUD } from './SurvivorsHUD';
-import { DEV_MENU, HubDevMenu } from './DevMenu';
+import { TitleScreen } from './TitleScreen';
 import './survivors.css';
 
 /** Build a run from the pick + whatever is saved for that class. */
@@ -29,11 +29,12 @@ export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
 export const SurvivorsGame: React.FC = () => {
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const saveRef = useRef(save);
+  const [screen, setScreen] = useState<'title' | 'hub' | 'run'>('title');
+  const [hubTab, setHubTab] = useState<HubTab>('hero');
   const [setup, setSetup] = useState<RunSetup | null>(null);
   const [runKey, setRunKey] = useState(0);
-  const [showSettings, setShowSettings] = useState(false);
+  const [titleSettings, setTitleSettings] = useState(false);
   const [showDev, setShowDev] = useState(false);
-  const [panel, setPanel] = useState<{ kind: 'armory' | 'tree'; classId: ClassId } | null>(null);
 
   /** Mutate a copy of the save, persist it, re-render. */
   const update = useCallback((fn: (s: SaveData) => void) => {
@@ -46,9 +47,9 @@ export const SurvivorsGame: React.FC = () => {
   }, []);
 
   const start = useCallback((pick: RunPick) => {
-    setPanel(null);
     setSetup(buildRunSetup(saveRef.current, pick));
     setRunKey((k) => k + 1);
+    setScreen('run');
   }, []);
 
   const finish = useCallback(
@@ -56,7 +57,16 @@ export const SurvivorsGame: React.FC = () => {
       let rewards: RunRewards = { gold: 0, talentEssence: 0, items: [] };
       update((s) => {
         rewards = runRewards(
-          { time: sim.stats.time, level: sim.level, kills: sim.stats.kills, won: sim.state === 'won', goldFound: sim.goldFound, classId: sim.cls.id, chests: sim.chestsFound, talentFound: sim.talentFound },
+          {
+            time: sim.stats.time,
+            level: sim.level,
+            kills: sim.stats.kills,
+            won: sim.state === 'won',
+            goldFound: sim.goldFound,
+            classId: sim.cls.id,
+            chests: sim.chestsFound,
+            talentFound: sim.talentFound,
+          },
           Math.random,
           () => itemId(s),
         );
@@ -101,7 +111,8 @@ export const SurvivorsGame: React.FC = () => {
         s.scrap += salvageValue(s.inventory[idx]);
         s.inventory.splice(idx, 1);
         for (const c of Object.keys(s.equipped) as ClassId[])
-          for (const k of Object.keys(s.equipped[c]) as (keyof SaveData['equipped'][ClassId])[]) if (s.equipped[c][k] === item.id) s.equipped[c][k] = null;
+          for (const k of Object.keys(s.equipped[c]) as (keyof SaveData['equipped'][ClassId])[])
+            if (s.equipped[c][k] === item.id) s.equipped[c][k] = null;
       }),
     buyCache: (classId) => {
       let out: GearItem | null = null;
@@ -128,47 +139,54 @@ export const SurvivorsGame: React.FC = () => {
       s.talents[classId] = {};
     });
 
-  if (setup) {
+  if (screen === 'run' && setup) {
     return (
       <SurvivorsHUD
         key={runKey}
         setup={setup}
         onFinish={finish}
         onRestart={() => start(setup)}
-        onQuit={() => setSetup(null)}
+        onQuit={() => {
+          setHubTab('hero');
+          setScreen('hub');
+        }}
       />
     );
   }
 
   return (
     <>
-      <CampfireHub
-        save={save}
-        onStart={start}
-        onArmory={(classId) => setPanel({ kind: 'armory', classId })}
-        onTree={(classId) => setPanel({ kind: 'tree', classId })}
-        onSettings={() => setShowSettings(true)}
-        onDev={DEV_MENU ? () => setShowDev(true) : undefined}
-        onBuyToken={() =>
-          update((s) => {
-            if (s.gold < SHOP.rerollTokenCost || s.rerollTokens >= SHOP.maxRerollTokens) return;
-            s.gold -= SHOP.rerollTokenCost;
-            s.rerollTokens++;
-          })
-        }
-      />
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      {showDev && <HubDevMenu save={save} update={update} onClose={() => setShowDev(false)} />}
-      {panel?.kind === 'armory' && <ArmoryOverlay save={save} classId={panel.classId} actions={armory} onClose={() => setPanel(null)} />}
-      {panel?.kind === 'tree' && (
-        <SkillTreeModal
+      {screen === 'title' ? (
+        <TitleScreen
           save={save}
-          classId={panel.classId}
-          onRank={(n) => rankUp(panel.classId, n)}
-          onReset={() => refund(panel.classId)}
-          onClose={() => setPanel(null)}
+          onEnter={() => {
+            setHubTab('hero');
+            setScreen('hub');
+          }}
+          onSettings={() => setTitleSettings(true)}
+          onDev={DEV_MENU ? () => setShowDev(true) : undefined}
+        />
+      ) : (
+        <CampfireHub
+          save={save}
+          initialTab={hubTab}
+          onBackTitle={() => setScreen('title')}
+          onStart={start}
+          armory={armory}
+          onRankTalent={rankUp}
+          onRefundTalents={refund}
+          onDev={DEV_MENU ? () => setShowDev(true) : undefined}
+          onBuyToken={() =>
+            update((s) => {
+              if (s.gold < SHOP.rerollTokenCost || s.rerollTokens >= SHOP.maxRerollTokens) return;
+              s.gold -= SHOP.rerollTokenCost;
+              s.rerollTokens++;
+            })
+          }
         />
       )}
+      {titleSettings && <SettingsModal onClose={() => setTitleSettings(false)} />}
+      {showDev && <HubDevMenu save={save} update={update} onClose={() => setShowDev(false)} />}
     </>
   );
 };

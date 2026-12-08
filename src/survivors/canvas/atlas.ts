@@ -64,6 +64,7 @@ export class Atlas {
    */
   draw(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, white: boolean): void {
     const src = this.srcs[(flip ? 1 : 0) + (white ? 2 : 0)];
+    if (!r || !src) return;
     const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
     const w = (r[2] * h) / r[3];
     ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - h, w, h);

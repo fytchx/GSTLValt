@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 5a (acts + elites), 2026-12-07.
+every chunk. Last update: chunk 6 (Mimic & Dark Trader), 2026-12-07.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -103,7 +103,7 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 3. Readability: HUD counters (Gold, timer, kills, level) at least 15px, bold, cream `#f4e4c1` with a 2px dark outline (`text-shadow` in 4 directions), on a dark translucent plate. Add Talent Essence + chest counters to the HUD row (`sim.talentFound`, `sim.chestsFound`). Check that nothing overlaps on a 360x780 portrait screen.
 4. Telegraphs: in `renderer.ts` the 'slam' fx (Warden + Molten) is drawn first. Make it a brighter fill (`#ff3b3b` at 0.25-0.45), a thick solid outer rim (3px, 0.95 alpha) plus the shrinking inner ring, so it reads over the dark floor. Hexer bolt windup: same treatment.
 
-### Chunk 6: Random mid-run events (Mimic, Dark Trader)
+### Chunk 6: Random mid-run events (Mimic, Dark Trader) (DONE)
 - Add timeline entries of `type: 'random'` to `ACTS.prison.timeline` (e.g. `{ at: 200, type: 'random', kind: 'mimic', chance: 0.6 }`, `{ at: 380, type: 'random', kind: 'darkTrader', chance: 0.5 }`). Keep the timeline sorted by `at`.
 - Register handlers in the SurvivorsSim constructor (or a new `engine/events.ts`) with `sim.onRandomEvent('mimic', handler)`. Mimic: spawn a fake chest near the player; when touched it becomes an elite-like enemy (use `spawnElite` with a new EliteDef) that drops `dropChest()` x2. Dark Trader: a stationary NPC; touching it pauses the run (`state = 'trader'`) and the HUD shows 3 offers paid with run Gold (heal, reroll token, random Lv up).
 Then chunk 7: ascension tier after the Warden + balance of drop/stat curves.
