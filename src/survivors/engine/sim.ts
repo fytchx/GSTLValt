@@ -253,8 +253,15 @@ function rng(seed: number): () => number {
 }
 
 const CELL = 64;
-const GRID_W = Math.ceil(RUN.arenaW / CELL) + 1;
-const GRID_H = Math.ceil(RUN.arenaH / CELL) + 1;
+// Infinite map: the spatial grid is a 32x32 window that wraps (cell = floor
+// coord & 31). Two enemies 2048 px apart share a bucket, which only costs an
+// extra distance check; every query still tests real distance.
+const GRID_W = 32;
+const GRID_H = 32;
+const GM = 31;
+/** Enemies farther than this from the player get moved back to the spawn ring. */
+const RECYCLE_DIST = 820;
+const RECYCLE_DIST2 = RECYCLE_DIST * RECYCLE_DIST;
 const GOLD_CHANCE: Partial<Record<EnemyKind, number>> = { thrall: 0.12, stalker: 0.2, hexer: 0.45 };
 
 export class SurvivorsSim {
@@ -648,10 +655,9 @@ export class SurvivorsSim {
     for (let i = 0; i < this.gridUsed; i++) this.cells[this.usedCells[i]].length = 0;
     this.gridUsed = 0;
     for (const e of this.enemies) {
-      const cx = Math.min(GRID_W - 1, Math.max(0, (e.x / CELL) | 0));
-      const cy = Math.min(GRID_H - 1, Math.max(0, (e.y / CELL) | 0));
-      const b = this.cells[cx * GRID_H + cy];
-      if (b.length === 0) this.usedCells[this.gridUsed++] = cx * GRID_H + cy;
+      const idx = (Math.floor(e.x / CELL) & GM) * GRID_H + (Math.floor(e.y / CELL) & GM);
+      const b = this.cells[idx];
+      if (b.length === 0) this.usedCells[this.gridUsed++] = idx;
       b.push(e);
     }
   }
@@ -661,13 +667,13 @@ export class SurvivorsSim {
     const out = this.queryOut;
     out.length = 0;
     const pad = r + 40;
-    const x0 = Math.max(0, ((x - pad) / CELL) | 0);
-    const x1 = Math.min(GRID_W - 1, ((x + pad) / CELL) | 0);
-    const y0 = Math.max(0, ((y - pad) / CELL) | 0);
-    const y1 = Math.min(GRID_H - 1, ((y + pad) / CELL) | 0);
+    const x0 = Math.floor((x - pad) / CELL);
+    const x1 = Math.min(x0 + GM, Math.floor((x + pad) / CELL));
+    const y0 = Math.floor((y - pad) / CELL);
+    const y1 = Math.min(y0 + GM, Math.floor((y + pad) / CELL));
     for (let cx = x0; cx <= x1; cx++) {
       for (let cy = y0; cy <= y1; cy++) {
-        const b = this.cells[cx * GRID_H + cy];
+        const b = this.cells[(cx & GM) * GRID_H + (cy & GM)];
         for (let i = 0; i < b.length; i++) {
           const e = b[i];
           if (!e.alive) continue;
@@ -1006,14 +1012,14 @@ export class SurvivorsSim {
     this.pushFx('dash', this.px, this.py, Math.atan2(dy, dx), 0, m.distance, m.color, m.duration + 0.15);
   }
 
+  // infinite map: no walls, so these are identity (kept so movement code
+  // has one place to add obstacles later)
   private clampX(x: number): number {
-    const lo = RUN.wall + 14;
-    return Math.min(RUN.arenaW - lo, Math.max(lo, x));
+    return x;
   }
 
   private clampY(y: number): number {
-    const lo = RUN.wall + 14;
-    return Math.min(RUN.arenaH - lo, Math.max(lo, y));
+    return y;
   }
 
   // ------------------------------------------------------------- spawning
@@ -1203,10 +1209,7 @@ export class SurvivorsSim {
   private spawnPoint(): [number, number] {
     const ang = this.rand() * Math.PI * 2;
     const dist = 330 + this.rand() * 120;
-    const lo = RUN.wall + 20;
-    const x = Math.min(RUN.arenaW - lo, Math.max(lo, this.px + Math.cos(ang) * dist));
-    const y = Math.min(RUN.arenaH - lo, Math.max(lo, this.py + Math.sin(ang) * dist));
-    return [x, y];
+    return [this.px + Math.cos(ang) * dist, this.py + Math.sin(ang) * dist];
   }
 
   private stepSpawning(dt: number): void {
@@ -1390,14 +1393,14 @@ export class SurvivorsSim {
       {
         const ex = e.x;
         const ey = e.y;
-        const cx0 = Math.max(0, ((ex - 64) / CELL) | 0);
-        const cx1 = Math.min(GRID_W - 1, ((ex + 64) / CELL) | 0);
-        const cy0 = Math.max(0, ((ey - 64) / CELL) | 0);
-        const cy1 = Math.min(GRID_H - 1, ((ey + 64) / CELL) | 0);
+        const cx0 = Math.floor((ex - 64) / CELL);
+        const cx1 = Math.floor((ex + 64) / CELL);
+        const cy0 = Math.floor((ey - 64) / CELL);
+        const cy1 = Math.floor((ey + 64) / CELL);
         const cells = this.cells;
         for (let cx = cx0; cx <= cx1; cx++) {
           for (let cy = cy0; cy <= cy1; cy++) {
-            const b = cells[cx * GRID_H + cy];
+            const b = cells[(cx & GM) * GRID_H + (cy & GM)];
             for (let i = 0; i < b.length; i++) {
               const o = b[i];
               if (o === e || !o.alive) continue;
@@ -1417,8 +1420,20 @@ export class SurvivorsSim {
       }
       const wantX = nx * dir * speed + sx * 60;
       const wantY = ny * dir * speed + sy * 60;
-      e.x = Math.min(RUN.arenaW - RUN.wall - e.radius, Math.max(RUN.wall + e.radius, e.x + wantX * dt));
-      e.y = Math.min(RUN.arenaH - RUN.wall - e.radius, Math.max(RUN.wall + e.radius, e.y + wantY * dt));
+      e.x += wantX * dt;
+      e.y += wantY * dt;
+      // infinite map: stragglers left far behind come back in on the ring
+      // ahead of the player instead of piling up off-screen
+      {
+        const fx = e.x - this.px;
+        const fy = e.y - this.py;
+        if (fx * fx + fy * fy > RECYCLE_DIST2 && !ENEMIES[e.kind].boss) {
+          const ang = this.rand() * Math.PI * 2;
+          const d = 330 + this.rand() * 120;
+          e.x = this.px + Math.cos(ang) * d;
+          e.y = this.py + Math.sin(ang) * d;
+        }
+      }
 
       // press against the player instead of stacking on top
       {
@@ -1497,7 +1512,9 @@ export class SurvivorsSim {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
-      const out = s.x < RUN.wall || s.y < RUN.wall || s.x > RUN.arenaW - RUN.wall || s.y > RUN.arenaH - RUN.wall;
+      const ox = s.x - this.px;
+      const oy = s.y - this.py;
+      const out = ox * ox + oy * oy > RECYCLE_DIST2;
       if (s.life <= 0 || out) {
         if (s.kind === 'orb' && this.synergies.has('glacialSingularity')) {
           const hits = this.queryCopy(s.x, s.y, 110);

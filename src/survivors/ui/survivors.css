@@ -681,3 +681,27 @@
 .sv-wave { flex: 1; color: #d99947; font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 0.04em; }
 .sv-te { color: #b9a5ff; }
 .sv-chests { color: #f2c94c; }
+
+/* ---------- portrait fit: the campfire scrolls and starts at the top when it
+   is taller than the screen (centering used to push the bottom buttons out
+   of reach), and the Dev chip floats in a corner so it is always visible */
+.sv-title {
+  justify-content: safe center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.sv-title > * { flex-shrink: 0; }
+.sv-dev-chip {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  right: 8px;
+  z-index: 40;
+  padding: 6px 10px;
+  font: 700 12px/1 'JetBrains Mono', monospace;
+  color: #f4e4c1;
+  background: rgba(20, 22, 28, 0.85);
+  border: 1px dashed #d99947;
+  border-radius: 6px;
+}

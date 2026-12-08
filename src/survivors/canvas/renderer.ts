@@ -25,6 +25,8 @@ function lcg(seed: number): () => number {
   };
 }
 
+const DRAW_ROOM_WALLS = false;
+
 export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   const W = RUN.arenaW;
   const H = RUN.arenaH;
@@ -103,6 +105,9 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
       g.stroke();
     }
   }
+  // infinite map: the floor tile repeats forever, so no wall ring or corner
+  // braziers (they would repeat every 1536 px)
+  if (!DRAW_ROOM_WALLS) return c;
   // wall ring
   const w = RUN.wall;
   g.fillStyle = '#26221f';
@@ -335,8 +340,6 @@ export class SurvivorsRenderer {
     const k = 1 - Math.exp(-Math.min(0.1, frameDt) * 18);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
-    this.camX = clampAxis(this.camX, viewW, RUN.arenaW);
-    this.camY = clampAxis(this.camY, viewH, RUN.arenaH);
     let cx = this.camX;
     let cy = this.camY;
     // small shake while the player's hurt flash is on
@@ -358,12 +361,25 @@ export class SurvivorsRenderer {
       this.floorIsArt = true;
     }
 
-    // floor: blit the visible slice only
-    const sx = Math.max(0, Math.floor(cx));
-    const sy = Math.max(0, Math.floor(cy));
-    const sw = Math.min(RUN.arenaW - sx, Math.ceil(viewW) + 2);
-    const sh = Math.min(RUN.arenaH - sy, Math.ceil(viewH) + 2);
-    if (sw > 0 && sh > 0) ctx.drawImage(this.floor, sx, sy, sw, sh, sx, sy, sw, sh);
+    // floor: the baked 1536 px tile repeats forever; blit only the visible
+    // part of each copy that touches the view (1 to 4 drawImage calls)
+    {
+      const FW = this.floor.width;
+      const FH = this.floor.height;
+      const vx0 = Math.floor(cx) - 1;
+      const vy0 = Math.floor(cy) - 1;
+      const vx1 = vx0 + Math.ceil(viewW) + 3;
+      const vy1 = vy0 + Math.ceil(viewH) + 3;
+      for (let oy = Math.floor(vy0 / FH) * FH; oy < vy1; oy += FH) {
+        for (let ox = Math.floor(vx0 / FW) * FW; ox < vx1; ox += FW) {
+          const ax = Math.max(vx0, ox);
+          const ay = Math.max(vy0, oy);
+          const bw = Math.min(vx1, ox + FW) - ax;
+          const bh = Math.min(vy1, oy + FH) - ay;
+          if (bw > 0 && bh > 0) ctx.drawImage(this.floor, ax - ox, ay - oy, bw, bh, ax, ay, bw, bh);
+        }
+      }
+    }
 
     const left = cx - 60;
     const right = cx + viewW + 60;
@@ -800,8 +816,8 @@ export class SurvivorsRenderer {
     this.zoom = short / 430;
     const viewW = cssW / this.zoom;
     const viewH = cssH / this.zoom;
-    this.camX = clampAxis(sim.px - viewW / 2, viewW, RUN.arenaW);
-    this.camY = clampAxis(sim.py - viewH / 2, viewH, RUN.arenaH);
+    this.camX = sim.px - viewW / 2;
+    this.camY = sim.py - viewH / 2;
   }
 }
 

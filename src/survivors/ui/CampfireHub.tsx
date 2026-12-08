@@ -73,6 +73,7 @@ export const CampfireHub: React.FC<HubProps> = ({ save, onStart, onArmory, onTre
   return (
     <div className="sv-title">
       <div className="sv-fire" aria-hidden />
+      {onDev && <button className="sv-dev-chip" onClick={onDev}>DEV</button>}
       <h1>Dreadspire</h1>
       <p className="sv-sub">The Prison of the Ley-Vaults</p>
 

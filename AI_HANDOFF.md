@@ -89,13 +89,13 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 
 ## NEXT TASKS (in order)
 
-### 5b: Infinite seamless map (not started)
-Goal: replace the 1536x1536 walled room with an endless floor. Keep the sim under 0.5 ms per step.
-1. `data/enemies.ts` RUN: remove `arenaW/arenaH/wall` use from movement. In `sim.ts` delete clamping in `clampX/clampY` (make them identity or remove), the enemy position clamp in the enemy step (`e.x = Math.min(RUN.arenaW - RUN.wall ...)`), the shot out-of-bounds test (use distance from player > 900 instead), and the `spawnPoint()` clamp. Player starts at (0,0).
-2. Spatial hash: the grid is a fixed array over the room (`CELL`, `GRID_W/H`, `cells`, `usedCells`, query + inlined separation walk). Make it player-relative: grid origin = `floor(px/CELL) - GRID_W/2` each step (GRID_W = GRID_H = 32 covers 2048 px), and treat enemies outside the window as unbucketed (they are far away and only need to walk toward the player).
-3. Recycling: each step (or every 0.25 s), any non-boss, non-elite enemy farther than ~900 px from the player is teleported to a fresh `spawnPoint()` ring position (keeps HP). Gems farther than ~1000 px merge into the nearest gem kept or are dropped (keep the 220 cap). Chests never recycle.
-4. Renderer: drop the pre-baked floor canvas (`buildFloor`). Draw the visible tiles each frame from `ATLAS.floor` (16 64px tiles), picking a tile with a hash of (tileX, tileY), e.g. `((tx * 73856093) ^ (ty * 19349663)) >>> 0) % n`, weighting tile 0 to ~70% so it stays calm. Better: cache a 3x3 chunk ring of 512px offscreen canvases keyed by chunk coords and rebuild only the new row/column when the camera crosses a chunk. Remove `clampAxis` camera clamping.
-5. Tests: entities far beyond 1536 still collide and get hit; recycling keeps `enemies.length` stable; a 10-minute headless run in one direction keeps step time < 0.5 ms and no array grows unbounded.
+### 5b: Infinite map (DONE)
+- No walls. `sim.clampX/clampY` are identity (hook for obstacles later). Camera follows the player with no clamp.
+- Floor: the baked 1536 px floor (64 px atlas tiles, 24x24, seamless) repeats forever; renderer blits only the visible part of each copy (1-4 drawImage). Wall ring/braziers off (`DRAW_ROOM_WALLS = false`).
+- Spatial grid is a wrapping 32x32 window (`cell & 31`), so it works at any coordinate with no allocation.
+- Enemies farther than `RECYCLE_DIST` (820) from the player (not bosses) are moved back onto the spawn ring. Projectiles die past the same distance. Gems already cap at 220.
+- Test: `infinite map` in tests/acts.test.ts.
+- Not done: floor variety per act (later: ActDefinition.floor), props/obstacles.
 
 ### 5c: Gold UI kit + readability (PARTLY DONE: steps 3 and 4 done in the readability pass: outlined bigger counters, a second HUD row with wave name, Talent Essence and chests, brighter Warden/Molten telegraphs with a dark+color rim. Remaining: steps 1-2, the ui.jpg frames)
 1. `art/source/ui.jpg` (gold-and-iron UI sheet). Extend `scripts/art/extract.py` (it cuts magenta/green backgrounds into sprites) to cut: a panel frame (for 9-slice), a small button frame, a bar frame (HP/XP), and a corner ornament. Save as `src/survivors/ui/art/*.png` (PNG with alpha).

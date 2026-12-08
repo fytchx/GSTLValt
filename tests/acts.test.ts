@@ -184,6 +184,23 @@ runTest('dev tools: add levels (auto-pick), apply passive, spawn any enemy', () 
   assert.equal(sim.warden?.kind, 'warden');
 });
 
+runTest('infinite map: no walls, far enemies recycle to the ring, queries work anywhere', () => {
+  const sim = new SurvivorsSim({ seed: 21 });
+  sim.devGod = true;
+  sim.px = -5000;
+  sim.py = 9000;
+  sim.devSpawn('thrall', 20);
+  for (let i = 0; i < 90; i++) sim.step();
+  assert.ok(sim.enemies.length > 0);
+  for (const e of sim.enemies) assert.ok(Math.hypot(e.x - sim.px, e.y - sim.py) < 900);
+  sim.px += 3000; // leave them all behind
+  sim.step();
+  for (const e of sim.enemies) assert.ok(Math.hypot(e.x - sim.px, e.y - sim.py) < 900, 'recycled');
+  priv(sim).rebuildGrid();
+  const near = sim.enemies[0];
+  assert.ok(sim.query(near.x, near.y, 5).includes(near));
+});
+
 if (failed) {
   console.log(`${failed} test(s) failed`);
   process.exit(1);
