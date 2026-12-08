@@ -2,7 +2,7 @@
 // plus three variants made once at load: mirrored, white (hit flash) and
 // white-mirrored. Drawing is a single drawImage from one of four images.
 
-import { ATLAS, FX_ATLAS, type Rect } from './art/atlasData';
+import { ATLAS, FX_ATLAS, OUTLINE, type Rect } from './art/atlasData';
 
 type Src = HTMLImageElement | HTMLCanvasElement;
 
@@ -66,8 +66,12 @@ export class Atlas {
     const src = this.srcs[(flip ? 1 : 0) + (white ? 2 : 0)];
     if (!r || !src) return;
     const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
-    const w = (r[2] * h) / r[3];
-    ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - h, w, h);
+    // Frames carry OUTLINE px of baked outline on each side: scale so the
+    // body itself is still `h` tall and the feet (not the outline) sit on footY.
+    const px = h / (r[3] - 2 * OUTLINE);
+    const dh = r[3] * px;
+    const w = r[2] * px;
+    ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - dh + OUTLINE * px, w, dh);
   }
 }
 

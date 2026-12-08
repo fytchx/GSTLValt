@@ -27,6 +27,32 @@ FX = {'slash': [0, 1, 2], 'nova': [3, 4, 5], 'axe': [6, 7, 8], 'ball': [9], 'fir
 # floor sheet tile grid (x0, x1) / (y0, y1) measured from art/source/floor.jpg
 FLOOR_GRID = 4
 TILE = 64
+# 1 px dark outline around every sprite so characters pop off the dark floor.
+# The atlas grows each frame by OUTLINE px on every side; atlas.ts compensates
+# so on-screen sizes stay the same.
+OUTLINE = 1
+OUTLINE_RGBA = (14, 10, 18, 255)
+
+
+def outline(im):
+    """Pad by OUTLINE and paint a dark ring (8-neighbour) under the sprite."""
+    if OUTLINE <= 0:
+        return im
+    a = np.array(im)
+    alpha = a[..., 3] > 96
+    h, w = alpha.shape
+    o = OUTLINE
+    pad = np.zeros((h + 2 * o, w + 2 * o), bool)
+    for dy in range(-o, o + 1):
+        for dx in range(-o, o + 1):
+            pad[o + dy:o + dy + h, o + dx:o + dx + w] |= alpha
+    out = np.zeros((h + 2 * o, w + 2 * o, 4), np.uint8)
+    out[pad] = OUTLINE_RGBA
+    inner = out[o:o + h, o:o + w]
+    keep = a[..., 3] > 96
+    inner[keep] = a[keep]
+    inner[keep, 3] = 255
+    return Image.fromarray(out, 'RGBA')
 
 
 def floor_tiles():
@@ -63,7 +89,7 @@ def main():
     for sheet, anims in ANIMS.items():
         for anim, idxs in anims.items():
             for k, i in enumerate(idxs):
-                items.append((f'{sheet}.{anim}.{k}', Image.open(os.path.join(FR, f'{sheet}_{i}.png')).convert('RGBA')))
+                items.append((f'{sheet}.{anim}.{k}', outline(Image.open(os.path.join(FR, f'{sheet}_{i}.png')).convert('RGBA'))))
     fx_items = []
     for anim, idxs in FX.items():
         for k, i in enumerate(idxs):
@@ -106,6 +132,7 @@ def main():
         '// Frame rects are [x, y, w, h] in atlas.png. Sprites face RIGHT.\n'
         'export type Rect = [number, number, number, number];\n'
         'export interface AtlasData { w: number; h: number; floor: Rect[]; sprites: Record<string, Record<string, Rect[]>> }\n'
+        f'/** Dark outline padding (px) baked around every sprite frame. */\nexport const OUTLINE = {OUTLINE};\n'
         f'export const ATLAS: AtlasData = {json.dumps(data)};\n'
         '/** White FX shapes in fx.png, tinted at runtime. Shapes point RIGHT. */\n'
         f'export const FX_ATLAS: Record<string, Rect[]> = {json.dumps(fx_data)};\n'
