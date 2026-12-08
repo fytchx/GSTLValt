@@ -21,7 +21,7 @@ import { enhanceCost, REFORGE_COST, type GearItem } from '../engine/lootAndCraft
 import type { SaveData } from '../engine/persistence';
 import { enhancedValue } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
-import { CurrencyIcon, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, GearIcon, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
 
 export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
@@ -62,7 +62,7 @@ const ItemCard: React.FC<{
       onClick={onClick}
     >
       <div className="sv-item-icon-box" style={{ borderColor: r.color }}>
-        <UiGlyph name={SLOT_ICONS[item.slot]} size={20} />
+        <GearIcon slot={item.slot} seedKey={item.name + item.rarity} size={26} />
       </div>
       <div className="sv-item-copy">
         <span className="sv-item-name" style={{ color: r.color }}>
@@ -192,7 +192,7 @@ export const ArmoryOverlay: React.FC<{
         <OrnatePanel className="sv-detail" accentColor={RARITY[sel.rarity].color} simpleCorners>
           <div className="sv-detail-head">
             <div className="sv-item-icon-box" style={{ borderColor: RARITY[sel.rarity].color }}>
-              <UiGlyph name={SLOT_ICONS[sel.slot]} size={22} />
+              <GearIcon slot={sel.slot} seedKey={sel.name + sel.rarity} size={28} />
             </div>
             <div>
               <div className="sv-detail-name" style={{ color: RARITY[sel.rarity].color }}>

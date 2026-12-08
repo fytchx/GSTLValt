@@ -50,6 +50,47 @@ export const UiGlyph: React.FC<{
   />
 );
 
+
+const GEAR_COUNTS: Record<string, number> = {
+  weapon: 8,
+  helm: 8,
+  armor: 8,
+  boots: 4,
+  relic: 8,
+  ring: 8,
+};
+
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Crisp pixel-art gear icon from /assets/gear-px/. */
+export const GearIcon: React.FC<{
+  slot: string;
+  seedKey: string;
+  size?: number;
+  className?: string;
+}> = ({ slot, seedKey, size = 24, className = '' }) => {
+  const count = GEAR_COUNTS[slot] ?? 4;
+  const idx = hashStr(seedKey) % count;
+  return (
+    <img
+      src={`/assets/gear-px/${slot}_${idx}.png`}
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      className={`sv-gear-px-icon ${className}`}
+      draggable={false}
+    />
+  );
+};
+
 /** Dedicated SVG icons for the 4 persistent currencies (replaces raw Unicode glyphs). */
 export const CurrencyIcon: React.FC<{
   kind: 'gold' | 'talentEssence' | 'scrap' | 'rerollTokens';

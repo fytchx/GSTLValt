@@ -485,6 +485,7 @@ export const SurvivorsHUD: React.FC<{
         aria-label={sim.move.name}
         style={{ borderColor: sim.move.color, color: sim.move.color }}
       >
+        <img src="/assets/ui-gothic/skull-ring.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
         <div ref={chargeFill} className="sv-charge-cd" />
         {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}
         <span>{sim.move.name.toUpperCase()}</span>

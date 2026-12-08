@@ -552,7 +552,7 @@ input:focus-visible {
   gap: 12px;
 }
 
-/* Fixed Bottom 4-Tab Nav */
+/* Fixed Bottom 5-Tab Nav */
 .sv-bottom-nav {
   flex-shrink: 0;
   width: 100%;
@@ -560,12 +560,14 @@ input:focus-visible {
   border-top: 1px solid rgba(140, 99, 48, 0.45);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   z-index: 20;
 }
 
 .sv-nav-btn {
-  min-height: 56px;
+  min-height: 54px;
+  min-width: 0;
+  padding: 6px 2px;
   border: 0;
   border-top: 2px solid transparent;
   background: transparent;
@@ -2316,4 +2318,79 @@ input:focus-visible {
 }
 .sv-pause-stats b {
   color: #f4e4c1;
+}
+
+
+/* ==================== REGAL DARK GOTHIC PIXEL-ART OVERHAUL ==================== */
+.sv-ab-icon,
+.sv-gear-px-icon,
+.sv-chip img,
+.sv-charge-icon,
+.sv-ui-glyph {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.sv-pixel-panel {
+  background: #121319 !important;
+  border: 14px solid transparent !important;
+  border-image: url(/assets/ui-gothic/panel-9slice.png) 64 fill / 18px / 0px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85) !important;
+}
+.sv-pixel-simple {
+  border-width: 10px !important;
+  border-image: url(/assets/ui-gothic/panel-9slice.png) 64 fill / 12px / 0px stretch !important;
+}
+
+.sv-pixel-plaque {
+  background: url(/assets/ui-gothic/plaque-ruby.png) center / 100% 100% no-repeat !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 12px 28px !important;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  image-rendering: pixelated;
+  margin-bottom: 6px;
+}
+.sv-pixel-plaque .sv-plaque-text {
+  text-shadow: 0 2px 4px #000, 0 0 8px rgba(217, 153, 71, 0.35);
+  letter-spacing: 0.1em;
+}
+
+.sv-pixel-divider {
+  height: 20px !important;
+  background: url(/assets/ui-gothic/divider-gothic.png) center / contain no-repeat !important;
+  opacity: 0.92 !important;
+  margin: 6px 0 !important;
+  image-rendering: pixelated;
+}
+
+.sv-charge {
+  overflow: visible !important;
+}
+.sv-charge-gothic-ring {
+  position: absolute;
+  inset: -11px;
+  width: calc(100% + 22px);
+  height: calc(100% + 22px);
+  pointer-events: none;
+  z-index: 4;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+
+.sv-chip {
+  border: 2px solid #594b34 !important;
+  box-shadow: inset 0 0 0 1px #0b0c10, 0 2px 6px rgba(0, 0, 0, 0.8) !important;
+  border-radius: 3px !important;
+}
+
+.sv-item-icon-box,
+.sv-ab-icon-box {
+  background: radial-gradient(circle, rgba(28, 26, 34, 0.95) 0%, #0d0e13 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(217, 153, 71, 0.28), 0 2px 6px rgba(0, 0, 0, 0.7) !important;
+  border-radius: 3px !important;
 }

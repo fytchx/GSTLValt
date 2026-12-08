@@ -1,7 +1,8 @@
-// Ability icons (kept from the original project, shrunk to 64px).
+// Pixel-art ability & utility icons (64x64).
 const HAVE = new Set([
   'heroicStrike', 'cleave', 'thunderClap', 'throwingAxe', 'battleShout', 'rend',
   'fireball', 'frostNova', 'arcaneOrb', 'chainLightning', 'pyreTrail', 'iceLance',
+  'boneVolley', 'ironAegis', 'bloodLeech', 'leySnare',
   'charge', 'blink', 'heal', 'gear', 'settings',
 ]);
 

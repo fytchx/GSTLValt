@@ -1,18 +1,9 @@
 import React from 'react';
 import type { RunSummary } from '../engine/sim';
 import type { RunRewards } from '../engine/lootAndCraft';
-import { GEAR_STATS, RARITY, SLOT_NAMES, type GearSlot } from '../data/index';
+import { GEAR_STATS, RARITY, SLOT_NAMES } from '../data/index';
 import { fmtTime } from './format';
-import { CurrencyIcon, HeaderPlaque, OrnateDivider, OrnatePanel, UiGlyph } from './OrnateUI';
-
-const SLOT_ICONS: Record<GearSlot, string> = {
-  weapon: 'slot_sword',
-  helm: 'slot_helm',
-  armor: 'slot_chest',
-  boots: 'winged_boot',
-  relic: 'slot_amulet',
-  ring: 'slot_ring',
-};
+import { CurrencyIcon, GearIcon, HeaderPlaque, OrnateDivider, OrnatePanel } from './OrnateUI';
 
 interface Props {
   won: boolean;
@@ -78,7 +69,7 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, o
                 style={{ borderColor: RARITY[it.rarity].color }}
               >
                 <div className="sv-item-icon-box" style={{ borderColor: RARITY[it.rarity].color }}>
-                  <UiGlyph name={SLOT_ICONS[it.slot]} size={18} />
+                  <GearIcon slot={it.slot} seedKey={it.name + it.rarity} size={22} />
                 </div>
                 <div className="sv-reward-copy">
                   <b style={{ color: RARITY[it.rarity].color }}>{it.name}</b>
