@@ -12,6 +12,8 @@ import {
   ACTS,
   AFFIXES,
   ELITE_RULES,
+  ELITE_KITS,
+  WARDEN_PATTERNS,
   MIMIC_ELITE,
   TRADER_RULES,
   CLASSES,
@@ -67,10 +69,16 @@ export interface Enemy {
   bleed: number;
   dotTick: number;
   flash: number;
-  attackCd: number; // Warden
+  attackCd: number; // Warden / Molten
   telegraph: number;
   tx: number;
   ty: number;
+  /** Chunk 7: signature elite kit / boss pattern state (independent of Molten). */
+  kitCd: number;
+  kitTele: number;
+  kitMode: number;
+  kitX: number;
+  kitY: number;
   /** Named Champion (see data/acts.ts). */
   elite: boolean;
   eliteId: string;
@@ -127,6 +135,7 @@ function newEnemy(): Enemy {
     id: 0, kind: 'thrall', boss: false, x: 0.5, y: 0.5, kx: 0.5, ky: 0.5, hp: 0.5, maxHp: 0.5, radius: 0.5, speed: 0.5,
     contactCd: 0.5, shotCd: 0.5, chill: 0.5, freeze: 0.5, stun: 0.5, armorBreak: 0.5, burnDps: 0.5, burn: 0.5,
     bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
+    kitCd: 0.5, kitTele: 0.5, kitMode: 0, kitX: 0.5, kitY: 0.5,
     elite: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
   };
 }
@@ -173,7 +182,7 @@ export interface Zone {
   alive: boolean;
 }
 
-export type FxKind = 'arc' | 'nova' | 'slam' | 'dash' | 'synergy' | 'bolt' | 'blink' | 'shout' | 'crescent';
+export type FxKind = 'arc' | 'nova' | 'slam' | 'ringSlam' | 'line' | 'dash' | 'synergy' | 'bolt' | 'blink' | 'shout' | 'crescent';
 
 export interface Fx {
   kind: FxKind;
@@ -642,6 +651,7 @@ export class SurvivorsSim {
     e.chill = 0; e.freeze = 0; e.stun = 0; e.armorBreak = 0;
     e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.dotTick = 0.5;
     e.flash = 0; e.attackCd = 3; e.telegraph = 0; e.tx = 0; e.ty = 0;
+    e.kitCd = 2.2; e.kitTele = 0; e.kitMode = 0; e.kitX = 0; e.kitY = 0;
     e.elite = false; e.eliteId = ''; e.affix = ''; e.dmgMul = 1;
     e.stunMul = def.boss ? 0.3 : 1; e.slowMul = def.boss ? 0.5 : 1; e.kbMul = def.boss ? 0 : 1; e.alive = true;
     this.enemies.push(e);
@@ -1526,7 +1536,10 @@ export class SurvivorsSim {
       } else if (e.kind === 'warden') {
         speed = this.stepWarden(e, dt, speed);
       }
-      if (e.elite && e.affix === 'molten') speed = this.stepMolten(e, dt, speed);
+      if (e.elite) {
+        speed = this.stepEliteKit(e, dt, speed);
+        if (e.affix === 'molten') speed = this.stepMolten(e, dt, speed);
+      }
 
       // separation
       let sx = 0;
@@ -1599,38 +1612,194 @@ export class SurvivorsSim {
     }
   }
 
+  /** Chunk 7: Each 2:30 elite teaches one mechanic needed for The Warden. */
+  private stepEliteKit(e: Enemy, dt: number, speed: number): number {
+    if (e.eliteId === 'jailerKrag') {
+      const k = ELITE_KITS.jailerKrag;
+      if (e.kitTele > 0) {
+        e.kitTele -= dt;
+        if (e.kitTele <= 0) {
+          const dx = this.px - e.kitX;
+          const dy = this.py - e.kitY;
+          if (dx * dx + dy * dy < k.radius * k.radius) this.hurtPlayer(k.damage * e.dmgMul);
+          this.pushFx('nova', e.kitX, e.kitY, 0, 0, k.radius, '#e0a040', 0.3);
+        }
+        return speed * 0.25;
+      }
+      e.kitCd -= dt;
+      if (e.kitCd <= 0) {
+        e.kitCd = k.cooldown;
+        e.kitTele = k.telegraph;
+        e.kitX = this.px;
+        e.kitY = this.py;
+        this.pushFx('slam', e.kitX, e.kitY, 0, 0, k.radius, '#e0a040', k.telegraph);
+      }
+    } else if (e.eliteId === 'vexIronBound') {
+      const k = ELITE_KITS.vexIronBound;
+      if (e.kitMode === 1) {
+        e.kitTele -= dt;
+        e.x += e.kitX * k.dashSpeed * dt;
+        e.y += e.kitY * k.dashSpeed * dt;
+        const dx = this.px - e.x;
+        const dy = this.py - e.y;
+        const hr = e.radius + 12;
+        if (dx * dx + dy * dy < hr * hr && e.contactCd <= 0) {
+          e.contactCd = 0.6;
+          this.hurtPlayer(k.damage * e.dmgMul);
+        }
+        if (e.kitTele <= 0) e.kitMode = 0;
+        return 0;
+      }
+      if (e.kitTele > 0) {
+        e.kitTele -= dt;
+        if (e.kitTele <= 0) {
+          const dx = e.kitX - e.x;
+          const dy = e.kitY - e.y;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          e.kitX = dx / len;
+          e.kitY = dy / len;
+          e.kitMode = 1;
+          e.kitTele = k.dashTime;
+        }
+        return 0;
+      }
+      e.kitCd -= dt;
+      if (e.kitCd <= 0) {
+        const dx = this.px - e.x;
+        const dy = this.py - e.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        e.kitCd = k.cooldown;
+        e.kitTele = k.telegraph;
+        e.kitX = e.x + (dx / len) * k.length;
+        e.kitY = e.y + (dy / len) * k.length;
+        this.pushFx('line', e.x, e.y, 0, 0, k.width, '#7fb3d5', k.telegraph, e.kitX, e.kitY);
+      }
+    } else if (e.eliteId === 'pyreKeeperVane') {
+      const k = ELITE_KITS.pyreKeeperVane;
+      if (e.kitTele > 0) {
+        e.kitTele -= dt;
+        if (e.kitTele <= 0) {
+          for (let i = 0; i < k.bolts; i++) {
+            const ang = (i / k.bolts) * Math.PI * 2;
+            this.fireShot('hex', e.x, e.y, Math.cos(ang), Math.sin(ang), k.speed, k.damage * e.dmgMul, 3, 0, false);
+          }
+          this.pushFx('nova', e.x, e.y, 0, 0, 75, '#ff7a2e', 0.3);
+        }
+        return speed * 0.2;
+      }
+      e.kitCd -= dt;
+      if (e.kitCd <= 0) {
+        e.kitCd = k.cooldown;
+        e.kitTele = k.telegraph;
+        this.pushFx('slam', e.x, e.y, 0, 0, 62, '#ff7a2e', k.telegraph);
+      }
+    }
+    return speed;
+  }
+
+  /** Chunk 7: The Warden rotates Slam+Shockwave, Chain-Pull, and Barrage+Summons. */
   private stepWarden(e: Enemy, dt: number, speed: number): number {
     const enraged = e.hp < e.maxHp * 0.35;
     if (enraged) speed *= 1.45;
+    const wp = WARDEN_PATTERNS;
+
+    // Delayed outer shockwave ring from Pattern 0
+    if (e.kitTele > 0) {
+      e.kitTele -= dt;
+      if (e.kitTele <= 0) {
+        const ddx = this.px - e.kitX;
+        const ddy = this.py - e.kitY;
+        const d2 = ddx * ddx + ddy * ddy;
+        if (d2 >= wp.ringInner * wp.ringInner && d2 <= wp.ringOuter * wp.ringOuter) {
+          this.hurtPlayer(wp.ringDamage);
+        }
+        this.pushFx('nova', e.kitX, e.kitY, 0, 0, wp.ringOuter, '#ff6b4a', 0.35);
+      }
+    }
+
     if (e.telegraph > 0) {
       e.telegraph -= dt;
       if (e.telegraph <= 0) {
-        const r = 110;
-        const ddx = this.px - e.tx;
-        const ddy = this.py - e.ty;
-        if (ddx * ddx + ddy * ddy < r * r) this.hurtPlayer(enraged ? 40 : 30);
-        this.pushFx('nova', e.tx, e.ty, 0, 0, r, '#eb5757', 0.3);
-        if (enraged) {
-          for (let k = 0; k < 10; k++) {
-            const ang = (k / 10) * Math.PI * 2;
-            this.fireShot('hex', e.tx, e.ty, Math.cos(ang), Math.sin(ang), 170, 10, 3, 0, false);
+        if (e.kitMode === 0) {
+          // Pattern 0: Earthshatter Slam + delayed outer shockwave ring
+          const ddx = this.px - e.tx;
+          const ddy = this.py - e.ty;
+          if (ddx * ddx + ddy * ddy < wp.slamRadius * wp.slamRadius) {
+            this.hurtPlayer(enraged ? wp.slamDamageEnraged : wp.slamDamage);
+          }
+          this.pushFx('nova', e.tx, e.ty, 0, 0, wp.slamRadius, '#eb5757', 0.3);
+          e.kitTele = wp.ringDelay;
+          e.kitX = e.tx;
+          e.kitY = e.ty;
+          this.pushFx('ringSlam', e.tx, e.ty, 0, wp.ringInner, wp.ringOuter, '#ff7a2e', wp.ringDelay);
+        } else if (e.kitMode === 1) {
+          // Pattern 1: Chain-Pull along line + close sweep
+          const lx = e.tx - e.x;
+          const ly = e.ty - e.y;
+          const len2 = lx * lx + ly * ly || 1;
+          const t = Math.max(0, Math.min(1, ((this.px - e.x) * lx + (this.py - e.y) * ly) / len2));
+          const cx = e.x + lx * t;
+          const cy = e.y + ly * t;
+          const pdx = this.px - cx;
+          const pdy = this.py - cy;
+          const hitW = wp.pullWidth + 10;
+          if (pdx * pdx + pdy * pdy <= hitW * hitW && this.invuln <= 0 && this.dashTime <= 0) {
+            const dx = e.x - this.px;
+            const dy = e.y - this.py;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1;
+            const pull = Math.min(wp.pullDistance, Math.max(0, d - e.radius - 16));
+            this.px = this.clampX(this.px + (dx / d) * pull);
+            this.py = this.clampY(this.py + (dy / d) * pull);
+          }
+          const sdx = this.px - e.x;
+          const sdy = this.py - e.y;
+          if (sdx * sdx + sdy * sdy <= wp.pullSweepRadius * wp.pullSweepRadius) {
+            this.hurtPlayer(wp.pullDamage);
+          }
+          this.pushFx('nova', e.x, e.y, 0, 0, wp.pullSweepRadius, '#eb5757', 0.3);
+        } else {
+          // Pattern 2: Prison Spike Barrage + Summons
+          const count = enraged ? wp.volleyBoltsEnraged : wp.volleyBolts;
+          for (let k = 0; k < count; k++) {
+            const ang = (k / count) * Math.PI * 2 + (enraged ? 0.15 : 0);
+            this.fireShot('hex', e.x, e.y, Math.cos(ang), Math.sin(ang), wp.volleySpeed, wp.volleyDamage, 3.2, 0, false);
+          }
+          this.pushFx('nova', e.x, e.y, 0, 0, 95, '#eb5757', 0.3);
+          if (this.enemies.length < RUN.maxEnemies - 6) {
+            for (let k = 0; k < 3; k++) {
+              const [sx, sy] = this.spawnPoint();
+              this.spawnEnemy('thrall', sx, sy);
+            }
+            if (enraged) {
+              const [sx, sy] = this.spawnPoint();
+              this.spawnEnemy('stalker', sx, sy);
+            }
           }
         }
+        e.kitMode = (e.kitMode + 1) % 3;
       }
       return 0;
     }
+
     e.attackCd -= dt;
     if (e.attackCd <= 0) {
-      e.attackCd = enraged ? 2.6 : 3.8;
-      e.telegraph = enraged ? 0.8 : 1.1;
-      e.tx = this.px;
-      e.ty = this.py;
-      this.pushFx('slam', e.tx, e.ty, 0, 0, 110, '#eb5757', e.telegraph);
-      if (this.enemies.length < RUN.maxEnemies - 6) {
-        for (let k = 0; k < 4; k++) {
-          const [sx, sy] = this.spawnPoint();
-          this.spawnEnemy('thrall', sx, sy);
-        }
+      e.attackCd = enraged ? 2.4 : 3.4;
+      e.telegraph = enraged ? 0.72 : 0.98;
+      if (e.kitMode === 0) {
+        e.tx = this.px;
+        e.ty = this.py;
+        this.pushFx('slam', e.tx, e.ty, 0, 0, wp.slamRadius, '#eb5757', e.telegraph);
+      } else if (e.kitMode === 1) {
+        const dx = this.px - e.x;
+        const dy = this.py - e.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        e.tx = e.x + (dx / len) * wp.pullLength;
+        e.ty = e.y + (dy / len) * wp.pullLength;
+        this.pushFx('line', e.x, e.y, 0, 0, wp.pullWidth, '#eb5757', e.telegraph, e.tx, e.ty);
+      } else {
+        e.tx = e.x;
+        e.ty = e.y;
+        this.pushFx('slam', e.x, e.y, 0, 0, 88, '#a676e0', e.telegraph);
       }
     }
     return speed;

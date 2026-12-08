@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 6 (Mimic & Dark Trader), 2026-12-07.
+every chunk. Last update: chunk 7 (Elite lesson kits & Warden overhaul), 2026-12-08.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -106,7 +106,16 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 ### Chunk 6: Random mid-run events (Mimic, Dark Trader) (DONE)
 - Add timeline entries of `type: 'random'` to `ACTS.prison.timeline` (e.g. `{ at: 200, type: 'random', kind: 'mimic', chance: 0.6 }`, `{ at: 380, type: 'random', kind: 'darkTrader', chance: 0.5 }`). Keep the timeline sorted by `at`.
 - Register handlers in the SurvivorsSim constructor (or a new `engine/events.ts`) with `sim.onRandomEvent('mimic', handler)`. Mimic: spawn a fake chest near the player; when touched it becomes an elite-like enemy (use `spawnElite` with a new EliteDef) that drops `dropChest()` x2. Dark Trader: a stationary NPC; touching it pauses the run (`state = 'trader'`) and the HUD shows 3 offers paid with run Gold (heal, reroll token, random Lv up).
-Then chunk 7: ascension tier after the Warden + balance of drop/stat curves.
+### Chunk 7: Elite Lesson Kits & The Warden Overhaul (DONE)
+- Elites have signature telegraphed mechanics on top of their rolled affix (`kitCd`/`kitTele`/`kitMode` on `Enemy` so they never collide with `molten`):
+  - `2:30` Jailer Krag: Heavy Iron Slam (`1.0s` telegraph, `78px` AoE).
+  - `5:00` Vex the Iron-Bound: Line-Dash lunge (`0.85s` `'line'` telegraph, high-speed dash).
+  - `7:30` Pyre-Keeper Vane: 8-bolt radial Pyre Volley (`0.95s` telegraph).
+- The Warden (`3400` HP) rotates 3 distinct patterns + `<35%` Enrage:
+  - Pattern 0: Earthshatter Slam (`105px`) + delayed outer shockwave ring (`105–185px`).
+  - Pattern 1: Chain-Pull (`0.9s` `'line'` telegraph, yanks player in unless dashing/invuln) + close sweep.
+  - Pattern 2: 12-bolt (16 enraged) Prison Volley + Thrall/Stalker summons.
+- See `docs/ROADMAP.md` for Chunks 8–10 (Brutal pacing/economy, Expanded toolkits & dash upgrades, Readability/SFX/UI tightening).
 
 ### Art needed from the owner (none needed for 5a)
 - 5c: `ui.jpg` is enough. A clean flat panel and a button on a solid magenta background (no perspective) would cut more cleanly.

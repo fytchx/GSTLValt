@@ -1,6 +1,6 @@
 // Act timeline, named elites, affixes, CC resistance, Gear Chests.
 import assert from 'node:assert/strict';
-import { ACTS, AFFIXES, ELITE_RULES, ENEMIES, MIMIC_ELITE, TRADER_RULES } from '../src/survivors/data/index';
+import { ACTS, AFFIXES, ELITE_KITS, ELITE_RULES, ENEMIES, MIMIC_ELITE, TRADER_RULES, WARDEN_PATTERNS } from '../src/survivors/data/index';
 import { SurvivorsSim } from '../src/survivors/engine/sim';
 import { runRewards } from '../src/survivors/engine/lootAndCraft';
 
@@ -245,6 +245,79 @@ runTest('chunk 6: dark trader pauses run, sells heal/reroll/level for Gold, and 
   assert.equal(sim.level, levelBefore + 1);
   assert.equal(sim.state, 'levelup');
   assert.equal(sim.choices.length, 3);
+});
+
+runTest('chunk 7: elite lesson kits (Krag slam, Vex line-dash, Vane pyre volley)', () => {
+  // 1. Krag slam
+  const s1 = new SurvivorsSim({ seed: 40 });
+  const krag = s1.spawnElite(ACTS.prison.elites.jailerKrag, 'hasted');
+  krag.kitCd = 0;
+  krag.x = s1.px + 25;
+  krag.y = s1.py;
+  s1.step();
+  assert.ok(krag.kitTele > 0);
+  const hp0 = s1.hp;
+  for (let i = 0; i < 70; i++) s1.step();
+  assert.ok(s1.hp < hp0, 'Krag slam should hurt player in range');
+
+  // 2. Vex line-dash
+  const s2 = new SurvivorsSim({ seed: 41 });
+  const vex = s2.spawnElite(ACTS.prison.elites.vexIronBound, 'hasted');
+  vex.kitCd = 0;
+  vex.x = s2.px + 90;
+  vex.y = s2.py;
+  s2.step();
+  assert.ok(s2.fx.some((f) => f.kind === 'line'), 'Vex should emit line telegraph');
+  const startX = vex.x;
+  for (let i = 0; i < 65; i++) s2.step();
+  assert.ok(vex.x < startX - 40, 'Vex should dash along the telegraphed line');
+
+  // 3. Vane pyre volley
+  const s3 = new SurvivorsSim({ seed: 42 });
+  const vane = s3.spawnElite(ACTS.prison.elites.pyreKeeperVane, 'hasted');
+  vane.kitCd = 0;
+  s3.step();
+  assert.ok(vane.kitTele > 0);
+  for (let i = 0; i < 65; i++) s3.step();
+  assert.ok(s3.shots.filter((sh) => !sh.friendly).length >= ELITE_KITS.pyreKeeperVane.bolts);
+});
+
+runTest('chunk 7: Warden rotates Slam+Shockwave, Chain-Pull, and Barrage+Summons', () => {
+  const sim = new SurvivorsSim({ seed: 43 });
+  sim.abilities.length = 0;
+  const w = sim.spawnEnemy('warden', sim.px + 150, sim.py);
+  sim.warden = w;
+
+  // Pattern 0: Slam + delayed outer ringSlam
+  w.attackCd = 0;
+  w.kitMode = 0;
+  sim.step();
+  assert.ok(w.telegraph > 0);
+  for (let i = 0; i < 70; i++) sim.step();
+  assert.equal(w.kitMode, 1);
+  assert.ok(w.kitTele > 0, 'Pattern 0 should trigger delayed shockwave ring');
+  assert.ok(sim.fx.some((f) => f.kind === 'ringSlam'));
+
+  // Pattern 1: Chain-Pull yanks non-invuln player toward Warden
+  w.kitTele = 0;
+  w.attackCd = 0;
+  sim.px = w.x - 140;
+  sim.py = w.y;
+  sim.step();
+  assert.ok(sim.fx.some((f) => f.kind === 'line'));
+  const beforeX = sim.px;
+  for (let i = 0; i < 70; i++) sim.step();
+  assert.equal(w.kitMode, 2);
+  assert.ok(sim.px > beforeX + 30, 'Chain-Pull should yank player toward Warden');
+
+  // Pattern 2: Radial volley + Thrall summons
+  w.attackCd = 0;
+  const enemiesBefore = sim.enemies.length;
+  sim.step();
+  for (let i = 0; i < 70; i++) sim.step();
+  assert.equal(w.kitMode, 0);
+  assert.ok(sim.shots.filter((sh) => !sh.friendly).length >= WARDEN_PATTERNS.volleyBolts - 2);
+  assert.ok(sim.enemies.length >= enemiesBefore + 3);
 });
 
 if (failed) {

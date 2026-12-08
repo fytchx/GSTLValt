@@ -160,3 +160,30 @@ export function waveAt(act: ActDefinition, t: number): WavePhase {
   for (const p of act.waves) if (t >= p.from) w = p;
   return w;
 }
+
+/** Chunk 7: Signature lesson kits for each 2:30 elite (separate from affixes). */
+export const ELITE_KITS = {
+  jailerKrag: { cooldown: 4.2, telegraph: 1.0, radius: 78, damage: 24 },
+  vexIronBound: { cooldown: 4.0, telegraph: 0.85, dashTime: 0.35, dashSpeed: 340, length: 165, width: 28, damage: 22 },
+  pyreKeeperVane: { cooldown: 4.4, telegraph: 0.95, bolts: 8, speed: 165, damage: 13 },
+};
+
+/** Chunk 7: The Warden's 3-pattern rotation + <35% Enrage. */
+export const WARDEN_PATTERNS = {
+  slamRadius: 105,
+  slamDamage: 32,
+  slamDamageEnraged: 42,
+  ringInner: 100,
+  ringOuter: 185,
+  ringDelay: 0.55,
+  ringDamage: 24,
+  pullLength: 230,
+  pullWidth: 34,
+  pullDistance: 95,
+  pullSweepRadius: 85,
+  pullDamage: 26,
+  volleyBolts: 12,
+  volleyBoltsEnraged: 16,
+  volleySpeed: 175,
+  volleyDamage: 12,
+};

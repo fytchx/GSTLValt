@@ -388,11 +388,63 @@ export class SurvivorsRenderer {
 
     // telegraphs (under everything)
     for (const f of sim.fx) {
-      if (f.kind !== 'slam') continue;
+      if (f.kind !== 'slam' && f.kind !== 'ringSlam' && f.kind !== 'line') continue;
       const p = 1 - f.life / f.maxLife;
-      // danger zone: bright fill that strengthens as it lands, a solid outer
-      // rim (where safety starts) and an inner ring growing to meet it
       const col = f.color || '#ff3b3b';
+      if (f.kind === 'line') {
+        const dx = f.x2 - f.x;
+        const dy = f.y2 - f.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ang = Math.atan2(dy, dx);
+        const w = f.radius * 2;
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = 0.22 + 0.28 * p;
+        ctx.fillStyle = col;
+        ctx.fillRect(0, -f.radius, len, w);
+        ctx.globalAlpha = 0.95;
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#000';
+        ctx.strokeRect(0, -f.radius, len, w);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = col;
+        ctx.strokeRect(0, -f.radius, len, w);
+        // advancing charge bar along the lane
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = '#fff1d6';
+        ctx.fillRect(0, -f.radius * 0.45, len * p, f.radius * 0.9);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      if (f.kind === 'ringSlam') {
+        const inner = f.arc; // inner radius stored in arc
+        const outer = f.radius;
+        ctx.globalAlpha = 0.2 + 0.28 * p;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, outer, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, inner, 0, Math.PI * 2, true);
+        ctx.fill();
+        ctx.globalAlpha = 0.95;
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = col;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, outer, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, inner, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#fff1d6';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, inner + (outer - inner) * p, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      // slam: bright fill that strengthens as it lands, solid outer rim, growing inner ring
       ctx.globalAlpha = 0.22 + 0.28 * p;
       ctx.fillStyle = col;
       ctx.beginPath();
@@ -650,7 +702,7 @@ export class SurvivorsRenderer {
 
     // ability effects
     for (const f of sim.fx) {
-      if (f.kind === 'slam') continue;
+      if (f.kind === 'slam' || f.kind === 'ringSlam' || f.kind === 'line') continue;
       if (this.reducedFx && DECOR_FX.has(f.kind)) continue;
       const p = f.life / f.maxLife;
       ctx.globalAlpha = Math.max(0, p);
