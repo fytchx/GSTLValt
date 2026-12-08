@@ -445,7 +445,6 @@ export const SurvivorsHUD: React.FC<{
           <div className="sv-xp">
             <div ref={xpRef} className="sv-xp-fill" />
           </div>
-          <img src="/assets/ui/bars/bar-progress-frame.svg" alt="" aria-hidden="true" className="sv-bar-frame" />
         </div>
 
         <div className="sv-hp-wrap">
@@ -453,7 +452,6 @@ export const SurvivorsHUD: React.FC<{
             <div ref={hpRef} className="sv-hp-fill" />
             <span ref={hpText} className="sv-hp-text">{sim.hp} / {sim.maxHp}</span>
           </div>
-          <img src="/assets/ui/bars/bar-health-frame.svg" alt="" aria-hidden="true" className="sv-bar-frame" />
         </div>
 
         {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps" />}

@@ -1,8 +1,9 @@
-// Pixel-art ability & utility icons (64x64).
+// Pixel-art ability, stat & utility icons (64x64).
 const HAVE = new Set([
   'heroicStrike', 'cleave', 'thunderClap', 'throwingAxe', 'battleShout', 'rend',
   'fireball', 'frostNova', 'arcaneOrb', 'chainLightning', 'pyreTrail', 'iceLance',
   'boneVolley', 'ironAegis', 'bloodLeech', 'leySnare',
+  'crit', 'haste', 'attackSpeed', 'moveSpeed', 'maxHp', 'damage', 'multicast',
   'charge', 'blink', 'heal', 'gear', 'settings',
 ]);
 
