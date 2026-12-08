@@ -5,7 +5,7 @@
 
 import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
 import type { SurvivorsSim } from '../engine/sim';
-import { getAtlas, type Atlas } from './atlas';
+import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
 
 type Sprite = HTMLCanvasElement;
 
@@ -296,6 +296,8 @@ export class SurvivorsRenderer {
   private atlas: Atlas;
   private floorIsArt = false;
   private shadow: Sprite;
+  private fxa: FxAtlas;
+  private digits: Sprite;
   camX = 0;
   camY = 0;
   /** World units visible across the narrow screen axis. */
@@ -311,6 +313,8 @@ export class SurvivorsRenderer {
     this.gemBig = gemSprite('#c79bff', 7);
     this.atlas = getAtlas();
     this.shadow = shadowSprite();
+    this.fxa = getFxAtlas();
+    this.digits = digitSprite();
   }
 
   draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
@@ -412,15 +416,26 @@ export class SurvivorsRenderer {
         const spr = e.flash > 0 ? this.enemyFlash[e.kind] : this.enemySprites[e.kind];
         ctx.drawImage(spr, e.x - spr.width / 2, e.y - spr.height / 2);
       }
-      // one status ring, most important first
-      const ring = e.freeze > 0 ? '#e8fbff' : e.armorBreak > 0 ? '#ffe08a' : e.burn > 0 ? '#ff8a3d' : e.bleed > 0 ? '#c0392b' : e.chill > 0 ? '#73ccff' : null;
-      if (ring) {
-        ctx.strokeStyle = ring;
-        ctx.lineWidth = e.freeze > 0 ? 3 : 1.5;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.radius + 2, 0, Math.PI * 2);
-        ctx.stroke();
+    }
+    // status rings, batched: one path + one stroke per status instead of one
+    // per enemy (a Frost Nova used to mean 100+ separate strokes a frame)
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      let any = false;
+      for (const e of list) {
+        if (!e.alive || e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
+        const st = e.freeze > 0 ? 0 : e.armorBreak > 0 ? 1 : e.burn > 0 ? 2 : e.bleed > 0 ? 3 : e.chill > 0 ? 4 : -1;
+        if (st !== k) continue;
+        const rx = e.radius + 2;
+        const fy = e.y + e.radius * 0.9;
+        ctx.moveTo(e.x + rx, fy);
+        ctx.ellipse(e.x, fy, rx, rx * 0.42, 0, 0, Math.PI * 2);
+        any = true;
       }
+      if (!any) continue;
+      ctx.strokeStyle = RING_COLORS[k];
+      ctx.lineWidth = k === 0 ? 2.5 : 1.5;
+      ctx.stroke();
     }
 
     // player
@@ -451,8 +466,10 @@ export class SurvivorsRenderer {
     }
 
     // shots
+    const fxOk = this.fxa.ready;
     for (const sh of sim.shots) {
       if (sh.x < left || sh.x > right || sh.y < top || sh.y > bottom) continue;
+      if (fxOk && this.drawShotFx(ctx, sim, sh)) continue;
       if (sh.kind === 'axe') {
         ctx.fillStyle = '#d99947';
         ctx.save();
@@ -513,6 +530,7 @@ export class SurvivorsRenderer {
       if (f.kind === 'slam') continue;
       const p = f.life / f.maxLife;
       ctx.globalAlpha = Math.max(0, p);
+      if (fxOk && this.drawEffectFx(ctx, f, p)) continue;
       ctx.strokeStyle = f.color;
       ctx.fillStyle = f.color;
       if (f.kind === 'arc') {
@@ -583,16 +601,81 @@ export class SurvivorsRenderer {
     }
 
     // damage numbers
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.textAlign = 'center';
+    // pre-drawn outlined digits: fillText per number was the costliest thing
+    // in a big hit (text shaping on Android), now it's a few drawImage calls
+    const dg = this.digits;
     for (const t of sim.texts) {
       if (t.x < left || t.x > right || t.y < top || t.y > bottom) continue;
       ctx.globalAlpha = Math.min(1, t.life * 3);
-      ctx.fillStyle = t.crit ? '#ffd147' : '#eef0f6';
-      ctx.fillText(t.label, t.x, t.y);
+      const label = t.label;
+      const n = label.length;
+      const row = t.crit ? DIGIT_H : 0;
+      const sc = t.crit ? 0.62 : 0.5;
+      const w = DIGIT_W * sc;
+      let x = t.x - (n * w) / 2;
+      for (let i = 0; i < n; i++) {
+        const d = label.charCodeAt(i) - 48;
+        if (d >= 0 && d <= 9) ctx.drawImage(dg, d * DIGIT_W, row, DIGIT_W, DIGIT_H, x, t.y - DIGIT_H * sc, w, DIGIT_H * sc);
+        x += w * 0.86;
+      }
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** Projectile from the FX sheet. Returns false to use the old shapes. */
+  private drawShotFx(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, sh: SurvivorsSim['shots'][number]): boolean {
+    const fx = this.fxa;
+    const ang = Math.atan2(sh.vy, sh.vx);
+    if (sh.kind === 'axe') {
+      const fr = fx.frames('axe')!;
+      const r = fr[((sim.time * 14) | 0) % fr.length];
+      fx.draw(ctx, r, '#e0a050', sh.x, sh.y, 20, (20 * r[3]) / r[2], 0);
+    } else if (sh.kind === 'fireball') {
+      const r = fx.frames('fireball')![0];
+      fx.draw(ctx, r, '#f27a2e', sh.x - Math.cos(ang) * 8, sh.y - Math.sin(ang) * 8, 32, 11, ang);
+      fx.draw(ctx, fx.frames('ball')![0], '#ffd147', sh.x, sh.y, 7, 7, 0);
+    } else if (sh.kind === 'orb') {
+      const r = fx.frames('ring')![0];
+      fx.draw(ctx, r, '#b37dff', sh.x, sh.y, 30, 30, 0);
+    } else if (sh.kind === 'lance') {
+      const r = fx.frames('streak')![0];
+      fx.draw(ctx, r, '#bfefff', sh.x - Math.cos(ang) * 14, sh.y - Math.sin(ang) * 14, 40, 9, ang);
+    } else if (sh.windup > 0) {
+      return false; // keep the telegraph ring
+    } else {
+      fx.draw(ctx, fx.frames('ball')![0], '#c99bff', sh.x, sh.y, 10, 10, 0);
+    }
+    return true;
+  }
+
+  /** Ability effect from the FX sheet. Returns false to use the old shapes. */
+  private drawEffectFx(ctx: CanvasRenderingContext2D, f: SurvivorsSim['fx'][number], p: number): boolean {
+    const fx = this.fxa;
+    const t = 1 - p; // 0 -> 1 over the effect's life
+    if (f.kind === 'arc') {
+      const fr = fx.frames('slash')!;
+      const r = fr[Math.min(fr.length - 1, (t * fr.length) | 0)];
+      const w = f.radius * 1.5;
+      const cx = f.x + Math.cos(f.angle) * f.radius * 0.5;
+      const cy = f.y + Math.sin(f.angle) * f.radius * 0.5;
+      fx.draw(ctx, r, f.color, cx, cy, w, (w * r[3]) / r[2], f.angle);
+      return true;
+    }
+    if (f.kind === 'crescent') {
+      const r = fx.frames('slash')![1];
+      const w = f.radius * (1.7 + 0.3 * t);
+      fx.draw(ctx, r, f.color, f.x + Math.cos(f.angle) * f.radius * 0.4, f.y + Math.sin(f.angle) * f.radius * 0.4, w, (w * r[3]) / r[2], f.angle);
+      return true;
+    }
+    if (f.kind === 'nova' || f.kind === 'synergy' || f.kind === 'shout') {
+      const fr = fx.frames('nova')!;
+      const r = fr[Math.min(fr.length - 1, (t * fr.length) | 0)];
+      const d = f.radius * 2 * (0.55 + 0.45 * t);
+      fx.draw(ctx, r, f.color, f.x, f.y, d, d * 0.8, 0);
+      return true;
+    }
+    return false;
   }
 
   /** Atlas enemy: walk cycle, faces the player, white on hit. */
@@ -644,6 +727,33 @@ export class SurvivorsRenderer {
 
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, thrall: 36, stalker: 26, hexer: 36, warden: 84 };
+
+const RING_COLORS = ['#e8fbff', '#ffe08a', '#ff8a3d', '#c0392b', '#73ccff'];
+
+const DIGIT_W = 18;
+const DIGIT_H = 26;
+
+/** 0-9 drawn once with a dark outline: row 0 white, row 1 gold (crits). */
+function digitSprite(): Sprite {
+  const c = makeCanvas(DIGIT_W * 10, DIGIT_H * 2);
+  const g = c.getContext('2d')!;
+  g.font = 'bold 22px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.lineJoin = 'round';
+  g.lineWidth = 4;
+  g.strokeStyle = '#120c08';
+  for (let row = 0; row < 2; row++) {
+    g.fillStyle = row ? '#ffd147' : '#f2f2f2';
+    for (let d = 0; d < 10; d++) {
+      const x = d * DIGIT_W + DIGIT_W / 2;
+      const y = row * DIGIT_H + DIGIT_H - 4;
+      g.strokeText(String(d), x, y);
+      g.fillText(String(d), x, y);
+    }
+  }
+  return c;
+}
 
 function shadowSprite(): Sprite {
   const c = makeCanvas(32, 12);

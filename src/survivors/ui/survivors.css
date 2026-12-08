@@ -4,7 +4,13 @@
 .sv-title,
 .sv-run {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* dvh = the part of the screen Chrome actually shows (no cut-off under
+     the address/nav bars); 100% is the fallback for old browsers */
+  height: 100%;
+  height: 100dvh;
   background: #0b0c10;
   color: #eef0f6;
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -372,7 +378,16 @@
 .sv-lose { color: #e04f44 !important; }
 
 /* ---------- campfire: class tabs + 2-of-3 starters (chunk 4a) */
-.sv-title { overflow-y: auto; justify-content: flex-start; padding-top: 28px; }
+.sv-title {
+  overflow-y: auto;
+  justify-content: flex-start;
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  touch-action: pan-y; /* menus must scroll on phones */
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.sv-title > * { flex-shrink: 0; }
 .sv-class-tabs { display: flex; gap: 8px; }
 .sv-class-tab {
   min-width: 120px;
@@ -493,3 +508,16 @@
 .sv-rewards-row { display: flex; gap: 14px; justify-content: center; font-weight: 800; }
 .sv-reward-item { border: 2px solid; border-radius: 8px; padding: 6px 10px; font-size: 13px; background: #1d1e25; text-align: left; }
 .sv-gold { font-weight: 800; }
+
+/* ---------- phone fit (fix pass): every menu/modal scrolls instead of
+   cutting off, and clears the gesture/nav bar */
+.sv-modal,
+.sv-overlay {
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  justify-content: safe center;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.sv-modal > *,
+.sv-overlay > * { flex-shrink: 0; }

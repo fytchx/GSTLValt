@@ -24,6 +24,7 @@ SHEETS = {
     'hexer': ((255, 0, 255), 36),
     'warden': ((255, 0, 255), 84),
     'pickups': ((255, 0, 255), None),  # sized per item below
+    'fx': ((0, 255, 0), 'fx'),  # white effect shapes, tinted in game
 }
 
 
@@ -48,9 +49,9 @@ def despill(a, key):
     return a
 
 
-def blobs(mask, min_area):
+def blobs(mask, min_area, grow=6):
     # merge nearby specks (sparks, weapon tips) into their sprite
-    grown = ndimage.binary_dilation(mask, iterations=6)
+    grown = ndimage.binary_dilation(mask, iterations=grow)
     lab, n = ndimage.label(grown)
     boxes = ndimage.find_objects(lab)
     out = []
@@ -89,25 +90,43 @@ def main():
         mask = key_mask(a, key)
         mask = ndimage.binary_opening(mask, iterations=1)
         a = despill(a, key)
-        sls = blobs(mask, 1500)
+        if target_h == 'fx':
+            # fixed 3 x 5 layout (fragmented shapes confuse blob finding)
+            xs = [(150, 480), (480, 900), (900, 1300)]
+            ys = [(0, 175), (175, 355), (355, 490), (490, 620), (620, 768)]
+            sls = []
+            for (y0, y1) in ys:
+                for (x0, x1) in xs:
+                    yy, xx = np.nonzero(mask[y0:y1, x0:x1])
+                    sls.append((slice(int(y0 + yy.min()), int(y0 + yy.max() + 1)), slice(int(x0 + xx.min()), int(x0 + xx.max() + 1))))
+        else:
+            sls = blobs(mask, 1500)
         if not sls:
             print('no sprites in', name)
             continue
         # one scale per sheet so frames match (tallest frame -> target)
-        tallest = max(s[0].stop - s[0].start for s in sls[:4])
+        tallest = max(s[0].stop - s[0].start for s in sls[:4]) if target_h != 'fx' else 1
         frames = []
         for idx, sl in enumerate(sls):
             # shave 2 source px of edge: that rim is JPEG magenta bleed
-            sub_mask = ndimage.binary_erosion(mask[sl], iterations=2)
+            sub_mask = mask[sl] if target_h == 'fx' else ndimage.binary_erosion(mask[sl], iterations=2)
             sub = a[sl]
-            if target_h is None:
+            if target_h == 'fx':
+                scale = 0.4
+            elif target_h is None:
                 th = 22 if idx < 4 else 0  # pickups: small row only
                 if th == 0:
                     continue
                 scale = th / (sl[0].stop - sl[0].start) * 0.9
             else:
                 scale = target_h / tallest
-            px = shrink(sub, sub_mask.astype(float), scale)
+            if target_h == 'fx':
+                # pure white shapes: just alpha, no palette work
+                im = Image.fromarray((sub_mask * 255).astype(np.uint8), 'L')
+                al = np.asarray(im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.BOX)) > 100
+                px = np.dstack([np.full(al.shape + (3,), 255, np.uint8), (al * 255).astype(np.uint8)])
+            else:
+                px = shrink(sub, sub_mask.astype(float), scale)
             fn = f'{name}_{idx}.png'
             Image.fromarray(px, 'RGBA').save(os.path.join(OUT, fn))
             frames.append({'file': fn, 'w': px.shape[1], 'h': px.shape[0], 'src': [sl[1].start, sl[0].start, sl[1].stop - sl[1].start, sl[0].stop - sl[0].start]})

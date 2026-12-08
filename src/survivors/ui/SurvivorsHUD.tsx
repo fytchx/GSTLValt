@@ -81,6 +81,7 @@ export const SurvivorsHUD: React.FC<{
     };
     resize();
     window.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize', resize);
 
     let raf = 0;
     let last = performance.now();
@@ -195,6 +196,7 @@ export const SurvivorsHUD: React.FC<{
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
     };
   }, [sim]);
 

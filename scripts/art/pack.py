@@ -21,6 +21,8 @@ ANIMS = {
     'warden': {'walk': [0, 1, 2, 3], 'attack': [4, 5]},
     'pickups': {'gem': [0], 'gold': [1], 'scrap': [2], 'chest': [3]},
 }
+# white effect shapes (tinted at runtime) go in their own small atlas
+FX = {'slash': [0, 1, 2], 'nova': [3, 4, 5], 'axe': [6, 7, 8], 'ball': [9], 'fireball': [10], 'ring': [11], 'arrow': [12], 'streak': [13], 'star': [14]}
 
 # floor sheet tile grid (x0, x1) / (y0, y1) measured from art/source/floor.jpg
 FLOOR_COLS = [(282, 478), (490, 683), (693, 889), (899, 1094)]
@@ -39,6 +41,22 @@ def floor_tiles():
     return tiles
 
 
+def shelf(items, W):
+    """Shelf pack, tallest first, 1px gutter. Returns rects, width, height."""
+    order = sorted(items, key=lambda kv: -kv[1].height)
+    x = y = row = 0
+    rects = {}
+    for key, im in order:
+        if x + im.width > W:
+            x = 0
+            y += row + 1
+            row = 0
+        rects[key] = (x, y, im.width, im.height)
+        x += im.width + 1
+        row = max(row, im.height)
+    return rects, W, y + row
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     items = []  # (key, image)
@@ -46,23 +64,24 @@ def main():
         for anim, idxs in anims.items():
             for k, i in enumerate(idxs):
                 items.append((f'{sheet}.{anim}.{k}', Image.open(os.path.join(FR, f'{sheet}_{i}.png')).convert('RGBA')))
+    fx_items = []
+    for anim, idxs in FX.items():
+        for k, i in enumerate(idxs):
+            fx_items.append((f'{anim}.{k}', Image.open(os.path.join(FR, f'fx_{i}.png')).convert('RGBA')))
+    fx_rects, FW, FH = shelf(fx_items, 256)
+    fx_img = Image.new('RGBA', (FW, FH), (0, 0, 0, 0))
+    for key, im in fx_items:
+        fx_img.paste(im, fx_rects[key][:2])
+    fx_img.save(os.path.join(OUT, 'fx.png'), optimize=True)
+    fx_data = {}
+    for key, r in fx_rects.items():
+        anim, k = key.split('.')
+        fx_data.setdefault(anim, []).append((int(k), list(r)))
+    fx_data = {a: [r for _, r in sorted(v)] for a, v in fx_data.items()}
     for i, t in enumerate(floor_tiles()):
         items.append((f'floor.{i}', t))
 
-    # shelf pack, tallest first, 1px gutter
-    W = 512
-    order = sorted(items, key=lambda kv: -kv[1].height)
-    x = y = shelf = 0
-    rects = {}
-    for key, im in order:
-        if x + im.width > W:
-            x = 0
-            y += shelf + 1
-            shelf = 0
-        rects[key] = (x, y, im.width, im.height)
-        x += im.width + 1
-        shelf = max(shelf, im.height)
-    H = y + shelf
+    rects, W, H = shelf(items, 512)
     atlas = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     for key, im in items:
         rx, ry, _, _ = rects[key]
@@ -88,6 +107,8 @@ def main():
         'export type Rect = [number, number, number, number];\n'
         'export interface AtlasData { w: number; h: number; floor: Rect[]; sprites: Record<string, Record<string, Rect[]>> }\n'
         f'export const ATLAS: AtlasData = {json.dumps(data)};\n'
+        '/** White FX shapes in fx.png, tinted at runtime. Shapes point RIGHT. */\n'
+        f'export const FX_ATLAS: Record<string, Rect[]> = {json.dumps(fx_data)};\n'
     )
     open(os.path.join(OUT, 'atlasData.ts'), 'w').write(ts)
     print('atlas', W, 'x', H, os.path.getsize(os.path.join(OUT, 'atlas.png')), 'bytes')

@@ -2,7 +2,7 @@
 // plus three variants made once at load: mirrored, white (hit flash) and
 // white-mirrored. Drawing is a single drawImage from one of four images.
 
-import { ATLAS, type Rect } from './art/atlasData';
+import { ATLAS, FX_ATLAS, type Rect } from './art/atlasData';
 
 type Src = HTMLImageElement | HTMLCanvasElement;
 
@@ -79,4 +79,73 @@ export function getAtlas(): Atlas {
     shared.load(new URL('./art/atlas.png', import.meta.url).href);
   }
   return shared;
+}
+
+/**
+ * White effect shapes (canvas/art/fx.png). Each colour gets its own tinted
+ * copy, made once on first use, so drawing an effect is one drawImage.
+ */
+export class FxAtlas {
+  ready = false;
+  private img: HTMLImageElement | null = null;
+  private tints = new Map<string, HTMLCanvasElement>();
+
+  load(url: string): void {
+    if (typeof Image === 'undefined') return;
+    const img = new Image();
+    img.onload = () => {
+      this.img = img;
+      // tint the common colours now so the first cast doesn't hitch
+      for (const c of ['#e0a050', '#f27a2e', '#ffd147', '#b37dff', '#bfefff', '#c99bff']) this.tinted(c);
+      this.ready = true;
+    };
+    img.src = url;
+  }
+
+  frames(name: string): Rect[] | undefined {
+    return FX_ATLAS[name];
+  }
+
+  tinted(color: string): HTMLCanvasElement | null {
+    if (!this.img) return null;
+    let c = this.tints.get(color);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = this.img.width;
+      c.height = this.img.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(this.img, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = color;
+      g.fillRect(0, 0, c.width, c.height);
+      this.tints.set(color, c);
+    }
+    return c;
+  }
+
+  /** Draw frame `r` tinted `color`, centred on x,y, w by h, rotated `rot`. */
+  draw(ctx: CanvasRenderingContext2D, r: Rect, color: string, x: number, y: number, w: number, h: number, rot: number): void {
+    const src = this.tinted(color);
+    if (!src) return;
+    if (rot === 0) {
+      ctx.drawImage(src, r[0], r[1], r[2], r[3], x - w / 2, y - h / 2, w, h);
+      return;
+    }
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    ctx.save();
+    ctx.transform(c, s, -s, c, x, y);
+    ctx.drawImage(src, r[0], r[1], r[2], r[3], -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+}
+
+let sharedFx: FxAtlas | null = null;
+
+export function getFxAtlas(): FxAtlas {
+  if (!sharedFx) {
+    sharedFx = new FxAtlas();
+    sharedFx.load(new URL('./art/fx.png', import.meta.url).href);
+  }
+  return sharedFx;
 }
