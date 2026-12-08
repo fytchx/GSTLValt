@@ -142,8 +142,8 @@ export function runRewards(
   nextId: () => string,
 ): RunRewards {
   const minutes = r.time / 60;
-  const gold = Math.round(r.goldFound + minutes * 12 + r.level * 3 + (r.won ? 200 : 0));
-  const talentEssence = Math.floor(minutes / 2) + Math.floor(r.level / 6) + (r.won ? 5 : 0) + (r.talentFound ?? 0);
+  const gold = Math.round(r.goldFound + minutes * 16 + r.level * 4 + (r.won ? 200 : 0));
+  const talentEssence = Math.max(r.time >= 90 ? 2 : 0, Math.floor(minutes / 1.5)) + Math.floor(r.level / 6) + (r.won ? 5 : 0) + (r.talentFound ?? 0);
   const drops = (r.time >= 60 ? 1 : 0) + Math.floor(r.time / 180) + (r.won ? 2 : 0);
   const items: GearItem[] = [];
   for (let i = 0; i < drops; i++) {

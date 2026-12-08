@@ -36,9 +36,10 @@ export const RUN = {
   wall: 48,
   maxEnemies: 260,
   baseMagnet: 115,
-  hpScalePerMinute: 0.15,
-  contactCooldown: 1.1,
-  regenPerSecond: 1.2,
+  hpScalePerMinute: 0.24,
+  dmgScalePerMinute: 0.12,
+  contactCooldown: 1.0,
+  regenPerSecond: 0.65,
   baseCrit: 0.08,
   critMultiplier: 1.75,
 };
