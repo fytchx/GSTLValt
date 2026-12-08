@@ -49,7 +49,7 @@ def despill(a, key):
     return a
 
 
-def blobs(mask, min_area, grow=6):
+def blobs(mask, min_area, grow=10):
     # merge nearby specks (sparks, weapon tips) into their sprite
     grown = ndimage.binary_dilation(mask, iterations=grow)
     lab, n = ndimage.label(grown)
@@ -109,7 +109,7 @@ def main():
         frames = []
         for idx, sl in enumerate(sls):
             # shave 2 source px of edge: that rim is JPEG magenta bleed
-            sub_mask = mask[sl] if target_h == 'fx' else ndimage.binary_erosion(mask[sl], iterations=2)
+            sub_mask = mask[sl] if target_h == 'fx' else ndimage.binary_erosion(mask[sl], iterations=1)
             sub = a[sl]
             if target_h == 'fx':
                 scale = 0.4

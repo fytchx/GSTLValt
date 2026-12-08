@@ -13,30 +13,30 @@ OUT = os.path.join(ROOT, 'src', 'survivors', 'canvas', 'art')
 
 # animation names -> frame indices in each sheet (reading order)
 ANIMS = {
-    'warrior': {'walk': [0, 1, 2, 3], 'attack': [4, 5]},
-    'mage': {'walk': [0, 1, 2, 3], 'attack': [4, 5]},
-    'thrall': {'walk': [0, 1, 2, 3]},
-    'stalker': {'walk': [0, 1, 2, 3]},
-    'hexer': {'walk': [0, 1, 2, 3], 'attack': [4]},
-    'warden': {'walk': [0, 1, 2, 3], 'attack': [4, 5]},
+    'warrior': {'walk': [0, 1], 'windup': [2], 'attack': [3]},
+    'mage': {'walk': [0, 1], 'windup': [2], 'attack': [3]},
+    'thrall': {'walk': [0, 1], 'windup': [2], 'attack': [3]},
+    'stalker': {'walk': [0, 1], 'windup': [2], 'attack': [3]},
+    'hexer': {'walk': [0, 1], 'windup': [2], 'attack': [3]},
+    'warden': {'walk': [0, 1], 'windup': [2], 'attack': [3]},
     'pickups': {'gem': [0], 'gold': [1], 'scrap': [2], 'chest': [3]},
 }
 # white effect shapes (tinted at runtime) go in their own small atlas
 FX = {'slash': [0, 1, 2], 'nova': [3, 4, 5], 'axe': [6, 7, 8], 'ball': [9], 'fireball': [10], 'ring': [11], 'arrow': [12], 'streak': [13], 'star': [14]}
 
 # floor sheet tile grid (x0, x1) / (y0, y1) measured from art/source/floor.jpg
-FLOOR_COLS = [(282, 478), (490, 683), (693, 889), (899, 1094)]
-FLOOR_ROWS = [(5, 187), (197, 379), (389, 571), (581, 762)]
+FLOOR_GRID = 4
 TILE = 64
 
 
 def floor_tiles():
     src = Image.open(os.path.join(ROOT, 'art', 'source', 'floor.jpg')).convert('RGB')
+    cw, ch = src.width // FLOOR_GRID, src.height // FLOOR_GRID
     tiles = []
-    for (y0, y1) in FLOOR_ROWS:
-        for (x0, x1) in FLOOR_COLS:
-            t = src.crop((x0 + 3, y0 + 3, x1 - 3, y1 - 3)).resize((TILE, TILE), Image.BOX)
-            t = t.quantize(colors=24, method=Image.Quantize.MEDIANCUT).convert('RGBA')
+    for gy in range(FLOOR_GRID):
+        for gx in range(FLOOR_GRID):
+            t = src.crop((gx * cw, gy * ch, (gx + 1) * cw, (gy + 1) * ch)).resize((TILE, TILE), Image.BOX)
+            t = t.quantize(colors=20, method=Image.Quantize.MEDIANCUT).convert('RGBA')
             tiles.append(t)
     return tiles
 
@@ -98,7 +98,7 @@ def main():
         anims.setdefault(sheet, {}).setdefault(anim, []).append((int(k), rects[key]))
     data = {'w': W, 'h': H, 'floor': [list(r) for r in sorted(anims.pop('floor'), key=lambda r: 0)], 'sprites': {}}
     # floor in tile order
-    data['floor'] = [list(rects[f'floor.{i}']) for i in range(len(FLOOR_ROWS) * len(FLOOR_COLS))]
+    data['floor'] = [list(rects[f'floor.{i}']) for i in range(FLOOR_GRID * FLOOR_GRID)]
     for sheet, a in anims.items():
         data['sprites'][sheet] = {anim: [list(r) for _, r in sorted(frames)] for anim, frames in a.items()}
     ts = (

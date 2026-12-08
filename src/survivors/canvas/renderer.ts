@@ -40,16 +40,14 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   if (tiles && atlas?.image) {
     // painted stone tiles: mostly plain (0-8, 15), some mossy (9-11), rare grates (12-14)
     const img = atlas.image;
-    for (let y = 0; y < H; y += T) {
-      for (let x = 0; x < W; x += T) {
-        const roll = r();
-        const pick = roll < 0.9 ? [0, 1, 2, 4, 5, 6, 7, 8, 15][(r() * 9) | 0] : roll < 0.98 ? 9 + ((r() * 2) | 0) : 12 + ((r() * 3) | 0);
-        const t = tiles[pick];
+    for (let y = 0, ty = 0; y < H; y += T, ty++) {
+      for (let x = 0, tx = 0; x < W; x += T, tx++) {
+        const t = tiles[(ty & 3) * 4 + (tx & 3)];
         g.drawImage(img, t[0], t[1], t[2], t[3], x, y, T, T);
       }
     }
-    // push the floor back so characters pop (quiet floor = readable fights)
-    g.fillStyle = 'rgba(8,10,16,0.42)';
+    // subtle vignette tint so characters and spells pop cleanly
+    g.fillStyle = 'rgba(8,10,16,0.18)';
     g.fillRect(0, 0, W, H);
   }
   // flagstones (fallback until the atlas loads)
@@ -613,9 +611,33 @@ export class SurvivorsRenderer {
       ctx.stroke();
     }
 
-    // player
+    // player aura + dash afterimages (artistic flare so hero always pops in swarms)
     const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
     const pid = sim.cls.id;
+    const auraCol = pid === 'warrior' ? '#f07b3f' : '#9c7bff';
+    const auraPulse = 1 + 0.08 * Math.sin(sim.time * 5);
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = auraCol;
+    ctx.beginPath();
+    ctx.ellipse(sim.px, sim.py + 13, 21 * auraPulse, 8 * auraPulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = auraCol;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    if (art && sim.dashTime > 0) {
+      const a = this.atlas;
+      const dfr = a.frames(pid, 'attack')?.[0] ?? a.frames(pid, 'walk')?.[0];
+      if (dfr) {
+        for (let g = 1; g <= 2; g++) {
+          ctx.globalAlpha = 0.34 - g * 0.11;
+          a.draw(ctx, dfr, sim.px - sim.dashDx * g * 18, sim.py + 14 - sim.dashDy * g * 18, ART_HEIGHT[pid] ?? 44, sim.faceX < 0, true);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
     if (sim.invuln > 0) ctx.globalAlpha = 0.55;
     const pArt = art && this.drawPlayerArt(ctx, sim, blink);
     if (!pArt) {
@@ -829,14 +851,18 @@ export class SurvivorsRenderer {
       fx.draw(ctx, r, '#e0a050', sh.x, sh.y, 20, (20 * r[3]) / r[2], 0);
     } else if (sh.kind === 'fireball') {
       const r = fx.frames('fireball')![0];
-      fx.draw(ctx, r, '#f27a2e', sh.x - Math.cos(ang) * 8, sh.y - Math.sin(ang) * 8, 32, 11, ang);
-      fx.draw(ctx, fx.frames('ball')![0], '#ffd147', sh.x, sh.y, 7, 7, 0);
+      fx.draw(ctx, r, '#f26522', sh.x - Math.cos(ang) * 8, sh.y - Math.sin(ang) * 8, 34, 13, ang);
+      fx.draw(ctx, fx.frames('ball')![0], '#ffd147', sh.x, sh.y, 9, 9, 0);
+      fx.draw(ctx, fx.frames('ball')![0], '#fff7df', sh.x, sh.y, 4.5, 4.5, 0);
     } else if (sh.kind === 'orb') {
       const r = fx.frames('ring')![0];
-      fx.draw(ctx, r, '#b37dff', sh.x, sh.y, 30, 30, 0);
+      fx.draw(ctx, r, '#9c6bff', sh.x, sh.y, 32, 32, sim.time * 4);
+      fx.draw(ctx, fx.frames('ball')![0], '#d4b8ff', sh.x, sh.y, 12, 12, 0);
+      fx.draw(ctx, fx.frames('ball')![0], '#ffffff', sh.x, sh.y, 5, 5, 0);
     } else if (sh.kind === 'lance') {
       const r = fx.frames('streak')![0];
-      fx.draw(ctx, r, '#bfefff', sh.x - Math.cos(ang) * 14, sh.y - Math.sin(ang) * 14, 40, 9, ang);
+      fx.draw(ctx, r, '#7fd6ff', sh.x - Math.cos(ang) * 14, sh.y - Math.sin(ang) * 14, 42, 10, ang);
+      fx.draw(ctx, fx.frames('streak')![0], '#ffffff', sh.x - Math.cos(ang) * 10, sh.y - Math.sin(ang) * 10, 26, 4.5, ang);
     } else if (sh.windup > 0) {
       return false; // keep the telegraph ring
     } else {
@@ -874,7 +900,7 @@ export class SurvivorsRenderer {
     return false;
   }
 
-  /** Atlas enemy: walk cycle, faces the player, white on hit. */
+  /** Atlas enemy: 2-frame walk, windup during telegraphs, attack on strike. */
   private drawEnemyArt(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, e: SurvivorsSim['enemies'][number]): boolean {
     const a = this.atlas;
     const sheet = e.kind;
@@ -885,15 +911,20 @@ export class SurvivorsRenderer {
     ctx.drawImage(this.shadow, e.x - e.radius * 1.1, foot - e.radius * 0.38, e.radius * 2.2, e.radius * 0.76);
     let fr = walk[0];
     const still = e.freeze > 0 || e.stun > 0;
+    const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
-    if (atk && (sheet === 'warden' || e.elite) && e.telegraph > 0) fr = atk[0];
-    else if (atk && sheet === 'hexer' && e.shotCd < 0.35) fr = atk[0];
-    else if (!still) fr = walk[((sim.time * (sheet === 'stalker' ? 12 : 7) + e.id * 0.37) | 0) % walk.length];
+    if (atk && (e.kitMode === 1 || (sheet === 'warden' && e.kitTele > 0.28) || (sheet === 'hexer' && e.shotCd > 2.45))) {
+      fr = atk[0];
+    } else if (wind && (e.telegraph > 0 || e.kitTele > 0 || (sheet === 'hexer' && e.shotCd < 0.45))) {
+      fr = wind[0];
+    } else if (!still) {
+      fr = walk[((sim.time * (sheet === 'stalker' ? 10 : 6) + e.id * 0.37) | 0) % walk.length];
+    }
     a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0);
     return true;
   }
 
-  /** Atlas player: idle/walk/attack, faces where it aims. */
+  /** Atlas player: 2-frame walk, brief windup -> attack on cast, faces aim. */
   private drawPlayerArt(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, blink: boolean): boolean {
     const a = this.atlas;
     const sheet = sim.cls.id;
@@ -901,11 +932,13 @@ export class SurvivorsRenderer {
     if (!walk) return false;
     const foot = sim.py + 14;
     ctx.drawImage(this.shadow, sim.px - 15, foot - 5, 30, 10);
+    const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
     const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
     let fr = walk[0];
-    if (atk && sim.castFlash > 0) fr = atk[atk.length - 1];
-    else if (moving) fr = walk[((sim.time * 9) | 0) % walk.length];
+    if (wind && sim.castFlash > 0.11) fr = wind[0];
+    else if (atk && sim.castFlash > 0) fr = atk[0];
+    else if (moving) fr = walk[((sim.time * 7) | 0) % walk.length];
     a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, blink);
     return true;
   }
