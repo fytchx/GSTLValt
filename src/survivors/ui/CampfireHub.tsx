@@ -47,9 +47,11 @@ interface HubProps {
   onTree: (classId: ClassId) => void;
   onSettings: () => void;
   onBuyToken: () => void;
+  /** Dev menu (absent = hidden). */
+  onDev?: () => void;
 }
 
-export const CampfireHub: React.FC<HubProps> = ({ save, onStart, onArmory, onTree, onSettings, onBuyToken }) => {
+export const CampfireHub: React.FC<HubProps> = ({ save, onStart, onArmory, onTree, onSettings, onBuyToken, onDev }) => {
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const cls = CLASSES[setup.classId];
   const move = MOVEMENT[cls.movement];
@@ -138,6 +140,7 @@ export const CampfireHub: React.FC<HubProps> = ({ save, onStart, onArmory, onTre
         <button className="sv-btn" onClick={() => onArmory(setup.classId)}>Armory</button>
         <button className="sv-btn" onClick={() => onTree(setup.classId)}>Skill Tree</button>
         <button className="sv-btn" onClick={onSettings}>Settings</button>
+        {onDev && <button className="sv-btn sv-dev-btn" onClick={onDev}>Dev</button>}
         <button
           className="sv-btn"
           disabled={save.gold < SHOP.rerollTokenCost || save.rerollTokens >= SHOP.maxRerollTokens}

@@ -12,6 +12,7 @@ import type { RunSetup } from './CampfireHub';
 import type { RunRewards } from '../engine/lootAndCraft';
 import { buzz, getSettings, onSettings, QUALITY_DPR, stickVector } from '../settings';
 import { SettingsModal } from './SettingsModal';
+import { DEV_MENU, RunDevMenu } from './DevMenu';
 import { useSettings } from './useSettings';
 import { iconFor } from './icons';
 
@@ -46,6 +47,9 @@ export const SurvivorsHUD: React.FC<{
   const xpRef = useRef<HTMLDivElement>(null);
   const lvRef = useRef<HTMLSpanElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  const teRef = useRef<HTMLSpanElement>(null);
+  const chestRef = useRef<HTMLSpanElement>(null);
+  const waveRef = useRef<HTMLSpanElement>(null);
   const killsRef = useRef<HTMLSpanElement>(null);
   const chargeFill = useRef<HTMLDivElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -60,6 +64,7 @@ export const SurvivorsHUD: React.FC<{
   const [runState, setRunState] = useState(sim.state);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [paused, setPaused] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [eliteBanner, setEliteBanner] = useState<SimBanner | null>(null);
   const [abilityCount, setAbilityCount] = useState(sim.abilities.length);
@@ -177,6 +182,9 @@ export const SurvivorsHUD: React.FC<{
         }
         if (killsRef.current) killsRef.current.textContent = `${sim.stats.kills}`;
         if (goldRef.current) goldRef.current.textContent = `${sim.goldFound}`;
+        if (teRef.current) teRef.current.textContent = `${sim.talentFound}`;
+        if (chestRef.current) chestRef.current.textContent = `${sim.chestsFound}`;
+        if (waveRef.current) waveRef.current.textContent = sim.wardenSpawned ? sim.act.name : sim.wave.name;
         const chips = chipsRef.current?.children;
         if (chips) {
           for (let i = 0; i < chips.length && i < sim.abilities.length; i++) {
@@ -389,6 +397,11 @@ export const SurvivorsHUD: React.FC<{
           <span className="sv-gold">● <span ref={goldRef}>0</span></span>
           <button className="sv-pause" aria-label="Pause" onClick={() => setPaused(true)}>II</button>
         </div>
+        <div className="sv-row sv-row-sub">
+          <span ref={waveRef} className="sv-wave">{sim.wave.name}</span>
+          <span className="sv-te">✦ <span ref={teRef}>0</span></span>
+          <span className="sv-chests">▣ <span ref={chestRef}>0</span></span>
+        </div>
         <div className="sv-xp"><div ref={xpRef} className="sv-xp-fill" /></div>
         <div className="sv-hp">
           <div ref={hpRef} className="sv-hp-fill" />
@@ -445,6 +458,7 @@ export const SurvivorsHUD: React.FC<{
       )}
 
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {devOpen && <RunDevMenu sim={sim} onClose={() => setDevOpen(false)} />}
       {paused && runState === 'playing' && (
         <div className="sv-modal">
           <h2>Paused</h2>
@@ -458,6 +472,7 @@ export const SurvivorsHUD: React.FC<{
           </div>
           <button className="sv-btn sv-btn-primary" onClick={() => setPaused(false)}>Resume</button>
           <button className="sv-btn" onClick={() => setSettingsOpen(true)}>Settings</button>
+          {DEV_MENU && <button className="sv-btn sv-dev-btn" onClick={() => setDevOpen(true)}>Dev</button>}
           <button className="sv-btn" onClick={onQuit}>Abandon Run</button>
         </div>
       )}

@@ -777,7 +777,7 @@ export class SurvivorsSim {
   }
 
   private hurtPlayer(dmg: number): void {
-    if (this.invuln > 0 || this.state !== 'playing') return;
+    if (this.invuln > 0 || this.devGod || this.state !== 'playing') return;
     this.hp -= dmg * (1 - this.base.defense);
     this.hurtFlash = 0.18;
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
@@ -1029,6 +1029,60 @@ export class SurvivorsSim {
       if (r < 0) return k as EnemyKind;
     }
     return 'thrall';
+  }
+
+  // ------------------------------------------------------------- dev tools
+  /** Dev menu: player takes no damage. */
+  devGod = false;
+
+  /** Dev menu: jump the run clock (timeline events up to `t` fire next step). */
+  devJumpTo(t: number): void {
+    this.time = Math.max(this.time, t - 0.01);
+  }
+
+  /** Dev menu: kill every non-boss enemy on the field (with drops). */
+  devKillAll(): void {
+    for (const e of this.enemies.slice()) if (e.alive && !e.boss) this.killEnemy(e);
+  }
+
+  devHeal(): void {
+    this.hp = this.maxHp;
+  }
+
+  /** Dev menu: raise every owned ability to max level (synergies unlock). */
+  devMaxAbilities(): void {
+    for (const a of this.abilities.slice()) this.setAbilityLevel(a.def.id, MAX_ABILITY_LEVEL);
+  }
+
+  /** Dev menu: gain levels. Each level's pick is random (autoPick) or left to the player. */
+  devAddLevels(n: number, autoPick: boolean): void {
+    for (let i = 0; i < n; i++) {
+      this.grantLevel();
+      if (autoPick) while (this.state === 'levelup' && this.choices.length) this.choose((this.rand() * this.choices.length) | 0);
+    }
+  }
+
+  /** Dev menu: apply any level-up choice directly (passives, heals, unlocks). */
+  devApply(type: Choice['type'], id: string): void {
+    const prev = this.state;
+    const prevChoices = this.choices;
+    const prevPending = this.pendingLevels;
+    this.state = 'levelup';
+    this.pendingLevels = 1;
+    this.choices = [{ type, id, name: id, glyph: '', color: '', level: 0, text: '' }];
+    this.choose(0);
+    this.state = prev;
+    this.choices = prevChoices;
+    this.pendingLevels = prevPending;
+  }
+
+  /** Dev menu: spawn `count` of any enemy kind on the spawn ring. */
+  devSpawn(kind: EnemyKind, count: number): void {
+    for (let i = 0; i < count && this.enemies.length < RUN.maxEnemies; i++) {
+      const [x, y] = this.spawnPoint();
+      const e = this.spawnEnemy(kind, x, y);
+      if (ENEMIES[kind].boss) this.warden = e;
+    }
   }
 
   /** Current wave (for the HUD). */

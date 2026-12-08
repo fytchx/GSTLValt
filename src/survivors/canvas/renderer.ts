@@ -374,14 +374,23 @@ export class SurvivorsRenderer {
     for (const f of sim.fx) {
       if (f.kind !== 'slam') continue;
       const p = 1 - f.life / f.maxLife;
-      ctx.globalAlpha = 0.25 + 0.35 * p;
-      ctx.fillStyle = '#5a1414';
+      // danger zone: bright fill that strengthens as it lands, a solid outer
+      // rim (where safety starts) and an inner ring growing to meet it
+      const col = f.color || '#ff3b3b';
+      ctx.globalAlpha = 0.22 + 0.28 * p;
+      ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = '#eb5757';
+      ctx.globalAlpha = 0.95;
       ctx.lineWidth = 3;
+      ctx.strokeStyle = '#000';
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = col;
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fff1d6';
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.radius * p, 0, Math.PI * 2);
       ctx.stroke();

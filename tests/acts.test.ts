@@ -154,6 +154,36 @@ runTest('wave mix: no Hexers in the first wave, Hexers later', () => {
   assert.equal(sim.wave.name, 'The Deep Block');
 });
 
+runTest('dev tools: jump fires the timeline, god mode blocks damage, max abilities', () => {
+  const sim = new SurvivorsSim({ seed: 12 });
+  sim.devJumpTo(300);
+  sim.step();
+  assert.deepEqual(names(sim), ['jailerKrag', 'vexIronBound']);
+  sim.devGod = true;
+  const hp = sim.hp;
+  priv(sim).hurtPlayer(50);
+  assert.equal(sim.hp, hp);
+  sim.devMaxAbilities();
+  assert.ok(sim.abilities.every((a) => a.level === 5));
+  sim.devKillAll();
+  assert.equal(sim.elitesAlive.length, 0);
+  assert.equal(sim.chests.length, 2);
+});
+
+runTest('dev tools: add levels (auto-pick), apply passive, spawn any enemy', () => {
+  const sim = new SurvivorsSim({ seed: 13 });
+  sim.devAddLevels(5, true);
+  assert.equal(sim.level, 6);
+  assert.equal(sim.state, 'playing');
+  sim.devApply('passive', 'fury');
+  assert.equal(sim.passives.fury, 1);
+  assert.equal(sim.state, 'playing');
+  sim.devSpawn('stalker', 10);
+  assert.equal(sim.enemies.filter((e) => e.kind === 'stalker').length >= 10, true);
+  sim.devSpawn('warden', 1);
+  assert.equal(sim.warden?.kind, 'warden');
+});
+
 if (failed) {
   console.log(`${failed} test(s) failed`);
   process.exit(1);

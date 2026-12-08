@@ -80,6 +80,13 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Renderer: elite aura ellipse, bigger body (`radiusMul`), nameplate + HP bar, chest sprite (`pickups/chest` from the atlas) with glow. HUD: banner `.sv-elite-banner`, buzz on elite. Timer reads `sim.act.duration`.
 - Tests: `tests/acts.test.ts` (11). `npm test` = 53 PASS. The Haste test now disables wave spawns so a level-up can't pause it.
 
+### Dev menu (DONE)
+- `ui/DevMenu.tsx`. `DEV_MENU = true` shows a dashed **Dev** button on the campfire and in the pause menu. Set it false (or `import.meta.env.DEV`) before release.
+- Built entirely from data registries, so future content shows up automatically: currencies (`data/currencies.ts` CURRENCIES, new file: add a currency there + a SaveData field), gear (CLASSES x GEAR_SLOTS x RARITIES, enhancement up to MAX_PLUS), talents (TALENT_TREES, max/reset per class), abilities (class starters + extras), passives (PASSIVES), enemies (ENEMIES), elites + affixes (act.elites, AFFIXES), time jumps (act.timeline).
+- Campfire tabs: Currency (−/+/0/max each), Gear (class, slot, rarity, +N, add 1 / add a set, clear unequipped), Talents, Save (reset records, wipe with double tap).
+- In-run tabs: Run (god mode, heal, kill all, run Gold/TE, drop chest, timeline jumps, +30 s), Build (+1/5/10 levels with auto-pick toggle, any ability to max, passives +1), Spawn (any enemy x1/10/50, bosses, elites with chosen affix).
+- Sim dev API: `devGod`, `devJumpTo`, `devKillAll`, `devHeal`, `devMaxAbilities`, `devAddLevels(n, autoPick)`, `devApply(type, id)`, `devSpawn(kind, n)`.
+
 ## NEXT TASKS (in order)
 
 ### 5b: Infinite seamless map (not started)
@@ -90,7 +97,7 @@ Goal: replace the 1536x1536 walled room with an endless floor. Keep the sim unde
 4. Renderer: drop the pre-baked floor canvas (`buildFloor`). Draw the visible tiles each frame from `ATLAS.floor` (16 64px tiles), picking a tile with a hash of (tileX, tileY), e.g. `((tx * 73856093) ^ (ty * 19349663)) >>> 0) % n`, weighting tile 0 to ~70% so it stays calm. Better: cache a 3x3 chunk ring of 512px offscreen canvases keyed by chunk coords and rebuild only the new row/column when the camera crosses a chunk. Remove `clampAxis` camera clamping.
 5. Tests: entities far beyond 1536 still collide and get hit; recycling keeps `enemies.length` stable; a 10-minute headless run in one direction keeps step time < 0.5 ms and no array grows unbounded.
 
-### 5c: Gold UI kit + readability (not started)
+### 5c: Gold UI kit + readability (PARTLY DONE: steps 3 and 4 done in the readability pass: outlined bigger counters, a second HUD row with wave name, Talent Essence and chests, brighter Warden/Molten telegraphs with a dark+color rim. Remaining: steps 1-2, the ui.jpg frames)
 1. `art/source/ui.jpg` (gold-and-iron UI sheet). Extend `scripts/art/extract.py` (it cuts magenta/green backgrounds into sprites) to cut: a panel frame (for 9-slice), a small button frame, a bar frame (HP/XP), and a corner ornament. Save as `src/survivors/ui/art/*.png` (PNG with alpha).
 2. Apply with CSS `border-image: url(...) <slice> fill / <width> stretch` on `.sv-modal`, `.sv-btn`, `.sv-hud-top`, `.sv-hp`, `.sv-xp`, chips, the level-up cards, CampfireHub panels, RunEndModal, ArmoryOverlay, SkillTreeModal. Keep a plain CSS fallback.
 3. Readability: HUD counters (Gold, timer, kills, level) at least 15px, bold, cream `#f4e4c1` with a 2px dark outline (`text-shadow` in 4 directions), on a dark translucent plate. Add Talent Essence + chest counters to the HUD row (`sim.talentFound`, `sim.chestsFound`). Check that nothing overlaps on a 360x780 portrait screen.
