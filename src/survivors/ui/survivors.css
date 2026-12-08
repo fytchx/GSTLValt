@@ -2205,3 +2205,115 @@ input:focus-visible {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* ==================== PIXEL-ART RPG UI OVERHAUL ==================== */
+.sv-sprite-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.sv-pixel-panel {
+  background: #13151c !important;
+  border: 2px solid #494e63 !important;
+  border-radius: 2px !important;
+  box-shadow:
+    inset 0 0 0 2px #0b0c10,
+    0 0 0 2px #090a0f,
+    0 6px 18px rgba(0, 0, 0, 0.72) !important;
+}
+.sv-pixel-simple {
+  border-color: #3a3f50 !important;
+}
+.sv-pixel-plaque {
+  background: linear-gradient(180deg, #252229 0%, #17151b 100%);
+  border: 2px solid #a87e38;
+  box-shadow: inset 0 0 0 2px #100e13, 0 2px 0 #090a0f;
+  border-radius: 2px;
+  padding: 5px 14px;
+  margin-bottom: 6px;
+}
+.sv-pixel-divider {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #a87e38 0 6px, transparent 6px 10px);
+  opacity: 0.45;
+  margin: 8px 0;
+}
+.sv-btn {
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 #08090d;
+}
+.sv-card {
+  border-radius: 2px !important;
+  animation: svCardPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes svCardPop {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.sv-rarity-common {
+  box-shadow: inset 0 0 0 1px rgba(201, 204, 214, 0.25);
+}
+.sv-rarity-rare {
+  box-shadow: inset 0 0 14px rgba(79, 157, 255, 0.22), 0 0 10px rgba(79, 157, 255, 0.2);
+}
+.sv-rarity-epic {
+  box-shadow: inset 0 0 16px rgba(176, 108, 255, 0.28), 0 0 12px rgba(176, 108, 255, 0.25);
+}
+.sv-rarity-legendary {
+  box-shadow: inset 0 0 18px rgba(255, 154, 46, 0.34), 0 0 16px rgba(255, 154, 46, 0.35);
+  animation: svCardPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both, svLegPulse 2s ease-in-out infinite;
+}
+@keyframes svLegPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+
+/* 6-Slot Paper-Doll Armory */
+.sv-paperdoll {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.sv-paperdoll-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sv-paperdoll-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  background: radial-gradient(circle, rgba(217, 153, 71, 0.14) 0%, transparent 72%);
+}
+.sv-paperdoll-name {
+  font-family: Cinzel, serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f4e4c1;
+  margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Compact Live Stats in Pause Menu */
+.sv-pause-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  background: #0c0d12;
+  border: 1px solid #2d3140;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+.sv-pause-stats > div {
+  display: flex;
+  justify-content: space-between;
+  color: #9ca3b5;
+}
+.sv-pause-stats b {
+  color: #f4e4c1;
+}

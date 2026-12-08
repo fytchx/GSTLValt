@@ -21,7 +21,7 @@ import { enhanceCost, REFORGE_COST, type GearItem } from '../engine/lootAndCraft
 import type { SaveData } from '../engine/persistence';
 import { enhancedValue } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
-import { CurrencyIcon, OrnatePanel, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
 
 export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
@@ -144,23 +144,47 @@ export const ArmoryOverlay: React.FC<{
       )}
 
       <OrnatePanel className="sv-armory-slots-panel" simpleCorners>
-        <div className="sv-slots">
-          {GEAR_SLOTS.map((slot) => {
-            const it = save.inventory.find((i) => i.id === eq[slot]);
-            return (
-              <div key={slot} className="sv-slot">
-                <div className="sv-slot-label">{SLOT_NAMES[slot]}</div>
-                {it ? (
-                  <ItemCard item={it} selected={it.id === selId} onClick={() => setSelId(it.id)} />
-                ) : (
-                  <div className="sv-slot-empty">
-                    <UiGlyph name={SLOT_ICONS[slot]} size={18} className="sv-slot-empty-icon" />
-                    <span>Empty</span>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div className="sv-paperdoll">
+          <div className="sv-paperdoll-col">
+            {(['weapon', 'helm', 'armor'] as GearSlot[]).map((slot) => {
+              const it = save.inventory.find((i) => i.id === eq[slot]);
+              return (
+                <div key={slot} className="sv-slot">
+                  <div className="sv-slot-label">{SLOT_NAMES[slot]}</div>
+                  {it ? (
+                    <ItemCard item={it} selected={it.id === selId} onClick={() => setSelId(it.id)} />
+                  ) : (
+                    <div className="sv-slot-empty">
+                      <UiGlyph name={SLOT_ICONS[slot]} size={18} className="sv-slot-empty-icon" />
+                      <span>Empty</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="sv-paperdoll-hero">
+            <SpritePreview sheet={classId} size={92} glowColor={CLASSES[classId].color} />
+            <div className="sv-paperdoll-name">{CLASSES[classId].name}</div>
+          </div>
+          <div className="sv-paperdoll-col">
+            {(['boots', 'relic', 'ring'] as GearSlot[]).map((slot) => {
+              const it = save.inventory.find((i) => i.id === eq[slot]);
+              return (
+                <div key={slot} className="sv-slot">
+                  <div className="sv-slot-label">{SLOT_NAMES[slot]}</div>
+                  {it ? (
+                    <ItemCard item={it} selected={it.id === selId} onClick={() => setSelId(it.id)} />
+                  ) : (
+                    <div className="sv-slot-empty">
+                      <UiGlyph name={SLOT_ICONS[slot]} size={18} className="sv-slot-empty-icon" />
+                      <span>Empty</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </OrnatePanel>
 

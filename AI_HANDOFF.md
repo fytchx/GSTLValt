@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 9 (Alternating 1-ability/3-stat level-ups, Attack Speed vs Haste, Multi-Cast, 6 gear slots), 2026-12-08.
+every chunk. Last update: Pixel-RPG UI Overhaul (stepped pixel panels, 6-slot paper-doll Armory, Pause live stats, off-screen pointers, rarity card glows), 2026-12-08.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like

@@ -8,36 +8,26 @@ export const OrnatePanel: React.FC<{
   className?: string;
   accentColor?: string;
   simpleCorners?: boolean;
-}> = ({ children, className = '', accentColor, simpleCorners = false }) => {
-  const cornerSrc = simpleCorners ? '/assets/ui/borders/corner-simple.svg' : '/assets/ui/borders/corner-ornate.svg';
-  return (
-    <div
-      className={`sv-ornate-panel ${className}`}
-      style={accentColor ? ({ '--sv-panel-accent': accentColor } as React.CSSProperties) : undefined}
-    >
-      <img src={cornerSrc} alt="" aria-hidden="true" className="sv-corner sv-corner-tl" />
-      <img src={cornerSrc} alt="" aria-hidden="true" className="sv-corner sv-corner-tr" />
-      <img src={cornerSrc} alt="" aria-hidden="true" className="sv-corner sv-corner-bl" />
-      <img src={cornerSrc} alt="" aria-hidden="true" className="sv-corner sv-corner-br" />
-      {children}
-    </div>
-  );
-};
-
-/** Aged-gold ornamental horizontal divider. */
-export const OrnateDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`sv-divider ${className}`} aria-hidden="true">
-    <img src="/assets/ui/borders/divider-ornate.svg" alt="" />
+}> = ({ children, className = '', accentColor, simpleCorners = false }) => (
+  <div
+    className={`sv-ornate-panel sv-pixel-panel${simpleCorners ? ' sv-pixel-simple' : ''} ${className}`}
+    style={accentColor ? ({ '--sv-panel-accent': accentColor } as React.CSSProperties) : undefined}
+  >
+    {children}
   </div>
 );
 
-/** Hexagonal dark-iron & gold plaque header. */
+/** Crisp pixel-stepped horizontal divider. */
+export const OrnateDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <div className={`sv-divider sv-pixel-divider ${className}`} aria-hidden="true" />
+);
+
+/** Pixel-RPG dark-iron & aged-gold header plaque. */
 export const HeaderPlaque: React.FC<{
   children: React.ReactNode;
   className?: string;
 }> = ({ children, className = '' }) => (
-  <div className={`sv-plaque ${className}`}>
-    <img src="/assets/ui/utility/header-plaque.svg" alt="" aria-hidden="true" className="sv-plaque-bg" />
+  <div className={`sv-plaque sv-pixel-plaque ${className}`}>
     <div className="sv-plaque-text">{children}</div>
   </div>
 );
@@ -146,6 +136,7 @@ export const SpritePreview: React.FC<{
       last = now;
       t += dt;
 
+      ctx.imageSmoothingEnabled = false;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
 

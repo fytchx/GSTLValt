@@ -547,6 +547,17 @@ export const SurvivorsHUD: React.FC<{
               <h2 className="sv-plaque-h2">Paused</h2>
             </HeaderPlaque>
 
+            <div className="sv-pause-stats">
+              <div><span>HP</span><b>{Math.ceil(sim.hp)}/{Math.round(sim.maxHp)}</b></div>
+              <div><span>Defense</span><b>{Math.round(sim.base.defense * 100)}%</b></div>
+              <div><span>Atk Spd</span><b>+{Math.round(sim.attackSpeed * 100)}%</b></div>
+              <div><span>Haste</span><b>+{Math.round(sim.haste * 100)}%</b></div>
+              <div><span>Multi-Cast</span><b>{Math.round(sim.multicast * 100)}%</b></div>
+              <div><span>Crit</span><b>{Math.round(sim.critChance * 100)}%</b></div>
+              <div><span>Damage</span><b>{Math.round(sim.damageMul * sim.base.damageMul * 100)}%</b></div>
+              <div><span>Speed</span><b>{Math.round(sim.base.speed * sim.speedMul)}</b></div>
+            </div>
+
             <div className="sv-build">
               {sim.abilities.map((a) => (
                 <div key={a.def.id} className="sv-build-row">

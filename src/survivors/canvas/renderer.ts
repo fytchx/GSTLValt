@@ -837,6 +837,44 @@ export class SurvivorsRenderer {
         x += w * 0.86;
       }
     }
+    // off-screen directional pointers (Chests, Dark Trader, Elites, Warden)
+    const pad = 20;
+    const drawPointer = (tx: number, ty: number, col: string) => {
+      if (tx >= left + 8 && tx <= right - 8 && ty >= top + 8 && ty <= bottom - 8) return;
+      const cx = this.camX + viewW / 2;
+      const cy = this.camY + viewH / 2;
+      const dx = tx - cx;
+      const dy = ty - cy;
+      const ang = Math.atan2(dy, dx);
+      const halfW = viewW / 2 - pad;
+      const halfH = viewH / 2 - pad;
+      const s = Math.min(
+        Math.abs(dx) > 1e-3 ? halfW / Math.abs(dx) : 1e9,
+        Math.abs(dy) > 1e-3 ? halfH / Math.abs(dy) : 1e9,
+      );
+      const px = cx + dx * s;
+      const py = cy + dy * s;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#090a0f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(-5, -5);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-5, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+    for (const c of sim.chests) drawPointer(c.x, c.y, c.mimic ? '#d48cff' : '#e0a040');
+    if (sim.trader && sim.trader.alive) drawPointer(sim.trader.x, sim.trader.y, '#9c7bff');
+    for (const e of sim.elitesAlive) if (e.alive) drawPointer(e.x, e.y, sim.eliteDef(e)?.color ?? '#e0a040');
+    if (sim.warden && sim.warden.alive) drawPointer(sim.warden.x, sim.warden.y, '#eb5757');
+
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }

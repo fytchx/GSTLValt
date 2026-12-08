@@ -1,4 +1,5 @@
 import React from 'react';
+import { ABILITIES } from '../data/index';
 import type { Choice } from '../engine/sim';
 import { iconFor } from './icons';
 import { CurrencyIcon, HeaderPlaque, OrnatePanel } from './OrnateUI';
@@ -24,16 +25,16 @@ export const LevelUpModal: React.FC<Props> = ({ level, choices, rerolls, onPick,
         {choices.map((c, i) => (
           <button
             key={c.type + c.id}
-            className={`sv-card${c.completesSynergy ? ' sv-card-syn-ready' : ''}`}
+            className={`sv-card${c.completesSynergy ? ' sv-card-syn-ready' : ''}${c.rarity ? ` sv-rarity-${c.rarity}` : ''}`}
             onClick={() => onPick(i)}
-            style={{ borderColor: c.color }}
+            style={{ borderColor: c.color, animationDelay: `${i * 45}ms` }}
           >
             <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>
               {iconFor(c.id) ? <img src={iconFor(c.id)!} alt="" /> : c.glyph}
             </span>
             <span className="sv-card-body">
               <span className="sv-card-name">
-                <span>{c.name}</span>
+                <span>{c.name}{c.type === 'unlock' ? (ABILITIES[c.id]?.shared ? ' · Vault' : ' · Class') : ''}</span>
                 <em>{c.type === 'stat' && c.rarity ? c.rarity.toUpperCase() : c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
               </span>
               <span className="sv-card-text">{c.text}</span>
