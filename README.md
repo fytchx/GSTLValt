@@ -1,28 +1,24 @@
-# DSTLV — Dreadspire: The Ley-Vaults
+# Dreadspire: The Ley-Vaults
 
-A portrait `720x1280` pocket-MMO side-scrolling action RPG running in the browser with Vite, React, TypeScript, and an HTML5 2D Canvas simulation engine.
+A portrait, mobile-first dark-fantasy survivors-like (Vite + React 19 + TypeScript, canvas renderer).
+Move with the joystick, abilities auto-cast, level up and draft 1 of 3, hold the Prison for 10:00, then beat the Warden.
+Gold, Talent Essence, Scrap, gear, skill trees and reroll tokens carry between runs.
 
-## Features
+## Run it
+```
+npm install
+npm run dev        # http://localhost:3000
+npm test           # sim + meta tests
+npm run build && npx vite preview --port 4173
+```
+Add `?debug` to the URL for an FPS counter (L grants a level).
 
-- **Portrait `720x1280` Layout**: `65%` scrolling `1536x832` dungeon chamber canvas above a `35%` dark-iron action console (`1x2x3` staircase hotbar, floating movement control, Jump button, Spec/Auto-target controls).
-- **T35 Movement & Floating Joystick**:
-  - Floating joystick is the default movement control (`control_mode: "joystick"`), snapping to where the thumb lands with drag-follow, a smaller default radius (`84px`), and an `8-way` digital pad preserved in Settings.
-  - Linear speed ramp from `0%` to `10%` (`full_speed_at = 0.10`) and full run speed past `10%`, with a `0.015` micro-deadzone.
-  - Upward jump cone triggers jumps while preserving horizontal speed and direction; releasing early cuts jump height at a `60%` apex floor.
-  - Data-driven run speed formula: `base_run_speed * clamp((1 + sum of bonuses) * (1 - strongest slow), 0.3, 3.0)`.
-- **Specs & Combat**:
-  - **Guardian** (Warrior): Rage, Heroic Strike, Cleave, Slam, Charge (2-charge pool targeting across ledges).
-  - **Fire** (Mage): Mana, Heating Up (3-charge stack), Scorch, Fireball, Fire Blast, Flamestrike ground zone, Arcane Barrier, Combustion.
-  - Weapon auto-attacks, Training Dummy, Vault Grunt (ledge hopping/climbing), Ley-Acolyte (ranged Shadow bolts), loot drops/pickups, Bag & Stats (with Tier 1–3 gear looks), Passives, Settings, Performance overlay, and live Tuning panel.
+## Where things are
+- `src/survivors/data/` all tuning: abilities, enemies, synergies, gear, talents.
+- `src/survivors/engine/` the simulation (no DOM).
+- `src/survivors/canvas/` renderer + sprite atlas (`canvas/art/`).
+- `src/survivors/ui/` React screens: campfire, HUD, level-up, armory, skill trees, settings.
+- `art/source/` original concept sheets; `scripts/art/` turns them into the atlas.
+- `AI_HANDOFF.md` current state + exact next task. `docs/SURVIVORS_MASTER_HANDOFF.md` design source of truth.
 
-## Controls
-
-- **Touch / Pointer**: Drag in the lower-left (or right, via Settings) movement zone to move/jump/drop; tap `JUMP` for full-apex jumps; tap staircase slots (`1–6`) for abilities.
-- **Desktop Keyboard**: `A`/`D` or `Left`/`Right` to move, `W`/`Up`/`Space` to jump, `S`/`Down` to drop through ledges, `1`–`6` for abilities.
-
-## Commands
-
-- `npm run dev` — Start the Vite dev server on `0.0.0.0:3000`
-- `npm run build` — Production build
-- `npm run lint` — TypeScript type check (`tsc --noEmit`)
-- `npm test` — Run T35 movement, joystick, run-speed formula, and simulation tests
+The original side-scrolling ARPG is preserved in git under the tag `arpg-final`.

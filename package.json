@@ -1,5 +1,5 @@
 {
-  "name": "dstlv-web",
+  "name": "dreadspire-survivors",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,8 +7,7 @@
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
     "lint": "tsc --noEmit",
-    "sim": "./node_modules/.bin/esbuild scripts/sim_cli.ts --bundle --platform=node --format=esm --outfile=/tmp/dstlv-sim-cli.mjs && node /tmp/dstlv-sim-cli.mjs",
-    "test": "./node_modules/.bin/esbuild tests/t35.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/sandbox.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/headless_sim.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/movement_parity.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/topdown.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/survivors.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/survivors_meta.test.ts --bundle --platform=node --format=esm | node --input-type=module",
+    "test": "./node_modules/.bin/esbuild tests/survivors.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/survivors_meta.test.ts --bundle --platform=node --format=esm | node --input-type=module && ./node_modules/.bin/esbuild tests/settings.test.ts --bundle --platform=node --format=esm | node --input-type=module",
     "preview": "vite preview --host 0.0.0.0 --port 4173"
   },
   "dependencies": {

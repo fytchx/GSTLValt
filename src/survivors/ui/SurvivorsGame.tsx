@@ -10,6 +10,7 @@ import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { CampfireHub, type RunPick, type RunSetup } from './CampfireHub';
 import { SkillTreeModal } from './SkillTreeModal';
+import { SettingsModal } from './SettingsModal';
 import { SurvivorsHUD } from './SurvivorsHUD';
 import './survivors.css';
 
@@ -29,6 +30,7 @@ export const SurvivorsGame: React.FC = () => {
   const saveRef = useRef(save);
   const [setup, setSetup] = useState<RunSetup | null>(null);
   const [runKey, setRunKey] = useState(0);
+  const [showSettings, setShowSettings] = useState(false);
   const [panel, setPanel] = useState<{ kind: 'armory' | 'tree'; classId: ClassId } | null>(null);
 
   /** Mutate a copy of the save, persist it, re-render. */
@@ -143,6 +145,7 @@ export const SurvivorsGame: React.FC = () => {
         onStart={start}
         onArmory={(classId) => setPanel({ kind: 'armory', classId })}
         onTree={(classId) => setPanel({ kind: 'tree', classId })}
+        onSettings={() => setShowSettings(true)}
         onBuyToken={() =>
           update((s) => {
             if (s.gold < SHOP.rerollTokenCost || s.rerollTokens >= SHOP.maxRerollTokens) return;
@@ -151,6 +154,7 @@ export const SurvivorsGame: React.FC = () => {
           })
         }
       />
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {panel?.kind === 'armory' && <ArmoryOverlay save={save} classId={panel.classId} actions={armory} onClose={() => setPanel(null)} />}
       {panel?.kind === 'tree' && (
         <SkillTreeModal

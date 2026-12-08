@@ -297,6 +297,10 @@ export class SurvivorsRenderer {
   private floorIsArt = false;
   private shadow: Sprite;
   private fxa: FxAtlas;
+  /** Player settings the renderer honours (set by the HUD). */
+  showDamage = true;
+  reducedFx = false;
+  shake = true;
   private digits: Sprite;
   camX = 0;
   camY = 0;
@@ -333,8 +337,14 @@ export class SurvivorsRenderer {
     this.camY += (ty - this.camY) * k;
     this.camX = clampAxis(this.camX, viewW, RUN.arenaW);
     this.camY = clampAxis(this.camY, viewH, RUN.arenaH);
-    const cx = this.camX;
-    const cy = this.camY;
+    let cx = this.camX;
+    let cy = this.camY;
+    // small shake while the player's hurt flash is on
+    if (this.shake && sim.hurtFlash > 0) {
+      const a = sim.hurtFlash * 14;
+      cx += Math.sin(sim.time * 97) * a;
+      cy += Math.cos(sim.time * 83) * a;
+    }
     const s = this.zoom * dpr;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -528,6 +538,7 @@ export class SurvivorsRenderer {
     // ability effects
     for (const f of sim.fx) {
       if (f.kind === 'slam') continue;
+      if (this.reducedFx && DECOR_FX.has(f.kind)) continue;
       const p = f.life / f.maxLife;
       ctx.globalAlpha = Math.max(0, p);
       if (fxOk && this.drawEffectFx(ctx, f, p)) continue;
@@ -604,7 +615,7 @@ export class SurvivorsRenderer {
     // pre-drawn outlined digits: fillText per number was the costliest thing
     // in a big hit (text shaping on Android), now it's a few drawImage calls
     const dg = this.digits;
-    for (const t of sim.texts) {
+    for (const t of this.showDamage ? sim.texts : NO_TEXTS) {
       if (t.x < left || t.x > right || t.y < top || t.y > bottom) continue;
       ctx.globalAlpha = Math.min(1, t.life * 3);
       const label = t.label;
@@ -727,6 +738,9 @@ export class SurvivorsRenderer {
 
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, thrall: 36, stalker: 26, hexer: 36, warden: 84 };
+
+const DECOR_FX = new Set(['arc', 'crescent', 'nova', 'synergy', 'shout']);
+const NO_TEXTS: never[] = [];
 
 const RING_COLORS = ['#e8fbff', '#ffe08a', '#ff8a3d', '#c0392b', '#73ccff'];
 

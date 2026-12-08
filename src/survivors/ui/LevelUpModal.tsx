@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Choice } from '../engine/sim';
+import { iconFor } from './icons';
 
 interface Props {
   level: number;
@@ -21,7 +22,9 @@ export const LevelUpModal: React.FC<Props> = ({ level, choices, rerolls, onPick,
         onClick={() => onPick(i)}
         style={{ borderColor: c.color }}
       >
-        <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>{c.glyph}</span>
+        <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>
+          {iconFor(c.id) ? <img src={iconFor(c.id)!} alt="" /> : c.glyph}
+        </span>
         <span className="sv-card-body">
           <span className="sv-card-name">
             {c.name}

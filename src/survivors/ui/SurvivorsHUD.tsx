@@ -10,6 +10,10 @@ import { LevelUpModal } from './LevelUpModal';
 import { RunEndModal } from './RunEndModal';
 import type { RunSetup } from './CampfireHub';
 import type { RunRewards } from '../engine/lootAndCraft';
+import { buzz, getSettings, onSettings, QUALITY_DPR, stickVector } from '../settings';
+import { SettingsModal } from './SettingsModal';
+import { useSettings } from './useSettings';
+import { iconFor } from './icons';
 
 function fmtTime(t: number): string {
   const s = Math.max(0, Math.floor(t));
@@ -49,6 +53,10 @@ export const SurvivorsHUD: React.FC<{
   const stickBase = useRef<HTMLDivElement>(null);
   const stickKnob = useRef<HTMLDivElement>(null);
 
+  const settings = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [runState, setRunState] = useState(sim.state);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [paused, setPaused] = useState(false);
@@ -70,9 +78,17 @@ export const SurvivorsHUD: React.FC<{
     const renderer = new SurvivorsRenderer();
     let cssW = 0;
     let cssH = 0;
-    // Cap the backing store: 1.5x is sharp on phones and far cheaper than 3x.
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    // Backing-store scale from the Graphics quality setting (capped by the
+    // screen): 1.5x is sharp on phones and far cheaper than 3x.
+    let dpr = 1;
+    const applySettings = () => {
+      const st = getSettings();
+      renderer.showDamage = st.damageNumbers;
+      renderer.reducedFx = st.effects === 'reduced';
+      renderer.shake = st.screenShake;
+    };
     const resize = () => {
+      dpr = Math.min(QUALITY_DPR[getSettings().quality], window.devicePixelRatio || 1);
       cssW = canvas.clientWidth;
       cssH = canvas.clientHeight;
       canvas.width = Math.round(cssW * dpr);
@@ -80,6 +96,11 @@ export const SurvivorsHUD: React.FC<{
       renderer.snap(sim, cssW, cssH);
     };
     resize();
+    applySettings();
+    const offSettings = onSettings(() => {
+      applySettings();
+      resize();
+    });
     window.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('resize', resize);
 
@@ -91,6 +112,8 @@ export const SurvivorsHUD: React.FC<{
     let fpsT = 0;
     const MAX_HP_W = 100;
 
+    let lastHurt = 0;
+    let lastBuzz = 0;
     let lastHp = -1;
     let lastXp = -1;
     let lastCd = -1;
@@ -110,14 +133,10 @@ export const SurvivorsHUD: React.FC<{
       if (k.has('s') || k.has('arrowdown')) my += 1;
       const st = stick.current;
       if (st) {
-        const dx = st.x - st.ox;
-        const dy = st.y - st.oy;
-        const len = Math.hypot(dx, dy);
-        const R = 52;
-        if (len > 6) {
-          const m = Math.min(1, len / R);
-          mx = (dx / len) * m;
-          my = (dy / len) * m;
+        const v = stickVector(st.x - st.ox, st.y - st.oy, settingsRef.current);
+        if (v[0] !== 0 || v[1] !== 0) {
+          mx = v[0];
+          my = v[1];
         }
       }
       sim.input.mx = mx;
@@ -173,9 +192,16 @@ export const SurvivorsHUD: React.FC<{
         fpsT = 0;
       }
 
+      if (sim.hurtFlash > lastHurt + 0.05 && now - lastBuzz > 300) {
+        buzz(22);
+        lastBuzz = now;
+      }
+      lastHurt = sim.hurtFlash;
+
       // React only on state changes
       if (sim.state !== lastState) {
         lastState = sim.state;
+        if (sim.state === 'levelup') buzz(35);
         setRunState(sim.state);
         setChoices(sim.state === 'levelup' ? sim.choices.slice() : []);
         if ((sim.state === 'dead' || sim.state === 'won') && !finishedRef.current) {
@@ -195,6 +221,7 @@ export const SurvivorsHUD: React.FC<{
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      offSettings();
       window.removeEventListener('resize', resize);
       window.visualViewport?.removeEventListener('resize', resize);
     };
@@ -241,26 +268,53 @@ export const SurvivorsHUD: React.FC<{
   };
 
   // ---------------------------------------------------------------- stick
+  /** Where the fixed stick lives: bottom-left, or bottom-right when left-handed. */
+  const fixedCenter = (): [number, number] => {
+    const st = settingsRef.current;
+    const vv = window.visualViewport;
+    const w = vv?.width ?? window.innerWidth;
+    const h = vv?.height ?? window.innerHeight;
+    const off = st.stickSize + 34;
+    return [st.leftHanded ? w - off : off, h - off - 70];
+  };
   const showStick = (s: Stick | null) => {
     const b = stickBase.current;
     const kn = stickKnob.current;
     if (!b || !kn) return;
+    const st = settingsRef.current;
+    const R = st.stickSize;
+    const half = R + 4;
+    b.style.width = b.style.height = `${half * 2}px`;
+    b.style.opacity = String(st.stickOpacity);
     if (!s) {
-      b.style.display = 'none';
+      if (st.stickMode === 'fixed') {
+        const [fx, fy] = fixedCenter();
+        b.style.display = 'block';
+        b.style.transform = `translate(${fx - half}px, ${fy - half}px)`;
+        kn.style.transform = `translate(${half - 22}px, ${half - 22}px)`;
+      } else b.style.display = 'none';
       return;
     }
     b.style.display = 'block';
-    b.style.transform = `translate(${s.ox - 56}px, ${s.oy - 56}px)`;
+    b.style.transform = `translate(${s.ox - half}px, ${s.oy - half}px)`;
     const dx = s.x - s.ox;
     const dy = s.y - s.oy;
     const len = Math.hypot(dx, dy);
-    const m = len > 52 ? 52 / len : 1;
-    kn.style.transform = `translate(${dx * m + 34}px, ${dy * m + 34}px)`;
+    const m = len > R ? R / len : 1;
+    kn.style.transform = `translate(${dx * m + half - 22}px, ${dy * m + half - 22}px)`;
   };
+  // keep the resting fixed stick in sync with setting changes
+  useEffect(() => {
+    if (!stick.current) showStick(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.stickMode, settings.stickSize, settings.stickOpacity, settings.leftHanded]);
   const onDown = (e: React.PointerEvent) => {
     if (stick.current) return;
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    stick.current = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+    let ox = e.clientX;
+    let oy = e.clientY;
+    if (settingsRef.current.stickMode === 'fixed') [ox, oy] = fixedCenter();
+    stick.current = { id: e.pointerId, ox, oy, x: e.clientX, y: e.clientY };
     showStick(stick.current);
   };
   const onMove = (e: React.PointerEvent) => {
@@ -268,6 +322,17 @@ export const SurvivorsHUD: React.FC<{
     if (!s || s.id !== e.pointerId) return;
     s.x = e.clientX;
     s.y = e.clientY;
+    // dynamic: drag the base along so your thumb never runs off the edge
+    if (settingsRef.current.stickMode === 'dynamic') {
+      const R = settingsRef.current.stickSize;
+      const dx = s.x - s.ox;
+      const dy = s.y - s.oy;
+      const len = Math.hypot(dx, dy);
+      if (len > R) {
+        s.ox = s.x - (dx / len) * R;
+        s.oy = s.y - (dy / len) * R;
+      }
+    }
     showStick(s);
   };
   const onUp = (e: React.PointerEvent) => {
@@ -276,6 +341,19 @@ export const SurvivorsHUD: React.FC<{
     stick.current = null;
     showStick(null);
   };
+
+  // auto-pause when the app goes to the background
+  useEffect(() => {
+    const vis = () => {
+      if (document.hidden && settingsRef.current.autoPause && sim.state === 'playing') setPaused(true);
+      keys.current.clear();
+      stick.current = null;
+      showStick(null);
+    };
+    document.addEventListener('visibilitychange', vis);
+    return () => document.removeEventListener('visibilitychange', vis);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sim]);
 
 
   return (
@@ -306,15 +384,15 @@ export const SurvivorsHUD: React.FC<{
           <div ref={hpRef} className="sv-hp-fill" />
           <span ref={hpText} className="sv-hp-text">{sim.hp} / {sim.maxHp}</span>
         </div>
-        {debug && <span ref={fpsRef} className="sv-fps" />}
+        {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps" />}
       </div>
 
       {/* auto-cast chips (read-only) */}
-      <div ref={chipsRef} className="sv-chips" data-n={abilityCount}>
+      <div ref={chipsRef} className={`sv-chips${settings.leftHanded ? ' sv-left' : ''}`} data-n={abilityCount}>
         {sim.abilities.map((a) => (
           <div key={a.def.id} className="sv-chip" style={{ borderColor: a.def.color }}>
             <div className="sv-chip-cd" />
-            <span style={{ color: a.def.color }}>{a.def.glyph}</span>
+            {iconFor(a.def.id) ? <img src={iconFor(a.def.id)!} alt="" /> : <span style={{ color: a.def.color }}>{a.def.glyph}</span>}
             <small>{a.level >= MAX_ABILITY_LEVEL ? 'MAX' : `Lv${a.level}`}</small>
           </div>
         ))}
@@ -322,10 +400,11 @@ export const SurvivorsHUD: React.FC<{
 
       {/* Charge: the one manual button */}
       <button
-        className="sv-charge"
+        className={`sv-charge${settings.leftHanded ? ' sv-left' : ''}`}
         onPointerDown={(e) => {
           e.stopPropagation();
           sim.input.dash = true;
+          buzz(15);
         }}
         aria-label={sim.move.name}
         style={{ borderColor: sim.move.color, color: sim.move.color }}
@@ -349,6 +428,7 @@ export const SurvivorsHUD: React.FC<{
         />
       )}
 
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {paused && runState === 'playing' && (
         <div className="sv-modal">
           <h2>Paused</h2>
@@ -361,6 +441,7 @@ export const SurvivorsHUD: React.FC<{
             ))}
           </div>
           <button className="sv-btn sv-btn-primary" onClick={() => setPaused(false)}>Resume</button>
+          <button className="sv-btn" onClick={() => setSettingsOpen(true)}>Settings</button>
           <button className="sv-btn" onClick={onQuit}>Abandon Run</button>
         </div>
       )}

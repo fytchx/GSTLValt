@@ -6,7 +6,7 @@ every chunk. Last update: perf + art pass, 2026-12-07.
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
 (Vite + React 19 + TypeScript, HTML5 canvas). Repo `github.com/fytchx/GSTLValt`,
-branch `survivors` (`main` = untouched legacy ARPG). The owner edits on an
+branch `main` (survivors became the whole game on 2026-12-07; the old ARPG is preserved under the git tag `arpg-final`). The owner edits on an
 Android phone with Termux and sometimes in Google AI Studio.
 
 Source of truth for design: `docs/SURVIVORS_MASTER_HANDOFF.md` (owner's master
@@ -18,9 +18,9 @@ npm install
 npm run dev          # dev server :3000 (slow on phones; use preview to judge perf)
 npm run build && npm run preview   # production build on :4173
 npx tsc --noEmit     # typecheck
-npm test             # all tests (legacy + tests/survivors.test.ts)
+npm test             # survivors, meta and settings tests
 ```
-URL flags: `?legacy` opens the old ARPG (lazy-loaded). `?debug` shows FPS and
+URL flags: `?debug` shows FPS and
 enemy count; in debug, **L** grants a level.
 All three checks (tsc, npm test, build) must stay green after every change.
 
@@ -44,10 +44,11 @@ All three checks (tsc, npm test, build) must stay green after every change.
 - `ui/` `SurvivorsGame.tsx` (root, owns the save; `buildRunSetup` turns save + pick into run bonuses) -> `CampfireHub.tsx` (wallet, class, 2-of-3 starters, Armory / Skill Tree / buy reroll token) -> `SurvivorsHUD.tsx` (run screen, game loop; calls `onFinish` once to pay out) with `LevelUpModal.tsx` (reroll button), `RunEndModal.tsx` (rewards); overlays `ArmoryOverlay.tsx`, `SkillTreeModal.tsx`; `format.ts`; styles in `survivors.css`
 - Tests: `tests/survivors.test.ts` (combat), `tests/survivors_meta.test.ts` (gear, craft, trees, enhancers, rewards, saves)
 
-Legacy ARPG code (`src/components`, `src/engine`, `src/canvas`) is dormant; do
-not delete it (legacy tests still run).
+- `settings.ts` player settings (joystick mode floating/dynamic/fixed, dead zone, size, opacity, full speed, left-handed, quality, effects, damage numbers, shake, vibration, FPS, auto-pause), saved under `dstlv.settings.v1`; `ui/SettingsModal.tsx` (opened from the campfire and the pause menu); `ui/icons/` + `ui/icons.ts` ability icons. Tests: `tests/settings.test.ts`.
 
-## Chunk history (branch `survivors`)
+The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
+
+## Chunk history
 - 1-3: movement extraction, top-down mode, camera/perf passes in the legacy engine (superseded).
 - Rebuild (2c1cc69): fresh lean survivors core, Warrior only.
 - **4a (this chunk):** restructure into data/engine/canvas/ui; Mage playable
@@ -65,6 +66,8 @@ not delete it (legacy tests still run).
 - **Art pass:** Zane's Google Flow sheets live in `art/source/*.jpg`. `python3 scripts/art/extract.py && python3 scripts/art/pack.py` keys out the background, cuts frames, sizes them, cleans JPEG noise and writes `src/survivors/canvas/art/atlas.png` + `atlasData.ts` (generated; don't hand-edit). `canvas/atlas.ts` loads it and pre-builds mirrored + white (hit-flash) copies. Renderer uses the atlas when loaded (player walk/attack pose via `sim.castFlash`, enemy walk cycles facing the player, Warden/Hexer attack poses, gem pickups, painted floor tiles darkened so characters pop) and falls back to the old procedural shapes until then. To add art: drop a sheet in art/source, add it to `SHEETS` in extract.py and `ANIMS` in pack.py, re-run both. Not yet used: the FX sheet (fx.jpg, white on green) and UI kit (ui.jpg).
 
 - **Fix pass:** phone fit (`100dvh`, safe-area padding, menus/modals scroll with `touch-action: pan-y`; no more desktop-mode workaround). Ability effects and projectiles now come from Zane's FX sheet (`art/source/fx.jpg` -> `canvas/art/fx.png`, white shapes tinted per colour once in `FxAtlas`). Damage numbers are pre-drawn outlined digits (no per-frame fillText). Status rings drawn as one batched path per status (a Frost Nova used to cost 100+ strokes per frame).
+
+- **Main + settings pass:** legacy ARPG removed (code, ~15 MB assets, old docs/tests, `?legacy`), ability icons kept (64px). Settings menu: joystick floating/dynamic/fixed, dead zone (default 6%, was ~11%), size, opacity, always-full-speed, left-handed (dash + chips swap sides), graphics quality, reduced effects, damage numbers, screen shake (new, on player hit), vibration, FPS, auto-pause on app switch.
 
 ## NEXT TASK: chunk 5 (elites, chests)
 1. `data/enemies.ts`: named Elite Prison Champions (e.g. 3 kinds with an affix each) spawning every 2:00; boss-like CC resistance (`boss: true` style flag or an `elite` flag).

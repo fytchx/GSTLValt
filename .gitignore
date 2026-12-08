@@ -8,3 +8,7 @@ export_credentials.cfg
 .DS_Store
 *.tmp
 dist-single
+
+# build + deps
+node_modules/
+dist/
