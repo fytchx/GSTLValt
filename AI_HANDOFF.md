@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: Pixel-RPG UI Overhaul (stepped pixel panels, 6-slot paper-doll Armory, Pause live stats, off-screen pointers, rarity card glows), 2026-12-08.
+every chunk. Last update: Cleanup pass (sprite outlines, git untracking, CSS tidy, this file), 2026-12-08.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -87,7 +87,7 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - In-run tabs: Run (god mode, heal, kill all, run Gold/TE, drop chest, timeline jumps, +30 s), Build (+1/5/10 levels with auto-pick toggle, any ability to max, passives +1), Spawn (any enemy x1/10/50, bosses, elites with chosen affix).
 - Sim dev API: `devGod`, `devJumpTo`, `devKillAll`, `devHeal`, `devMaxAbilities`, `devAddLevels(n, autoPick)`, `devApply(type, id)`, `devSpawn(kind, n)`.
 
-## NEXT TASKS (in order)
+## Chunk notes (5b onward; history, not a to-do list. The current to-do list is "NEXT" at the bottom)
 
 ### 5b: Infinite map (DONE)
 - No walls. `sim.clampX/clampY` are identity (hook for obstacles later). Camera follows the player with no clamp.
@@ -117,7 +117,7 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
   - Pattern 2: 12-bolt (16 enraged) Prison Volley + Thrall/Stalker summons.
 - See `docs/ROADMAP.md` for Chunks 8–10 (Brutal pacing/economy, Expanded toolkits & dash upgrades, Readability/SFX/UI tightening).
 
-### Art needed from the owner (none needed for 5a)
+### Art needed from the owner
 - 5c: `ui.jpg` is enough. A clean flat panel and a button on a solid magenta background (no perspective) would cut more cleanly.
 - Elites (optional, now they reuse their base sprites, scaled + aura): one 4-frame walk sheet each for Jailer Krag, Vex the Iron-Bound, Pyre-Keeper Vane.
 - Chunk 6: Mimic (closed chest pose + 4-frame open/bite walk), Dark Trader NPC (idle 2-4 frames), a small coin/offer card frame.
@@ -135,3 +135,31 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - `data/altar.ts` + `engine/persistence.ts`: Hidden `classXp` (`classLevelForXp`) + run milestones + `ALTAR_SEALS` (dark gothic lore + sealed class/shared spells). Players can either discover secrets organically in-run (`checkAltarDiscoveries`) or pay Gold/Scrap/TE offerings at the Altar (`offerAtAltar`).
 - `engine/lootAndCraft.ts` + `ArmoryOverlay.tsx`: Added `reforgeStat` (`60 Gold + 15 Scrap`) to reroll a stat line on gear.
 - `ui/AltarTab.tsx` + `CampfireHub.tsx`: Added **Altar** tab in Campfire Hub and sealed-starter display on the Hero tab.
+
+### Chunk 9: Level-up cadence, Attack Speed vs Haste, Multi-Cast, 6 gear slots (DONE)
+- Level-up cadence (`sim.ts`, search `draftLevel % 4`): Lv 2, 6, 10... offer a class-weighted ability draft; the 3 levels between offer rarity-rolled stat cards (`buildStatChoices`).
+- New stats: **Attack Speed** (faster strikes and shots, multiplies the cast rate; Battle Shout adds +25%) is separate from **Haste** (cooldowns). **Multi-Cast** = chance an ability fires twice (not trails), capped 85% in-run, 75% from gear.
+- Gear has 6 slots: weapon, helm, armor, boots, relic, ring (`data/gear.ts`, names per slot). Old saves load: `migrate()` fills new slots with null.
+
+### UI passes (DONE, 3 stacked passes)
+- **Pixel-RPG overhaul (01e2eb4):** stepped pixel panels (`ui/OrnateUI.tsx`), 6-slot paper-doll Armory, live stats in Pause, off-screen pointers for chests / Dark Trader / elites (renderer), rarity glows on cards.
+- **Gothic UI v1 + v2 (4d0e3f1, 510f9d9):** `scripts/art/slice_gothic_ui.py` slices gothic frame and icon art into `public/assets/ui-gothic/` and `public/assets/ui-icons/`; new stat icons in `ui/icons/`; fixed XP/HP bars; forged menu buttons. Styles for all three passes live in `ui/survivors.css`, later passes override earlier ones (many `!important`). When restyling, edit the LAST rule for a selector.
+- `ui/TitleScreen.tsx`, `ui/AltarTab.tsx`, `ui/TraderModal.tsx` are new screens.
+
+### Chunk 10: Sound + Run 1 pacing (DONE)
+- `audio/sfx.ts`: procedural Web Audio sound effects (no files). `unlockAudio()` on first tap, `playSfx(kind)` from the sim/HUD. Volume controls in Settings (`settings.ts`, `SettingsModal.tsx`).
+- Pacing/economy nudges in `data/enemies.ts` and `engine/lootAndCraft.ts` so Run 1 hits a wall around 2:30-4:00 but still pays.
+
+### Cleanup pass (DONE, 2026-12-08)
+- Stopped tracking `node_modules/` (2,455 files), `.aistudio/` and Python `__pycache__/`; all three are in `.gitignore` now. Run `npm install` after cloning.
+- **Sprite outlines:** `scripts/art/pack.py` bakes a 1 px dark outline (`OUTLINE`, `OUTLINE_RGBA`) around every sprite frame so characters pop on the dark floor. `atlasData.ts` exports `OUTLINE`; `Atlas.draw` scales by the inner height, so on-screen sizes did not change. Set `OUTLINE = 0` and re-run `python3 scripts/art/pack.py` to turn it off. Needs `pip install numpy pillow`.
+- Legacy ARPG files removed again (251 files: `src/{canvas,components,data,engine,theme,types}`, root `assets/` and `data/`, old docs and tests, old `public/assets`). The 2026-12-07 cleanup never reached GitHub because copying a zip over a clone doesn't delete files. Kept: `public/assets/arena/dungeon_bg.png` (title screen) and `docs/ROADMAP.md` (current). Nothing in the game imported them.
+- `survivors.css`: removed 57 declarations that a later rule for the same selector always overrode. No visual change.
+
+## NEXT (in order)
+1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
+2. Merge the three UI passes in `survivors.css` into one set of rules per selector and drop the `!important`s (needs visual checks on device).
+3. Split `engine/sim.ts` (2,100+ lines): move random events (Mimic, Trader), elite kits and Warden patterns into `engine/events.ts`, `engine/elites.ts`, `engine/warden.ts`. Pure move, tests must stay green.
+4. Per-act floors and props (`ActDefinition.floor`).
+5. `public/assets/aistudio/` and `public/assets/gear/` are unreferenced AI Studio leftovers; delete them if nothing new needs them.
+6. Set `DEV_MENU = false` before any release.
