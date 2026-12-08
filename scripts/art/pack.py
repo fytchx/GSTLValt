@@ -14,7 +14,7 @@ OUT = os.path.join(ROOT, 'src', 'survivors', 'canvas', 'art')
 # animation names -> frame indices in each sheet (reading order)
 ANIMS = {
     'warrior': {'walk': [0, 1, 2, 3], 'attack': [4, 5]},
-    'mage': {'walk': [0, 1, 2, 3], 'attack': [4, 6]},
+    'mage': {'walk': [0, 1, 2, 3], 'attack': [4, 5]},
     'thrall': {'walk': [0, 1, 2, 3]},
     'stalker': {'walk': [0, 1, 2, 3]},
     'hexer': {'walk': [0, 1, 2, 3], 'attack': [4]},
