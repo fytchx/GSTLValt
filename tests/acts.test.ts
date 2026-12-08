@@ -175,8 +175,9 @@ runTest('dev tools: add levels (auto-pick), apply passive, spawn any enemy', () 
   sim.devAddLevels(5, true);
   assert.equal(sim.level, 6);
   assert.equal(sim.state, 'playing');
+  const furyBefore = sim.passives.fury ?? 0;
   sim.devApply('passive', 'fury');
-  assert.equal(sim.passives.fury, 1);
+  assert.equal(sim.passives.fury, furyBefore + 1);
   assert.equal(sim.state, 'playing');
   sim.devSpawn('stalker', 10);
   assert.equal(sim.enemies.filter((e) => e.kind === 'stalker').length >= 10, true);

@@ -24,6 +24,7 @@ import {
   MOVEMENT,
   PASSIVES,
   RUN,
+  SHARED_ABILITIES,
   SYNERGIES,
   spawnRate,
   waveAt,
@@ -148,7 +149,7 @@ export interface Gem {
   alive: boolean;
 }
 
-export type ShotKind = 'axe' | 'fireball' | 'orb' | 'lance' | 'hex';
+export type ShotKind = 'axe' | 'fireball' | 'orb' | 'lance' | 'bone' | 'hex';
 
 export interface Shot {
   kind: ShotKind;
@@ -168,7 +169,7 @@ export interface Shot {
   alive: boolean;
 }
 
-export type ZoneKind = 'pyre' | 'fissure';
+export type ZoneKind = 'pyre' | 'fissure' | 'snare';
 
 export interface Zone {
   kind: ZoneKind;
@@ -268,6 +269,8 @@ export interface SimOptions {
   rerollTokens?: number;
   /** Which act to run (default: Act 1, The Prison). */
   actId?: ActId;
+  /** Chunk 8: unlocked ability IDs (class + shared). Defaults to all when omitted. */
+  unlockedAbilities?: string[];
 }
 
 function rng(seed: number): () => number {
@@ -299,6 +302,8 @@ export class SurvivorsSim {
   readonly base: RunStats;
   readonly rand: () => number;
   readonly starters: string[];
+  readonly unlockedSet: Set<string> | null;
+  slainElites: string[] = [];
 
   state: RunState = 'playing';
   time = 0;
@@ -402,6 +407,7 @@ export class SurvivorsSim {
     this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
     this.enhancers = new Set(opts.enhancers ?? []);
     this.act = ACTS[opts.actId ?? 'prison'];
+    this.unlockedSet = opts.unlockedAbilities ? new Set(opts.unlockedAbilities) : null;
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
     this.starters = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
     for (const id of this.starters) this.addAbility(id);
@@ -488,7 +494,8 @@ export class SurvivorsSim {
 
   /** Abilities that may still be drafted: unpicked starter + class extras. */
   draftPool(): string[] {
-    return [...this.cls.starters.filter((id) => !this.starters.includes(id)), ...this.cls.extras];
+    const all = [...this.cls.starters, ...this.cls.extras, ...SHARED_ABILITIES];
+    return all.filter((id) => !this.starters.includes(id) && (!this.unlockedSet || this.unlockedSet.has(id)));
   }
 
   private wouldComplete(id: string, toLevel: number): string | undefined {
@@ -987,6 +994,39 @@ export class SurvivorsSim {
         }
         return true;
       }
+      case 'volley': {
+        this.spread(a.count, ang, 0.22, (dx, dy) => this.fireShot('bone', this.px, this.py, dx, dy, d.range, a.damage, 1.0, a.pierce, true));
+        return true;
+      }
+      case 'aegis': {
+        const hits = this.queryCopy(this.px, this.py, a.range);
+        for (const e of hits) {
+          if (e.kbMul > 0) {
+            const dx = e.x - this.px;
+            const dy = e.y - this.py;
+            const len = Math.sqrt(dx * dx + dy * dy) || 1;
+            e.kx += (dx / len) * 190 * e.kbMul;
+            e.ky += (dy / len) * 190 * e.kbMul;
+          }
+          this.hurtEnemy(e, a.damage);
+        }
+        this.pushFx('nova', this.px, this.py, 0, 0, a.range, d.color, 0.28);
+        return true;
+      }
+      case 'leech': {
+        const hits = this.queryCopy(this.px, this.py, a.range);
+        if (hits.length === 0) return false;
+        for (const e of hits) this.hurtEnemy(e, a.damage);
+        const heal = Math.min(14, hits.length * a.radius);
+        this.hp = Math.min(this.maxHp, this.hp + heal);
+        this.pushFx('nova', this.px, this.py, 0, 0, a.range, d.color, 0.32);
+        return true;
+      }
+      case 'snare': {
+        this.addZone('snare', target.x, target.y, a.radius, a.damage, a.duration);
+        this.pushFx('nova', target.x, target.y, 0, 0, a.radius, d.color, 0.28);
+        return true;
+      }
       default:
         return false;
     }
@@ -1202,6 +1242,7 @@ export class SurvivorsSim {
     this.goldFound += ELITE_RULES.gold;
     this.talentFound += ELITE_RULES.talentCluster;
     this.elitesKilled++;
+    if (e.eliteId) this.slainElites.push(e.eliteId);
     const i = this.elitesAlive.indexOf(e);
     if (i >= 0) this.elitesAlive.splice(i, 1);
     if (e.eliteId === MIMIC_ELITE.id) {
@@ -1945,7 +1986,14 @@ export class SurvivorsSim {
       z.tick = 0.4;
       const hits = this.queryCopy(z.x, z.y, z.radius);
       for (const e of hits) {
-        this.chillEnemy(e, 0.5);
+        this.chillEnemy(e, z.kind === 'snare' ? 0.8 : 0.5);
+        if (z.kind === 'snare' && !e.boss && !e.elite) {
+          const dx = z.x - e.x;
+          const dy = z.y - e.y;
+          const d = Math.sqrt(dx * dx + dy * dy) || 1;
+          e.x += (dx / d) * 28;
+          e.y += (dy / d) * 28;
+        }
         this.hurtEnemy(e, z.dps * 0.4, false, false, false);
       }
     }

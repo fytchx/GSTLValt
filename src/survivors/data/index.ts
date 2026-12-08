@@ -7,3 +7,4 @@ export * from './gear';
 export * from './talentTrees';
 export * from './acts';
 export * from './currencies';
+export * from './altar';

@@ -1,7 +1,9 @@
 // Versioned localStorage save. Everything persistent lives in SaveData;
 // in-run state (Essence, levels, drafted abilities) never touches it.
 
-import { CLASSES, type ClassId } from '../data/classes';
+import { CLASSES, INITIAL_CLASS_ABILITIES, type ClassId } from '../data/classes';
+import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
+import { ALTAR_SEALS, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, SHOP } from '../data/gear';
 import { TALENT_TREES, TIER_GATE, type TalentNode } from '../data/talentTrees';
 import type { GearItem } from './lootAndCraft';
@@ -9,6 +11,15 @@ import type { Equipped } from './statCalc';
 
 export const SAVE_KEY = 'dreadspire.survivors.save';
 export const SAVE_VERSION = 1;
+
+export interface SaveMilestones {
+  kragSlain: boolean;
+  vexSlain: boolean;
+  vaneSlain: boolean;
+  mimicSlain: boolean;
+  wardenSlain: boolean;
+  maxRunLevel: number;
+}
 
 export interface SaveData {
   version: number;
@@ -21,6 +32,12 @@ export interface SaveData {
   talents: Record<ClassId, Record<string, number>>;
   nextItemId: number;
   record: { runs: number; wins: number; bestTime: number };
+  /** Chunk 8: hidden class mastery XP, unlocked kits, and Blood Altar progress. */
+  classXp: Record<ClassId, number>;
+  unlockedAbilities: Record<ClassId, string[]>;
+  unlockedShared: string[];
+  awakenedSeals: string[];
+  milestones: SaveMilestones;
 }
 
 function emptyEquipped(): Equipped {
@@ -40,6 +57,11 @@ export function newSave(): SaveData {
     talents: Object.fromEntries(classes.map((c) => [c, {}])) as Record<ClassId, Record<string, number>>,
     nextItemId: 1,
     record: { runs: 0, wins: 0, bestTime: 0 },
+    classXp: Object.fromEntries(classes.map((c) => [c, 0])) as Record<ClassId, number>,
+    unlockedAbilities: Object.fromEntries(classes.map((c) => [c, [...INITIAL_CLASS_ABILITIES[c]]])) as Record<ClassId, string[]>,
+    unlockedShared: [...INITIAL_SHARED_ABILITIES],
+    awakenedSeals: [],
+    milestones: { kragSlain: false, vexSlain: false, vaneSlain: false, mimicSlain: false, wardenSlain: false, maxRunLevel: 1 },
   };
 }
 
@@ -68,8 +90,79 @@ export function migrate(raw: unknown): SaveData {
     }
     const t = r.talents?.[c];
     if (t && typeof t === 'object') s.talents[c] = { ...t };
+    s.classXp[c] = num(r.classXp?.[c], 0);
+    const ua = r.unlockedAbilities?.[c];
+    if (Array.isArray(ua) && ua.length) {
+      s.unlockedAbilities[c] = Array.from(new Set([...INITIAL_CLASS_ABILITIES[c], ...ua.filter((x) => typeof x === 'string')]));
+    }
+  }
+  if (Array.isArray(r.unlockedShared)) {
+    s.unlockedShared = Array.from(new Set([...INITIAL_SHARED_ABILITIES, ...r.unlockedShared.filter((x) => typeof x === 'string')]));
+  }
+  if (Array.isArray(r.awakenedSeals)) {
+    s.awakenedSeals = Array.from(new Set(r.awakenedSeals.filter((x) => typeof x === 'string')));
+  }
+  if (r.milestones && typeof r.milestones === 'object') {
+    s.milestones = {
+      kragSlain: !!r.milestones.kragSlain,
+      vexSlain: !!r.milestones.vexSlain,
+      vaneSlain: !!r.milestones.vaneSlain,
+      mimicSlain: !!r.milestones.mimicSlain,
+      wardenSlain: !!r.milestones.wardenSlain,
+      maxRunLevel: Math.max(1, num(r.milestones.maxRunLevel, 1)),
+    };
   }
   return s;
+}
+
+/** Apply a newly awakened Altar seal to `save` in place. */
+export function applyAltarSeal(save: SaveData, seal: AltarSeal): void {
+  if (!save.awakenedSeals.includes(seal.id)) save.awakenedSeals.push(seal.id);
+  if (seal.kind === 'ability' && seal.classId && seal.targetId) {
+    const list = save.unlockedAbilities[seal.classId];
+    if (!list.includes(seal.targetId)) list.push(seal.targetId);
+  } else if (seal.kind === 'shared' && seal.targetId) {
+    if (!save.unlockedShared.includes(seal.targetId)) save.unlockedShared.push(seal.targetId);
+  }
+  if (seal.bonusTokens) {
+    save.rerollTokens = Math.min(SHOP.maxRerollTokens, save.rerollTokens + seal.bonusTokens);
+  }
+}
+
+/** Check hidden class-level & milestone secrets; returns newly awakened seals. */
+export function checkAltarDiscoveries(save: SaveData): AltarSeal[] {
+  const ctx = {
+    classXp: save.classXp,
+    runs: save.record.runs,
+    wins: save.record.wins,
+    bestTime: save.record.bestTime,
+    ...save.milestones,
+  };
+  const found: AltarSeal[] = [];
+  for (const seal of ALTAR_SEALS) {
+    if (save.awakenedSeals.includes(seal.id)) continue;
+    if (seal.secretCheck(ctx)) {
+      applyAltarSeal(save, seal);
+      found.push(seal);
+    }
+  }
+  return found;
+}
+
+/** Spend Gold / Scrap / Talent Essence to awaken a seal at the Blood Altar. */
+export function offerAtAltar(save: SaveData, sealId: string): AltarSeal | null {
+  if (save.awakenedSeals.includes(sealId)) return null;
+  const seal = ALTAR_SEALS.find((x) => x.id === sealId);
+  if (!seal) return null;
+  const g = seal.cost.gold ?? 0;
+  const sc = seal.cost.scrap ?? 0;
+  const te = seal.cost.talentEssence ?? 0;
+  if (save.gold < g || save.scrap < sc || save.talentEssence < te) return null;
+  save.gold -= g;
+  save.scrap -= sc;
+  save.talentEssence -= te;
+  applyAltarSeal(save, seal);
+  return seal;
 }
 
 export interface KV {

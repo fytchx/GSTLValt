@@ -17,6 +17,7 @@ import { iconFor } from './icons';
 import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
 import { SkillTreeModal } from './SkillTreeModal';
+import { AltarTab } from './AltarTab';
 import type { TalentNode } from '../data/index';
 
 export interface RunPick {
@@ -29,9 +30,10 @@ export interface RunSetup extends RunPick {
   bonuses: Partial<StatBonus>[];
   enhancers: string[];
   rerollTokens: number;
+  unlockedAbilities?: string[];
 }
 
-export type HubTab = 'hero' | 'armory' | 'talents' | 'settings';
+export type HubTab = 'hero' | 'armory' | 'altar' | 'talents' | 'settings';
 
 const SAVE_KEY = 'dreadspire.survivors.lastSetup.v1';
 
@@ -65,6 +67,7 @@ interface HubProps {
   armory: ArmoryActions;
   onRankTalent: (classId: ClassId, node: TalentNode) => void;
   onRefundTalents: (classId: ClassId) => void;
+  onOfferAltar: (sealId: string) => void;
   onBuyToken: () => void;
   onDev?: () => void;
 }
@@ -77,6 +80,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   armory,
   onRankTalent,
   onRefundTalents,
+  onOfferAltar,
   onBuyToken,
   onDev,
 }) => {
@@ -273,13 +277,15 @@ export const CampfireHub: React.FC<HubProps> = ({
               <div className="sv-starters">
                 {cls.starters.map((id) => {
                   const a = ABILITIES[id];
-                  const on = setup.starters.includes(id);
+                  const unlocked = save.unlockedAbilities[setup.classId].includes(id);
+                  const on = unlocked && setup.starters.includes(id);
                   const img = iconFor(id);
                   return (
                     <button
                       key={id}
-                      className={`sv-starter${on ? ' on' : ''}`}
-                      style={{ '--sv-ab-color': a.color } as React.CSSProperties}
+                      className={`sv-starter${on ? ' on' : ''}${!unlocked ? ' sv-card-disabled' : ''}`}
+                      style={{ '--sv-ab-color': unlocked ? a.color : '#424654' } as React.CSSProperties}
+                      disabled={!unlocked}
                       aria-pressed={on}
                       onClick={() => toggleStarter(id)}
                     >
@@ -288,10 +294,10 @@ export const CampfireHub: React.FC<HubProps> = ({
                       </span>
                       <span className="sv-starter-body">
                         <span className="sv-starter-top">
-                          <span className="sv-starter-name">{a.name}</span>
+                          <span className="sv-starter-name">{unlocked ? a.name : '??? · Sealed at Altar'}</span>
                           <span className="sv-starter-cd">{a.cooldown}s</span>
                         </span>
-                        <span className="sv-starter-text">{a.description}</span>
+                        <span className="sv-starter-text">{unlocked ? a.description : 'Awaken this oath at the Blood Altar.'}</span>
                       </span>
                       <span className={`sv-starter-check${on ? ' on' : ''}`} aria-hidden="true">
                         {on ? '✓' : ''}
@@ -362,6 +368,12 @@ export const CampfireHub: React.FC<HubProps> = ({
           </div>
         )}
 
+        {tab === 'altar' && (
+          <div className="sv-hub-view sv-enter-anim" key="tab-altar">
+            <AltarTab save={save} onOffer={onOfferAltar} />
+          </div>
+        )}
+
         {tab === 'talents' && (
           <div className="sv-hub-view sv-enter-anim" key="tab-talents">
             <SkillTreeModal
@@ -388,6 +400,7 @@ export const CampfireHub: React.FC<HubProps> = ({
           [
             { id: 'hero', label: 'Hero', icon: 'nav_character' },
             { id: 'armory', label: 'Armory', icon: 'nav_inventory' },
+            { id: 'altar', label: 'Altar', icon: 'nav_powers' },
             { id: 'talents', label: 'Talents', icon: 'nav_skilltree' },
             { id: 'settings', label: 'Settings', icon: 'nav_settings' },
           ] as const

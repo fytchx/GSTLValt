@@ -12,10 +12,15 @@ export type AbilityKind =
   | 'orb' // slow piercing orb that zaps nearby foes
   | 'chain' // Chain Lightning: jumps between foes
   | 'trail' // Pyre Trail: burning ground behind the caster
-  | 'lance'; // Ice Lance: fast piercing shard, crits chilled foes
+  | 'lance' // Ice Lance: fast piercing shard, crits chilled foes
+  | 'volley' // Bone Volley (shared): piercing fan of bone shards
+  | 'aegis' // Iron Aegis (shared): knockback ward pulse
+  | 'leech' // Blood Leech (shared): drain pulse that heals on hit
+  | 'snare'; // Ley-Snare (shared): gravity sigil that pulls & slows
 
 export interface AbilityDef {
   id: string;
+  shared?: boolean;
   name: string;
   kind: AbilityKind;
   color: string;
@@ -128,7 +133,36 @@ export const ABILITIES: Record<string, AbilityDef> = {
     description: 'Fast piercing shard. Always crits Chilled or Frozen foes.',
     levelText: ['+25% damage', '+2 pierce', '+1 lance', 'Casts 20% faster'],
   },
+
+  // ------------------------------------------------------------- Shared Vault Abilities
+  boneVolley: {
+    id: 'boneVolley', name: 'Bone Volley', kind: 'volley', shared: true, color: '#d8cfb8', glyph: 'BV',
+    cooldown: 1.9, damage: 13, range: 360, count: 3, pierce: 1,
+    description: 'Fires a fan of piercing bone splinters toward the nearest pack.',
+    levelText: ['+2 shards', '+25% damage', '+1 pierce', 'Fires 20% faster'],
+  },
+  ironAegis: {
+    id: 'ironAegis', name: 'Iron Aegis', kind: 'aegis', shared: true, color: '#a8b5c8', glyph: 'IA',
+    cooldown: 3.6, damage: 14, range: 96,
+    description: 'Iron ward pulse that damages and knocks back nearby enemies.',
+    levelText: ['+25% radius', '+30% damage', 'Pulses 20% faster', '+30% damage, +20% radius'],
+  },
+  bloodLeech: {
+    id: 'bloodLeech', name: 'Blood Leech', kind: 'leech', shared: true, color: '#cf3f4a', glyph: 'BL',
+    cooldown: 4.5, damage: 15, range: 110, radius: 2,
+    description: 'Crimson pulse that drains foes and restores 2 HP per target hit (cap 14).',
+    levelText: ['+25% radius', '+30% damage', '+1 HP drained per foe', 'Drains 20% faster'],
+  },
+  leySnare: {
+    id: 'leySnare', name: 'Ley-Snare', kind: 'snare', shared: true, color: '#8f7cff', glyph: 'LS',
+    cooldown: 5.0, damage: 10, range: 210, radius: 75, duration: 3.0,
+    description: 'Drops a gravity sigil that pulls foes inward and slows them.',
+    levelText: ['+25% radius', 'Lasts 40% longer', '+35% damage', 'Casts 20% faster'],
+  },
 };
+
+export const SHARED_ABILITIES = ['boneVolley', 'ironAegis', 'bloodLeech', 'leySnare'] as const;
+export const INITIAL_SHARED_ABILITIES = ['boneVolley', 'ironAegis'] as const;
 
 export const ABILITY_LEVEL_EFFECTS: Record<string, LevelEffect[]> = {
   heroicStrike: [{ damage: 1.3 }, { cooldown: 0.85 }, { damage: 1.3, range: 1.15 }, { cooldown: 0.8 }],
@@ -143,6 +177,10 @@ export const ABILITY_LEVEL_EFFECTS: Record<string, LevelEffect[]> = {
   chainLightning: [{ count: 1 }, { damage: 1.25 }, { count: 1, radius: 1.25 }, { count: 1, cooldown: 0.85 }],
   pyreTrail: [{ damage: 1.3 }, { radius: 1.3 }, { duration: 1.4 }, { damage: 1.3 }],
   iceLance: [{ damage: 1.25 }, { pierce: 2 }, { count: 1 }, { cooldown: 0.8 }],
+  boneVolley: [{ count: 2 }, { damage: 1.25 }, { pierce: 1 }, { cooldown: 0.8 }],
+  ironAegis: [{ range: 1.25 }, { damage: 1.3 }, { cooldown: 0.8 }, { damage: 1.3, range: 1.2 }],
+  bloodLeech: [{ range: 1.25 }, { damage: 1.3 }, { radius: 1.5 }, { cooldown: 0.8 }],
+  leySnare: [{ radius: 1.25 }, { duration: 1.4 }, { damage: 1.35 }, { cooldown: 0.8 }],
 };
 
 export type MovementKind = 'charge' | 'blink';

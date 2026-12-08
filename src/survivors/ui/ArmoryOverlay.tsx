@@ -17,7 +17,7 @@ import {
   type GearSlot,
   type GearStat,
 } from '../data/index';
-import { enhanceCost, type GearItem } from '../engine/lootAndCraft';
+import { enhanceCost, REFORGE_COST, type GearItem } from '../engine/lootAndCraft';
 import type { SaveData } from '../engine/persistence';
 import { enhancedValue } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
@@ -27,6 +27,7 @@ export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
   unequip: (classId: ClassId, item: GearItem) => void;
   enhance: (item: GearItem) => void;
+  reforge?: (item: GearItem, statIndex: number) => void;
   salvage: (item: GearItem) => void;
   buyCache: (classId: ClassId) => GearItem | null;
 }
@@ -179,11 +180,24 @@ export const ArmoryOverlay: React.FC<{
           </div>
 
           <div className="sv-detail-stats">
-            {sel.stats.map((st) => (
-              <div key={st.stat} className="sv-detail-stat">
-                {fmtStat(st.stat, enhancedValue(st.value, sel.plus))}
-              </div>
-            ))}
+            {sel.stats.map((st, idx) => {
+              const canReforge = !!actions.reforge && save.gold >= REFORGE_COST.gold && save.scrap >= REFORGE_COST.scrap;
+              return (
+                <div key={st.stat + idx} className="sv-detail-stat sv-stat-row">
+                  <span>{fmtStat(st.stat, enhancedValue(st.value, sel.plus))}</span>
+                  {actions.reforge && (
+                    <button
+                      className="sv-reforge-btn"
+                      title={`Reforge (${REFORGE_COST.gold}G + ${REFORGE_COST.scrap} Scrap)`}
+                      disabled={!canReforge}
+                      onClick={() => actions.reforge!(sel, idx)}
+                    >
+                      ↻ {REFORGE_COST.gold}G/{REFORGE_COST.scrap}S
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {sel.enhancer && (

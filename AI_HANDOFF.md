@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 7 (Elite lesson kits & Warden overhaul), 2026-12-08.
+every chunk. Last update: chunk 8 (The Blood Altar, hidden class progression, shared Vault abilities & Gear Reforge), 2026-12-08.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -129,3 +129,9 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Economy (first guess, tune in data/gear.ts + lootAndCraft.runRewards): a 3-minute run pays roughly 100 Gold and 1-3 Talent Essence.
 - Balance (bot runs): standing still dies around 2:30; kiting bots reach 3-6 min. Humans do better. Tune in `data/`.
 - Perf: worst case 260 unkillable foes + full Lv5 kit: ~0.1 ms (Warrior) / ~0.27 ms (Mage) per sim step headless.
+
+### Chunk 8: The Blood Altar, Hidden Class Progression & Shared Vault Abilities (DONE)
+- `data/abilities.ts` + `data/classes.ts`: 4 Shared Vault Abilities usable by all classes (`boneVolley`, `ironAegis`, `bloodLeech`, `leySnare`). Fresh saves start with 2 starters + 1 extra per class + 2 shared abilities (`boneVolley`, `ironAegis`).
+- `data/altar.ts` + `engine/persistence.ts`: Hidden `classXp` (`classLevelForXp`) + run milestones + `ALTAR_SEALS` (dark gothic lore + sealed class/shared spells). Players can either discover secrets organically in-run (`checkAltarDiscoveries`) or pay Gold/Scrap/TE offerings at the Altar (`offerAtAltar`).
+- `engine/lootAndCraft.ts` + `ArmoryOverlay.tsx`: Added `reforgeStat` (`60 Gold + 15 Scrap`) to reroll a stat line on gear.
+- `ui/AltarTab.tsx` + `CampfireHub.tsx`: Added **Altar** tab in Campfire Hub and sealed-starter display on the Hero tab.

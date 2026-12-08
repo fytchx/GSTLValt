@@ -3,8 +3,8 @@
 
 import React, { useCallback, useRef, useState } from 'react';
 import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
-import { enhance, generateGear, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canRankUp, equippedItems, itemId, loadSave, writeSave, type SaveData } from '../engine/persistence';
+import { enhance, generateGear, reforgeStat, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
+import { canRankUp, checkAltarDiscoveries, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -23,6 +23,7 @@ export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
     bonuses: [gearBonus(items), talentBonus(pick.classId, save.talents[pick.classId])],
     enhancers: activeEnhancers(items, pick.classId),
     rerollTokens: save.rerollTokens,
+    unlockedAbilities: [...save.unlockedAbilities[pick.classId], ...save.unlockedShared],
   };
 }
 
@@ -82,6 +83,17 @@ export const SurvivorsGame: React.FC = () => {
         s.record.runs++;
         if (sim.state === 'won') s.record.wins++;
         s.record.bestTime = Math.max(s.record.bestTime, sim.stats.time);
+        // Chunk 8: hidden class mastery XP + milestone secrets + Blood Altar check
+        s.classXp[sim.cls.id] += Math.round(sim.stats.time * 0.8 + sim.stats.kills * 0.5 + (sim.state === 'won' ? 120 : 0));
+        s.milestones.maxRunLevel = Math.max(s.milestones.maxRunLevel, sim.level);
+        if (sim.state === 'won') s.milestones.wardenSlain = true;
+        for (const eid of sim.slainElites) {
+          if (eid === 'jailerKrag') s.milestones.kragSlain = true;
+          else if (eid === 'vexIronBound') s.milestones.vexSlain = true;
+          else if (eid === 'pyreKeeperVane') s.milestones.vaneSlain = true;
+          else if (eid === 'mimic') s.milestones.mimicSlain = true;
+        }
+        checkAltarDiscoveries(s);
       });
       return rewards;
     },
@@ -99,6 +111,16 @@ export const SurvivorsGame: React.FC = () => {
         const it = s.inventory.find((i) => i.id === item.id);
         if (!it) return;
         const w = enhance(it, { gold: s.gold, scrap: s.scrap });
+        if (w) {
+          s.gold = w.gold;
+          s.scrap = w.scrap;
+        }
+      }),
+    reforge: (item, statIndex) =>
+      update((s) => {
+        const it = s.inventory.find((i) => i.id === item.id);
+        if (!it) return;
+        const w = reforgeStat(it, statIndex, { gold: s.gold, scrap: s.scrap }, Math.random);
         if (w) {
           s.gold = w.gold;
           s.scrap = w.scrap;
@@ -175,6 +197,7 @@ export const SurvivorsGame: React.FC = () => {
           armory={armory}
           onRankTalent={rankUp}
           onRefundTalents={refund}
+          onOfferAltar={(sealId) => update((s) => { offerAtAltar(s, sealId); })}
           onDev={DEV_MENU ? () => setShowDev(true) : undefined}
           onBuyToken={() =>
             update((s) => {

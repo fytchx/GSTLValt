@@ -467,7 +467,7 @@ export class SurvivorsRenderer {
     for (const z of sim.zones) {
       if (z.x < left || z.x > right || z.y < top || z.y > bottom) continue;
       ctx.globalAlpha = 0.25 + 0.35 * (z.life / z.maxLife);
-      ctx.fillStyle = z.kind === 'fissure' ? '#e0622e' : '#ff8a3d';
+      ctx.fillStyle = z.kind === 'fissure' ? '#e0622e' : z.kind === 'snare' ? '#8f7cff' : '#ff8a3d';
       ctx.beginPath();
       ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -863,6 +863,9 @@ export class SurvivorsRenderer {
       const r = fx.frames('streak')![0];
       fx.draw(ctx, r, '#7fd6ff', sh.x - Math.cos(ang) * 14, sh.y - Math.sin(ang) * 14, 42, 10, ang);
       fx.draw(ctx, fx.frames('streak')![0], '#ffffff', sh.x - Math.cos(ang) * 10, sh.y - Math.sin(ang) * 10, 26, 4.5, ang);
+    } else if (sh.kind === 'bone') {
+      const r = fx.frames('arrow')![0];
+      fx.draw(ctx, r, '#d8cfb8', sh.x, sh.y, 18, 7, ang);
     } else if (sh.windup > 0) {
       return false; // keep the telegraph ring
     } else {

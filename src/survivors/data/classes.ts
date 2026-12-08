@@ -54,3 +54,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 };
 
 export const CLASS_ORDER: ClassId[] = ['warrior', 'mage'];
+
+/** Abilities unlocked on Run 1 before awakening secrets at the Blood Altar. */
+export const INITIAL_CLASS_ABILITIES: Record<ClassId, string[]> = {
+  warrior: ['heroicStrike', 'cleave', 'throwingAxe'],
+  mage: ['fireball', 'frostNova', 'chainLightning'],
+};

@@ -102,6 +102,24 @@ export function enhance(item: GearItem, wallet: Wallet): Wallet | null {
   return { gold: wallet.gold - c.gold, scrap: wallet.scrap - c.scrap };
 }
 
+
+export const REFORGE_COST = { gold: 60, scrap: 15 };
+
+/** Reroll one stat line on an item into a distinct stat from its rarity pool. */
+export function reforgeStat(item: GearItem, statIndex: number, wallet: Wallet, rand: Rng): Wallet | null {
+  if (statIndex < 0 || statIndex >= item.stats.length) return null;
+  if (wallet.gold < REFORGE_COST.gold || wallet.scrap < REFORGE_COST.scrap) return null;
+  const pool: GearStat[] = [...CORE_STATS, ...(RARITIES.indexOf(item.rarity) >= 2 ? SECONDARY_STATS : [])];
+  const used = new Set(item.stats.map((x) => x.stat));
+  const candidates = pool.filter((st) => !used.has(st));
+  if (candidates.length === 0) return null;
+  const stat = pick(candidates, rand);
+  const d = GEAR_STATS[stat];
+  const rd = RARITY[item.rarity];
+  item.stats[statIndex] = { stat, value: roundStat(stat, (d.min + rand() * (d.max - d.min)) * rd.power) };
+  return { gold: wallet.gold - REFORGE_COST.gold, scrap: wallet.scrap - REFORGE_COST.scrap };
+}
+
 export interface RunRewards {
   gold: number;
   talentEssence: number;

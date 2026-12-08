@@ -12,8 +12,8 @@ import {
   TALENT_TREES,
   type GearStat,
 } from '../src/survivors/data/index';
-import { enhance, enhanceCost, generateGear, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
-import { canRankUp, equippedItems, loadSave, migrate, newSave, writeSave, SAVE_KEY, type KV } from '../src/survivors/engine/persistence';
+import { enhance, enhanceCost, generateGear, REFORGE_COST, reforgeStat, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
+import { canRankUp, checkAltarDiscoveries, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 
@@ -269,4 +269,63 @@ runTest('variable frame steps (90/120 Hz) keep time exact and state sane', () =>
     assert.ok(Math.abs(sim.time - 20) < 1e-6 || sim.state !== 'playing');
     assert.ok(Number.isFinite(sim.px) && Number.isFinite(sim.hp));
   }
+});
+
+runTest('chunk 8: progressive unlocks, Blood Altar offerings & hidden discoveries', () => {
+  const s = newSave();
+  assert.deepEqual(s.unlockedAbilities.warrior, ['heroicStrike', 'cleave', 'throwingAxe']);
+  assert.deepEqual(s.unlockedShared, ['boneVolley', 'ironAegis']);
+
+  // Cannot offer without currency
+  assert.equal(offerAtAltar(s, 'seal_thunderClap'), null);
+  s.gold = 100;
+  s.talentEssence = 3;
+  const awakened = offerAtAltar(s, 'seal_thunderClap');
+  assert.ok(awakened);
+  assert.equal(s.gold, 20);
+  assert.equal(s.talentEssence, 1);
+  assert.ok(s.unlockedAbilities.warrior.includes('thunderClap'));
+
+  // Hidden milestone discovery (slaying Mimic awakens Blood Leech)
+  s.milestones.mimicSlain = true;
+  const found = checkAltarDiscoveries(s);
+  assert.ok(found.some((x) => x.id === 'seal_bloodLeech'));
+  assert.ok(s.unlockedShared.includes('bloodLeech'));
+});
+
+runTest('chunk 8: Gear Reforge rerolls one stat line into a distinct stat', () => {
+  const item = generateGear('g1', () => 0.1, { rarity: 'rare', classId: 'warrior' });
+  const before = item.stats[0].stat;
+  const w = reforgeStat(item, 0, { gold: REFORGE_COST.gold, scrap: REFORGE_COST.scrap }, () => 0.9);
+  assert.ok(w);
+  assert.equal(w!.gold, 0);
+  assert.equal(w!.scrap, 0);
+  assert.notEqual(item.stats[0].stat, before);
+  assert.equal(new Set(item.stats.map((x) => x.stat)).size, item.stats.length);
+});
+
+runTest('chunk 8: shared abilities cast and unlockedAbilities restricts draft pool', () => {
+  const sim = new SurvivorsSim({
+    seed: 9,
+    classId: 'warrior',
+    starters: ['heroicStrike', 'cleave'],
+    unlockedAbilities: ['heroicStrike', 'cleave', 'throwingAxe', 'boneVolley', 'ironAegis'],
+  });
+  assert.deepEqual(sim.draftPool(), ['throwingAxe', 'boneVolley', 'ironAegis']);
+
+  // Test all 4 shared abilities deal damage / heal / create snare zone
+  const s2 = new SurvivorsSim({ seed: 10 });
+  s2.devGod = true;
+  s2.hp = 100;
+  for (const id of ['boneVolley', 'ironAegis', 'bloodLeech', 'leySnare']) {
+    s2.setAbilityLevel(id, 1);
+  }
+  const t = s2.spawnEnemy('thrall', s2.px + 50, s2.py);
+  t.hp = 500;
+  for (let i = 0; i < 320; i++) {
+    s2.step();
+    if (s2.state === 'levelup') s2.choose(0);
+  }
+  assert.ok(t.hp < 500, 'Shared abilities should damage enemy');
+  assert.ok(s2.hp > 100, 'Blood Leech should heal player');
 });
