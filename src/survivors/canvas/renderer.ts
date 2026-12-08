@@ -414,6 +414,46 @@ export class SurvivorsRenderer {
       ctx.drawImage(spr, g.x - spr.width / 2, g.y - spr.height / 2);
     }
 
+    // Gear Chests (atlas pickup sprite, gentle bob + glow)
+    if (sim.chests.length) {
+      const fr = art ? this.atlas.frames('pickups', 'chest') : null;
+      for (const c of sim.chests) {
+        if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
+        const bob = Math.sin(sim.time * 4) * 2;
+        ctx.globalAlpha = 0.35 + 0.15 * Math.sin(sim.time * 6);
+        ctx.fillStyle = '#e0a040';
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y + 8, 16, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        if (fr) this.atlas.draw(ctx, fr[0], c.x, c.y + 8 + bob, 22, false, false);
+        else {
+          ctx.fillStyle = '#8a5a24';
+          ctx.fillRect(c.x - 10, c.y - 6 + bob, 20, 14);
+          ctx.strokeStyle = '#e0a040';
+          ctx.strokeRect(c.x - 10, c.y - 6 + bob, 20, 14);
+        }
+      }
+    }
+
+    // elite auras (under the elite's body)
+    for (const e of sim.elitesAlive) {
+      if (!e.alive || e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
+      const col = sim.eliteDef(e)?.color ?? '#e0a040';
+      const fy = e.y + e.radius * 0.9;
+      const pulse = 1 + 0.08 * Math.sin(sim.time * 5);
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(e.x, fy, e.radius * 1.5 * pulse, e.radius * 0.6 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     // enemies: cheap y-sort by insertion into buckets would be nicer, but a
     // plain sort on <=260 items is ~10µs, fine.
     const list = sim.enemies;
@@ -602,6 +642,26 @@ export class SurvivorsRenderer {
     }
     ctx.globalAlpha = 1;
 
+    // elite nameplates + health bars (at most a few on screen)
+    for (const e of sim.elitesAlive) {
+      if (!e.alive || e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
+      const def = sim.eliteDef(e);
+      const h = (ART_HEIGHT[e.kind] ?? e.radius * 2.6) * (def?.radiusMul ?? 1);
+      const by = e.y + e.radius * 0.9 - h - 8;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(e.x - 30, by, 60, 6);
+      ctx.fillStyle = def?.color ?? '#e0a040';
+      ctx.fillRect(e.x - 29, by + 1, 58 * Math.max(0, e.hp / e.maxHp), 4);
+      ctx.font = '700 9px Cinzel, serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#000';
+      const label = def ? def.name : 'Elite';
+      ctx.strokeText(label, e.x, by - 3);
+      ctx.fillStyle = '#f4e4c1';
+      ctx.fillText(label, e.x, by - 3);
+    }
+
     // Warden health bar over head
     if (sim.warden && sim.warden.alive) {
       const w = sim.warden;
@@ -695,13 +755,13 @@ export class SurvivorsRenderer {
     const sheet = e.kind;
     const walk = a.frames(sheet, 'walk');
     if (!walk) return false;
-    const h = ART_HEIGHT[sheet] ?? e.radius * 2.6;
+    const h = (ART_HEIGHT[sheet] ?? e.radius * 2.6) * (sim.eliteDef(e)?.radiusMul ?? 1);
     const foot = e.y + e.radius * 0.9;
     ctx.drawImage(this.shadow, e.x - e.radius * 1.1, foot - e.radius * 0.38, e.radius * 2.2, e.radius * 0.76);
     let fr = walk[0];
     const still = e.freeze > 0 || e.stun > 0;
     const atk = a.frames(sheet, 'attack');
-    if (atk && sheet === 'warden' && e.telegraph > 0) fr = atk[0];
+    if (atk && (sheet === 'warden' || e.elite) && e.telegraph > 0) fr = atk[0];
     else if (atk && sheet === 'hexer' && e.shotCd < 0.35) fr = atk[0];
     else if (!still) fr = walk[((sim.time * (sheet === 'stalker' ? 12 : 7) + e.id * 0.37) | 0) % walk.length];
     a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0);

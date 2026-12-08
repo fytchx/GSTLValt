@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: perf + art pass, 2026-12-07.
+every chunk. Last update: chunk 5a (acts + elites), 2026-12-07.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -26,6 +26,7 @@ All three checks (tsc, npm test, build) must stay green after every change.
 
 ## File map (`src/survivors/`)
 - `data/` — pure data, all tuning lives here
+  - `acts.ts` — Act definitions: waves, timeline (elites, boss, random events), elites, affixes
   - `classes.ts` Warrior & Mage: HP, defense, speed, movement ability, 3 starters, extra draft abilities
   - `abilities.ts` every auto-cast ability (Lv1-5 via `ABILITY_LEVEL_EFFECTS`) + `MOVEMENT` (Charge, Blink)
   - `synergies.ts` Lv5+Lv5 pairs (`synergyForPair`)
@@ -69,12 +70,42 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 
 - **Main + settings pass:** legacy ARPG removed (code, ~15 MB assets, old docs/tests, `?legacy`), ability icons kept (64px). Settings menu: joystick floating/dynamic/fixed, dead zone (default 6%, was ~11%), size, opacity, always-full-speed, left-handed (dash + chips swap sides), graphics quality, reduced effects, damage numbers, screen shake (new, on player hit), vibration, FPS, auto-pause on app switch.
 
-## NEXT TASK: chunk 5 (elites, chests)
-1. `data/enemies.ts`: named Elite Prison Champions (e.g. 3 kinds with an affix each) spawning every 2:00; boss-like CC resistance (`boss: true` style flag or an `elite` flag).
-2. Elites drop a Gear Chest (pickup in-run; contents granted at run end via `runRewards`) and a Talent Essence cluster (add `talentFound` to the sim like `goldFound`).
-3. Renderer: elite crown/aura, chest sprite; HUD: elite incoming banner.
-4. Tests: elites spawn on the 2-minute cadence, drop chest + TE, rewards include them.
-Then chunk 6 (use art/source/fx.jpg for slashes/novas/projectiles and ui.jpg for 9-slice HUD frames, telegraph polish, damage-number toggle, layout polish), 7 (ascension tier after the Warden + balance of drop/stat curves).
+### Chunk 5a: Act structure + Elite Champions (DONE)
+- `data/acts.ts` (new): `ActDefinition` schema for Acts 1-5 (`waves`, `timeline`, `elites`, `affixPool`, `floor`), `AFFIXES`, `ELITE_RULES`, `waveAt()`. Act 1 `ACTS.prison` is live.
+- Act 1 timeline (10:00): waves shift every 2:30 (The Cells, The Yard, The Pits, The Deep Block: spawn mix + spawn multiplier). Elites: Jailer Krag at 2:30 (thrall body), Vex the Iron-Bound at 5:00 (stalker body), Pyre-Keeper Vane at 7:30 (hexer body, still shoots). Warden at 10:00 (`type: 'boss'`); killing him wins.
+- Elites roll one affix: Hasted (+45% speed), Molten (telegraphed fire burst around itself), Juggernaut (+80% HP, no knockback, extra CC resist), Vampiric (heals 8% max HP on hit, +15% damage). All elites: stun 40%, slow 60%, freeze becomes chill, knockback 25%.
+- Per-enemy CC fields now live on `Enemy` (`stunMul`, `slowMul`, `kbMul`, `dmgMul`, `elite`, `eliteId`, `affix`). Bosses keep 0.3 stun / 0.5 slow / no knockback.
+- Elite kill: XP gem, +15 Gold, +3 Talent Essence (`sim.talentFound`), and a Gear Chest pickup (`sim.chests`, walk over it -> `sim.chestsFound`). `runRewards` opens each chest into one Uncommon+ item and adds `talentFound`.
+- Sim API: `sim.act`, `sim.wave`, `sim.elitesAlive`, `sim.banners` (HUD shifts them off: ELITE INCOMING / boss / GEAR CHEST), `sim.firedEvents`, `spawnElite(def, affix?)`, `dropChest(x, y)`, `onRandomEvent(kind, handler)`.
+- Renderer: elite aura ellipse, bigger body (`radiusMul`), nameplate + HP bar, chest sprite (`pickups/chest` from the atlas) with glow. HUD: banner `.sv-elite-banner`, buzz on elite. Timer reads `sim.act.duration`.
+- Tests: `tests/acts.test.ts` (11). `npm test` = 53 PASS. The Haste test now disables wave spawns so a level-up can't pause it.
+
+## NEXT TASKS (in order)
+
+### 5b: Infinite seamless map (not started)
+Goal: replace the 1536x1536 walled room with an endless floor. Keep the sim under 0.5 ms per step.
+1. `data/enemies.ts` RUN: remove `arenaW/arenaH/wall` use from movement. In `sim.ts` delete clamping in `clampX/clampY` (make them identity or remove), the enemy position clamp in the enemy step (`e.x = Math.min(RUN.arenaW - RUN.wall ...)`), the shot out-of-bounds test (use distance from player > 900 instead), and the `spawnPoint()` clamp. Player starts at (0,0).
+2. Spatial hash: the grid is a fixed array over the room (`CELL`, `GRID_W/H`, `cells`, `usedCells`, query + inlined separation walk). Make it player-relative: grid origin = `floor(px/CELL) - GRID_W/2` each step (GRID_W = GRID_H = 32 covers 2048 px), and treat enemies outside the window as unbucketed (they are far away and only need to walk toward the player).
+3. Recycling: each step (or every 0.25 s), any non-boss, non-elite enemy farther than ~900 px from the player is teleported to a fresh `spawnPoint()` ring position (keeps HP). Gems farther than ~1000 px merge into the nearest gem kept or are dropped (keep the 220 cap). Chests never recycle.
+4. Renderer: drop the pre-baked floor canvas (`buildFloor`). Draw the visible tiles each frame from `ATLAS.floor` (16 64px tiles), picking a tile with a hash of (tileX, tileY), e.g. `((tx * 73856093) ^ (ty * 19349663)) >>> 0) % n`, weighting tile 0 to ~70% so it stays calm. Better: cache a 3x3 chunk ring of 512px offscreen canvases keyed by chunk coords and rebuild only the new row/column when the camera crosses a chunk. Remove `clampAxis` camera clamping.
+5. Tests: entities far beyond 1536 still collide and get hit; recycling keeps `enemies.length` stable; a 10-minute headless run in one direction keeps step time < 0.5 ms and no array grows unbounded.
+
+### 5c: Gold UI kit + readability (not started)
+1. `art/source/ui.jpg` (gold-and-iron UI sheet). Extend `scripts/art/extract.py` (it cuts magenta/green backgrounds into sprites) to cut: a panel frame (for 9-slice), a small button frame, a bar frame (HP/XP), and a corner ornament. Save as `src/survivors/ui/art/*.png` (PNG with alpha).
+2. Apply with CSS `border-image: url(...) <slice> fill / <width> stretch` on `.sv-modal`, `.sv-btn`, `.sv-hud-top`, `.sv-hp`, `.sv-xp`, chips, the level-up cards, CampfireHub panels, RunEndModal, ArmoryOverlay, SkillTreeModal. Keep a plain CSS fallback.
+3. Readability: HUD counters (Gold, timer, kills, level) at least 15px, bold, cream `#f4e4c1` with a 2px dark outline (`text-shadow` in 4 directions), on a dark translucent plate. Add Talent Essence + chest counters to the HUD row (`sim.talentFound`, `sim.chestsFound`). Check that nothing overlaps on a 360x780 portrait screen.
+4. Telegraphs: in `renderer.ts` the 'slam' fx (Warden + Molten) is drawn first. Make it a brighter fill (`#ff3b3b` at 0.25-0.45), a thick solid outer rim (3px, 0.95 alpha) plus the shrinking inner ring, so it reads over the dark floor. Hexer bolt windup: same treatment.
+
+### Chunk 6: Random mid-run events (Mimic, Dark Trader)
+- Add timeline entries of `type: 'random'` to `ACTS.prison.timeline` (e.g. `{ at: 200, type: 'random', kind: 'mimic', chance: 0.6 }`, `{ at: 380, type: 'random', kind: 'darkTrader', chance: 0.5 }`). Keep the timeline sorted by `at`.
+- Register handlers in the SurvivorsSim constructor (or a new `engine/events.ts`) with `sim.onRandomEvent('mimic', handler)`. Mimic: spawn a fake chest near the player; when touched it becomes an elite-like enemy (use `spawnElite` with a new EliteDef) that drops `dropChest()` x2. Dark Trader: a stationary NPC; touching it pauses the run (`state = 'trader'`) and the HUD shows 3 offers paid with run Gold (heal, reroll token, random Lv up).
+Then chunk 7: ascension tier after the Warden + balance of drop/stat curves.
+
+### Art needed from the owner (none needed for 5a)
+- 5c: `ui.jpg` is enough. A clean flat panel and a button on a solid magenta background (no perspective) would cut more cleanly.
+- Elites (optional, now they reuse their base sprites, scaled + aura): one 4-frame walk sheet each for Jailer Krag, Vex the Iron-Bound, Pyre-Keeper Vane.
+- Chunk 6: Mimic (closed chest pose + 4-frame open/bite walk), Dark Trader NPC (idle 2-4 frames), a small coin/offer card frame.
+- Nice to have: an opened-chest sprite, a Talent Essence pickup sprite, affix icons (Hasted, Molten, Juggernaut, Vampiric), a skull/crown elite marker.
 
 ## Known issues / notes
 - Upgrading on device: `cp -r` never deletes moved files. When a chunk moves/deletes files, give the owner an explicit `rm -f` list (chunk 4a: src/survivors/{data.ts,sim.ts,render.ts,survivors.css,SurvivorsGame.tsx}). Imports use `../data/index` so a stale data.ts cannot shadow the folder.

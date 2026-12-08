@@ -113,19 +113,31 @@ export interface RunRewards {
  * Every run pays something; surviving longer and winning pay more.
  */
 export function runRewards(
-  r: { time: number; level: number; kills: number; won: boolean; goldFound: number; classId: ClassId },
+  r: {
+    time: number; level: number; kills: number; won: boolean; goldFound: number; classId: ClassId;
+    /** Elite Gear Chests picked up (each opens into one item, Uncommon or better). */
+    chests?: number;
+    /** Talent Essence picked up in the run (elite clusters). */
+    talentFound?: number;
+  },
   rand: Rng,
   nextId: () => string,
 ): RunRewards {
   const minutes = r.time / 60;
   const gold = Math.round(r.goldFound + minutes * 12 + r.level * 3 + (r.won ? 200 : 0));
-  const talentEssence = Math.floor(minutes / 2) + Math.floor(r.level / 6) + (r.won ? 5 : 0);
+  const talentEssence = Math.floor(minutes / 2) + Math.floor(r.level / 6) + (r.won ? 5 : 0) + (r.talentFound ?? 0);
   const drops = (r.time >= 60 ? 1 : 0) + Math.floor(r.time / 180) + (r.won ? 2 : 0);
   const items: GearItem[] = [];
   for (let i = 0; i < drops; i++) {
     // a win guarantees its last drop is Rare or better
     let rarity = rollRarity(rand);
     if (r.won && i === drops - 1 && RARITIES.indexOf(rarity) < 2) rarity = 'rare';
+    items.push(generateGear(nextId(), rand, { rarity, classId: r.classId }));
+  }
+  // Gear Chests: the main gear source from elites (and chunk 6 events)
+  for (let i = 0; i < (r.chests ?? 0); i++) {
+    let rarity = rollRarity(rand);
+    if (RARITIES.indexOf(rarity) < 1) rarity = RARITIES[1];
     items.push(generateGear(nextId(), rand, { rarity, classId: r.classId }));
   }
   return { gold, talentEssence, items };

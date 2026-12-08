@@ -9,6 +9,9 @@
 import {
   ABILITIES,
   ABILITY_LEVEL_EFFECTS,
+  ACTS,
+  AFFIXES,
+  ELITE_RULES,
   CLASSES,
   ENEMIES,
   MAX_ABILITIES,
@@ -19,8 +22,15 @@ import {
   RUN,
   SYNERGIES,
   spawnRate,
+  waveAt,
   xpToNext,
   type AbilityDef,
+  type ActDefinition,
+  type ActEvent,
+  type ActId,
+  type AffixId,
+  type EliteDef,
+  type RandomEventKind,
   type ClassDef,
   type ClassId,
   type EnemyKind,
@@ -59,8 +69,33 @@ export interface Enemy {
   telegraph: number;
   tx: number;
   ty: number;
+  /** Named Champion (see data/acts.ts). */
+  elite: boolean;
+  eliteId: string;
+  affix: AffixId | '';
+  dmgMul: number;
+  /** Multipliers on incoming stun / chill duration and knockback. */
+  stunMul: number;
+  slowMul: number;
+  kbMul: number;
   alive: boolean;
 }
+
+/** A Gear Chest lying on the floor (picked up by walking over it). */
+export interface Chest {
+  x: number;
+  y: number;
+  alive: boolean;
+}
+
+/** Something the HUD should announce (elite incoming, boss, chest). */
+export interface SimBanner {
+  text: string;
+  sub: string;
+  color: string;
+}
+
+export type RandomEventHandler = (sim: SurvivorsSim, ev: Extract<ActEvent, { type: 'random' }>) => void;
 
 /**
  * Every field set up front, in one order, with number fields holding numbers,
@@ -71,7 +106,8 @@ function newEnemy(): Enemy {
   return {
     id: 0, kind: 'thrall', boss: false, x: 0.5, y: 0.5, kx: 0.5, ky: 0.5, hp: 0.5, maxHp: 0.5, radius: 0.5, speed: 0.5,
     contactCd: 0.5, shotCd: 0.5, chill: 0.5, freeze: 0.5, stun: 0.5, armorBreak: 0.5, burnDps: 0.5, burn: 0.5,
-    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5, alive: false,
+    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
+    elite: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
   };
 }
 
@@ -201,6 +237,8 @@ export interface SimOptions {
   enhancers?: string[];
   /** Reroll tokens bought with Gold, added to the run's free rerolls. */
   rerollTokens?: number;
+  /** Which act to run (default: Act 1, The Prison). */
+  actId?: ActId;
 }
 
 function rng(seed: number): () => number {
@@ -291,6 +329,22 @@ export class SurvivorsSim {
   private nextId = 1;
   wardenSpawned = false;
   warden: Enemy | null = null;
+  // act timeline
+  readonly act: ActDefinition;
+  private timelineIdx = 0;
+  /** Elites alive right now (for nameplates / HUD). */
+  elitesAlive: Enemy[] = [];
+  elitesKilled = 0;
+  chests: Chest[] = [];
+  /** Gear Chests picked up this run (opened at run end). */
+  chestsFound = 0;
+  /** Talent Essence picked up this run (paid out at run end). */
+  talentFound = 0;
+  /** Announcements for the HUD; it shifts them off. */
+  banners: SimBanner[] = [];
+  /** Timeline events that already fired (tests, debugging). */
+  firedEvents: ActEvent[] = [];
+  private randomHandlers: Partial<Record<RandomEventKind, RandomEventHandler>> = {};
   stats: RunSummary = { kills: 0, damageDealt: 0, time: 0, level: 1 };
 
   private cells: Enemy[][] = Array.from({ length: GRID_W * GRID_H }, () => [] as Enemy[]);
@@ -308,6 +362,7 @@ export class SurvivorsSim {
     this.hp = this.maxHp;
     this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
     this.enhancers = new Set(opts.enhancers ?? []);
+    this.act = ACTS[opts.actId ?? 'prison'];
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
     this.starters = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
     for (const id of this.starters) this.addAbility(id);
@@ -554,7 +609,9 @@ export class SurvivorsSim {
     e.contactCd = 0; e.shotCd = (def.shotCooldown ?? 0) * (0.5 + this.rand());
     e.chill = 0; e.freeze = 0; e.stun = 0; e.armorBreak = 0;
     e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.dotTick = 0.5;
-    e.flash = 0; e.attackCd = 3; e.telegraph = 0; e.tx = 0; e.ty = 0; e.alive = true;
+    e.flash = 0; e.attackCd = 3; e.telegraph = 0; e.tx = 0; e.ty = 0;
+    e.elite = false; e.eliteId = ''; e.affix = ''; e.dmgMul = 1;
+    e.stunMul = def.boss ? 0.3 : 1; e.slowMul = def.boss ? 0.5 : 1; e.kbMul = def.boss ? 0 : 1; e.alive = true;
     this.enemies.push(e);
     return e;
   }
@@ -673,15 +730,15 @@ export class SurvivorsSim {
   }
 
   private chillEnemy(e: Enemy, sec: number): void {
-    e.chill = Math.max(e.chill, this.potency(sec) * (e.boss ? 0.5 : 1));
+    e.chill = Math.max(e.chill, this.potency(sec) * e.slowMul);
   }
 
   private stunEnemy(e: Enemy, sec: number): void {
-    e.stun = Math.max(e.stun, this.potency(sec) * (e.boss ? 0.3 : 1));
+    e.stun = Math.max(e.stun, this.potency(sec) * e.stunMul);
   }
 
   private freezeEnemy(e: Enemy, sec: number): void {
-    if (e.boss) {
+    if (e.boss || e.elite) {
       this.chillEnemy(e, sec * 2);
       return;
     }
@@ -706,6 +763,10 @@ export class SurvivorsSim {
     if (e.kind === 'warden') {
       this.state = 'won';
       this.stats.time = this.time;
+      return;
+    }
+    if (e.elite) {
+      this.killElite(e);
       return;
     }
     this.dropGem(e.x, e.y, ENEMIES[e.kind].xp);
@@ -839,9 +900,9 @@ export class SurvivorsSim {
         const seismic = this.synergies.has('seismicShatter');
         const toShatter: Array<[number, number]> = [];
         this.hitCone(a.range, ang, a.arc, a.damage, (e) => {
-          if (!e.boss) {
-            e.kx += Math.cos(ang) * 160;
-            e.ky += Math.sin(ang) * 160;
+          if (e.kbMul > 0) {
+            e.kx += Math.cos(ang) * 160 * e.kbMul;
+            e.ky += Math.sin(ang) * 160 * e.kbMul;
           }
           if (seismic && e.chill > 0 && toShatter.length < 6) toShatter.push([e.x, e.y]);
         });
@@ -957,12 +1018,132 @@ export class SurvivorsSim {
 
   // ------------------------------------------------------------- spawning
 
+  /** Weighted pick from the current wave's mix (data/acts.ts). */
   private pickKind(): EnemyKind {
-    const m = this.time / 60;
-    const r = this.rand();
-    if (m >= 2 && r < Math.min(0.18, 0.06 + m * 0.015)) return 'hexer';
-    if (m >= 1 && r < Math.min(0.5, 0.2 + m * 0.03)) return 'stalker';
+    const mix = waveAt(this.act, this.time).mix;
+    let total = 0;
+    for (const k in mix) total += mix[k as EnemyKind] ?? 0;
+    let r = this.rand() * total;
+    for (const k in mix) {
+      r -= mix[k as EnemyKind] ?? 0;
+      if (r < 0) return k as EnemyKind;
+    }
     return 'thrall';
+  }
+
+  /** Current wave (for the HUD). */
+  get wave() {
+    return waveAt(this.act, this.time);
+  }
+
+  /** Chunk 6 hook: register what a random timeline event does. */
+  onRandomEvent(kind: RandomEventKind, handler: RandomEventHandler): void {
+    this.randomHandlers[kind] = handler;
+  }
+
+  /** Fire every timeline event whose time has come, in order. */
+  private stepTimeline(): void {
+    const tl = this.act.timeline;
+    while (this.timelineIdx < tl.length && this.time >= tl[this.timelineIdx].at) {
+      const ev = tl[this.timelineIdx++];
+      this.firedEvents.push(ev);
+      if (ev.type === 'elite') this.spawnElite(this.act.elites[ev.elite]);
+      else if (ev.type === 'boss') {
+        this.wardenSpawned = true;
+        const [x, y] = this.spawnPoint();
+        this.warden = this.spawnEnemy(ev.boss, x, y);
+        this.banners.push({ text: ENEMIES[ev.boss].name.toUpperCase(), sub: 'The final guard awakens', color: '#eb5757' });
+      } else if (ev.type === 'random') {
+        const h = this.randomHandlers[ev.kind];
+        if (h && this.rand() < ev.chance) h(this, ev);
+      }
+    }
+  }
+
+  /** Spawn a named Champion with one random affix from the act's pool. */
+  spawnElite(def: EliteDef, affix?: AffixId): Enemy {
+    const pool = this.act.affixPool;
+    const af = AFFIXES[affix ?? pool[(this.rand() * pool.length) | 0]];
+    const [x, y] = this.spawnPoint();
+    const e = this.spawnEnemy(def.base, x, y);
+    e.elite = true;
+    e.eliteId = def.id;
+    e.affix = af.id;
+    e.maxHp *= def.hpMul * (af.hpMul ?? 1);
+    e.hp = e.maxHp;
+    e.speed *= def.speedMul * (af.speedMul ?? 1);
+    e.radius *= def.radiusMul;
+    e.dmgMul = def.damageMul * (af.damageMul ?? 1);
+    e.stunMul = ELITE_RULES.stunMul * (af.ccMul ?? 1);
+    e.slowMul = ELITE_RULES.slowMul * (af.ccMul ?? 1);
+    e.kbMul = af.unstoppable ? 0 : ELITE_RULES.knockbackMul;
+    e.attackCd = af.burst ? af.burst.cooldown : 3;
+    this.elitesAlive.push(e);
+    this.banners.push({ text: 'ELITE INCOMING', sub: `${def.name} · ${af.name}`, color: def.color });
+    return e;
+  }
+
+  /** Elite (or any future champion) definition behind an enemy. */
+  eliteDef(e: Enemy): EliteDef | undefined {
+    return e.elite ? this.act.elites[e.eliteId] : undefined;
+  }
+
+  private killElite(e: Enemy): void {
+    const def = this.act.elites[e.eliteId];
+    this.dropGem(e.x, e.y, def?.xp ?? 20);
+    this.goldFound += ELITE_RULES.gold;
+    this.talentFound += ELITE_RULES.talentCluster;
+    this.elitesKilled++;
+    const i = this.elitesAlive.indexOf(e);
+    if (i >= 0) this.elitesAlive.splice(i, 1);
+    this.dropChest(e.x, e.y);
+    this.pushFx('nova', e.x, e.y, 0, 0, 70, def?.color ?? '#e0a040', 0.35);
+  }
+
+  /** Drop a Gear Chest pickup (also used by chunk 6 Mimics / Traders). */
+  dropChest(x: number, y: number): void {
+    this.chests.push({ x, y, alive: true });
+  }
+
+  private stepChests(): void {
+    const r = ELITE_RULES.chestGrabRadius;
+    let n = 0;
+    for (const c of this.chests) {
+      const dx = this.px - c.x;
+      const dy = this.py - c.y;
+      if (dx * dx + dy * dy < r * r) {
+        c.alive = false;
+        this.chestsFound++;
+        this.banners.push({ text: 'GEAR CHEST', sub: 'Opens when the run ends', color: '#e0a040' });
+        continue;
+      }
+      this.chests[n++] = c;
+    }
+    this.chests.length = n;
+  }
+
+  /** Molten affix: telegraphed fire burst around the elite. */
+  private stepMolten(e: Enemy, dt: number, speed: number): number {
+    const b = AFFIXES.molten.burst!;
+    if (e.telegraph > 0) {
+      e.telegraph -= dt;
+      if (e.telegraph <= 0) {
+        const dx = this.px - e.tx;
+        const dy = this.py - e.ty;
+        if (dx * dx + dy * dy < b.radius * b.radius) this.hurtPlayer(b.damage * e.dmgMul);
+        this.pushFx('nova', e.tx, e.ty, 0, 0, b.radius, '#ff7a2e', 0.3);
+      }
+      return speed * 0.3;
+    }
+    e.attackCd -= dt;
+    if (e.attackCd <= 0) {
+      e.attackCd = b.cooldown;
+      e.telegraph = b.telegraph;
+      e.tx = e.x;
+      e.ty = e.y;
+      this.pushFx('slam', e.x, e.y, 0, 0, b.radius, '#ff7a2e', b.telegraph);
+    }
+    return speed;
   }
 
   private spawnPoint(): [number, number] {
@@ -975,14 +1156,9 @@ export class SurvivorsSim {
   }
 
   private stepSpawning(dt: number): void {
-    if (this.time >= RUN.duration && !this.wardenSpawned) {
-      this.wardenSpawned = true;
-      const [x, y] = this.spawnPoint();
-      this.warden = this.spawnEnemy('warden', x, y);
-      return;
-    }
+    this.stepTimeline();
     if (this.wardenSpawned) return;
-    this.spawnAcc += dt * spawnRate(this.time);
+    this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul;
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
       if (this.enemies.length >= RUN.maxEnemies) {
@@ -1078,6 +1254,7 @@ export class SurvivorsSim {
     this.stepShots(dt);
     this.stepZones(dt);
     this.stepGems(dt);
+    this.stepChests();
     this.flushBlasts();
 
     for (const f of this.fx) if (f.alive && (f.life -= dt) <= 0) f.alive = false;
@@ -1144,11 +1321,12 @@ export class SurvivorsSim {
         e.shotCd -= dt;
         if (e.shotCd <= 0 && dist < 420) {
           e.shotCd = def.shotCooldown ?? 3;
-          this.fireShot('hex', e.x, e.y, nx, ny, 190, def.shotDamage ?? 8, 3, 0, false, 0.55);
+          this.fireShot('hex', e.x, e.y, nx, ny, 190, (def.shotDamage ?? 8) * e.dmgMul, 3, 0, false, 0.55);
         }
       } else if (e.kind === 'warden') {
         speed = this.stepWarden(e, dt, speed);
       }
+      if (e.elite && e.affix === 'molten') speed = this.stepMolten(e, dt, speed);
 
       // separation
       let sx = 0;
@@ -1203,7 +1381,8 @@ export class SurvivorsSim {
 
       if (dist < e.radius + 14 && e.contactCd <= 0) {
         e.contactCd = RUN.contactCooldown;
-        this.hurtPlayer(def.contactDamage);
+        this.hurtPlayer(def.contactDamage * e.dmgMul);
+        if (e.elite && e.affix === 'vampiric') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * (AFFIXES.vampiric.lifesteal ?? 0));
       }
     }
   }
@@ -1341,7 +1520,7 @@ export class SurvivorsSim {
     if (this.synergies.has('glacialSingularity')) {
       const pull = this.query(s.x, s.y, 130);
       for (const e of pull) {
-        if (e.boss || e.chill <= 0) continue;
+        if (e.boss || e.elite || e.chill <= 0) continue;
         const dx = s.x - e.x;
         const dy = s.y - e.y;
         const d = Math.sqrt(dx * dx + dy * dy) || 1;

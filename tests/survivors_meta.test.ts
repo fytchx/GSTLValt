@@ -131,6 +131,9 @@ runTest('statCalc aggregates class base + gear (with +) + Skill Tree', () => {
 runTest('Haste really shortens cooldowns in the sim', () => {
   const count = (haste: number) => {
     const sim = new SurvivorsSim({ classId: 'warrior', seed: 1, bonuses: [{ haste }] });
+    // no wave spawns: only the 8 dummies, so a level-up can't pause one run
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (sim as any).act = { ...sim.act, waves: [{ from: 0, name: 'test', spawnMul: 0, mix: { thrall: 1 } }] };
     sim.hp = sim.maxHp = 1e9;
     for (let i = 0; i < 8; i++) sim.spawnEnemy('thrall', sim.px + 40, sim.py + i * 4).hp = 1e6;
     for (let i = 0; i < 60 * 10; i++) sim.step();

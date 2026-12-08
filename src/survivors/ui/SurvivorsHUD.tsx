@@ -3,8 +3,8 @@
 // re-renders when the run state changes (level-up, pause, death, victory).
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ABILITIES, MAX_ABILITY_LEVEL, RUN, SYNERGIES } from '../data/index';
-import { STEP, SurvivorsSim, type Choice } from '../engine/sim';
+import { ABILITIES, ELITE_RULES, MAX_ABILITY_LEVEL, RUN, SYNERGIES } from '../data/index';
+import { STEP, SurvivorsSim, type Choice, type SimBanner } from '../engine/sim';
 import { SurvivorsRenderer } from '../canvas/renderer';
 import { LevelUpModal } from './LevelUpModal';
 import { RunEndModal } from './RunEndModal';
@@ -61,6 +61,7 @@ export const SurvivorsHUD: React.FC<{
   const [choices, setChoices] = useState<Choice[]>([]);
   const [paused, setPaused] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [eliteBanner, setEliteBanner] = useState<SimBanner | null>(null);
   const [abilityCount, setAbilityCount] = useState(sim.abilities.length);
   const pausedRef = useRef(false);
   const [rewards, setRewards] = useState<RunRewards | null>(null);
@@ -105,6 +106,7 @@ export const SurvivorsHUD: React.FC<{
     window.visualViewport?.addEventListener('resize', resize);
 
     let raf = 0;
+    let bannerTimer = 0;
     let last = performance.now();
     let lastState = sim.state;
     let hudT = 0;
@@ -171,7 +173,7 @@ export const SurvivorsHUD: React.FC<{
         if (hpText.current) hpText.current.textContent = `${Math.ceil(sim.hp)} / ${sim.maxHp}`;
         if (lvRef.current) lvRef.current.textContent = `Lv ${sim.level}`;
         if (timeRef.current) {
-          timeRef.current.textContent = sim.wardenSpawned ? 'THE WARDEN' : fmtTime(RUN.duration - sim.time);
+          timeRef.current.textContent = sim.wardenSpawned ? 'THE WARDEN' : fmtTime(sim.act.duration - sim.time);
         }
         if (killsRef.current) killsRef.current.textContent = `${sim.stats.kills}`;
         if (goldRef.current) goldRef.current.textContent = `${sim.goldFound}`;
@@ -209,6 +211,13 @@ export const SurvivorsHUD: React.FC<{
           setRewards(onFinish(sim));
         }
       }
+      if (sim.banners.length) {
+        const b = sim.banners.shift()!;
+        setEliteBanner(b);
+        window.clearTimeout(bannerTimer);
+        bannerTimer = window.setTimeout(() => setEliteBanner(null), ELITE_RULES.bannerSeconds * 1000);
+        if (b.text === 'ELITE INCOMING') buzz(60);
+      }
       if (sim.newSynergies.length) {
         const id = sim.newSynergies.shift()!;
         const s = SYNERGIES.find((x) => x.id === id);
@@ -221,6 +230,7 @@ export const SurvivorsHUD: React.FC<{
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(bannerTimer);
       offSettings();
       window.removeEventListener('resize', resize);
       window.visualViewport?.removeEventListener('resize', resize);
@@ -414,6 +424,12 @@ export const SurvivorsHUD: React.FC<{
       </button>
 
       {banner && <div className="sv-banner">{banner}</div>}
+      {eliteBanner && (
+        <div className="sv-elite-banner" style={{ color: eliteBanner.color }}>
+          <div className="sv-elite-banner-title">{eliteBanner.text}</div>
+          <div className="sv-elite-banner-sub">{eliteBanner.sub}</div>
+        </div>
+      )}
 
       {runState === 'levelup' && (
         <LevelUpModal

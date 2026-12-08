@@ -1,0 +1,139 @@
+// Acts: one data object per stage. Act 1 (The Prison) is live; Acts 2-5 reuse
+// the same schema later (new enemy mixes, elites, boss, floor).
+//
+// A run is a 10:00 timeline split into 2:30 waves. Timeline events fire once
+// each, in order, when the run clock passes `at`:
+//   elite  -> a named Champion with one random affix (drops a Gear Chest + TE)
+//   boss   -> the act boss; normal spawning stops; killing it wins the act
+//   random -> a mid-run event (chunk 6: Mimic chest, Dark Trader). The sim
+//             calls whatever handler is registered for the event's `kind`
+//             (sim.onRandomEvent), so new events plug in without touching
+//             the timeline code.
+
+import type { EnemyKind } from './enemies';
+
+export type ActId = 'prison';
+export type AffixId = 'hasted' | 'molten' | 'juggernaut' | 'vampiric';
+export type RandomEventKind = 'mimic' | 'darkTrader';
+
+export interface EliteDef {
+  id: string;
+  name: string;
+  /** Body + behaviour it borrows (a hexer elite still shoots). */
+  base: EnemyKind;
+  hpMul: number; // on top of the base enemy's time-scaled HP
+  speedMul: number;
+  damageMul: number;
+  radiusMul: number;
+  xp: number;
+  /** Aura / nameplate colour. */
+  color: string;
+}
+
+export interface AffixDef {
+  id: AffixId;
+  name: string;
+  desc: string;
+  color: string;
+  hpMul?: number;
+  speedMul?: number;
+  damageMul?: number;
+  /** Extra CC resistance (multiplies stun/slow durations again). */
+  ccMul?: number;
+  /** Knockback immunity. */
+  unstoppable?: boolean;
+  /** Fraction of max HP healed whenever it hits the player. */
+  lifesteal?: number;
+  /** Telegraphed fire burst around itself: every `cooldown` s, `radius`, `damage`. */
+  burst?: { cooldown: number; telegraph: number; radius: number; damage: number };
+}
+
+export interface WavePhase {
+  /** Wave starts at this run time (s). */
+  from: number;
+  name: string;
+  /** Multiplies the base spawn curve (data/enemies.ts spawnRate). */
+  spawnMul: number;
+  /** Relative spawn weights. */
+  mix: Partial<Record<EnemyKind, number>>;
+}
+
+export type ActEvent =
+  | { at: number; type: 'elite'; elite: string }
+  | { at: number; type: 'boss'; boss: EnemyKind }
+  | { at: number; type: 'random'; kind: RandomEventKind; chance: number };
+
+export interface ActDefinition {
+  id: ActId;
+  index: number; // 1..5
+  name: string;
+  duration: number; // s until the boss
+  waves: WavePhase[];
+  timeline: ActEvent[];
+  elites: Record<string, EliteDef>;
+  /** Affixes an elite of this act can roll (one each). */
+  affixPool: AffixId[];
+  /** Floor sheet in the atlas (chunk 5b: infinite tiled floor). */
+  floor: string;
+}
+
+/** Shared elite rules. Bosses use 0.3 stun / 0.5 slow (see sim). */
+export const ELITE_RULES = {
+  stunMul: 0.4, // stun lasts 40%
+  slowMul: 0.6, // chill lasts 60%, freeze becomes a chill
+  knockbackMul: 0.25,
+  gold: 15, // Gold found on kill
+  talentCluster: 3, // Talent Essence on kill
+  chestGrabRadius: 26,
+  bannerSeconds: 2.6,
+};
+
+export const AFFIXES: Record<AffixId, AffixDef> = {
+  hasted: { id: 'hasted', name: 'Hasted', desc: 'Moves 45% faster.', color: '#f2d06b', speedMul: 1.45 },
+  molten: {
+    id: 'molten', name: 'Molten', desc: 'Erupts in fire around itself.', color: '#ff7a2e',
+    burst: { cooldown: 3.4, telegraph: 0.9, radius: 78, damage: 14 },
+  },
+  juggernaut: {
+    id: 'juggernaut', name: 'Juggernaut', desc: '+80% HP, unstoppable, shrugs off CC.', color: '#9aa7b8',
+    hpMul: 1.8, ccMul: 0.5, unstoppable: true,
+  },
+  vampiric: { id: 'vampiric', name: 'Vampiric', desc: 'Heals 8% max HP when it hits you.', color: '#c2304a', lifesteal: 0.08, damageMul: 1.15 },
+};
+
+export const ACTS: Record<ActId, ActDefinition> = {
+  prison: {
+    id: 'prison',
+    index: 1,
+    name: 'The Prison',
+    duration: 600,
+    floor: 'floor',
+    // a wave shift every 2:30
+    waves: [
+      { from: 0, name: 'The Cells', spawnMul: 1, mix: { thrall: 85, stalker: 15 } },
+      { from: 150, name: 'The Yard', spawnMul: 1.05, mix: { thrall: 62, stalker: 28, hexer: 10 } },
+      { from: 300, name: 'The Pits', spawnMul: 1.1, mix: { thrall: 52, stalker: 32, hexer: 16 } },
+      { from: 450, name: 'The Deep Block', spawnMul: 1.15, mix: { thrall: 45, stalker: 35, hexer: 20 } },
+    ],
+    timeline: [
+      { at: 150, type: 'elite', elite: 'jailerKrag' },
+      { at: 300, type: 'elite', elite: 'vexIronBound' },
+      { at: 450, type: 'elite', elite: 'pyreKeeperVane' },
+      { at: 600, type: 'boss', boss: 'warden' },
+      // chunk 6 adds e.g. { at: 200, type: 'random', kind: 'mimic', chance: 0.5 }
+    ],
+    elites: {
+      jailerKrag: { id: 'jailerKrag', name: 'Jailer Krag', base: 'thrall', hpMul: 22, speedMul: 1.1, damageMul: 2, radiusMul: 1.5, xp: 20, color: '#e0a040' },
+      vexIronBound: { id: 'vexIronBound', name: 'Vex the Iron-Bound', base: 'stalker', hpMul: 40, speedMul: 0.85, damageMul: 2.4, radiusMul: 1.7, xp: 35, color: '#7fb3d5' },
+      pyreKeeperVane: { id: 'pyreKeeperVane', name: 'Pyre-Keeper Vane', base: 'hexer', hpMul: 45, speedMul: 1, damageMul: 2, radiusMul: 1.6, xp: 50, color: '#ff7a2e' },
+    },
+    affixPool: ['hasted', 'molten', 'juggernaut', 'vampiric'],
+  },
+};
+
+/** The wave active at run time `t`. */
+export function waveAt(act: ActDefinition, t: number): WavePhase {
+  let w = act.waves[0];
+  for (const p of act.waves) if (t >= p.from) w = p;
+  return w;
+}

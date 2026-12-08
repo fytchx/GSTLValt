@@ -54,7 +54,7 @@ export const SurvivorsGame: React.FC = () => {
       let rewards: RunRewards = { gold: 0, talentEssence: 0, items: [] };
       update((s) => {
         rewards = runRewards(
-          { time: sim.stats.time, level: sim.level, kills: sim.stats.kills, won: sim.state === 'won', goldFound: sim.goldFound, classId: sim.cls.id },
+          { time: sim.stats.time, level: sim.level, kills: sim.stats.kills, won: sim.state === 'won', goldFound: sim.goldFound, classId: sim.cls.id, chests: sim.chestsFound, talentFound: sim.talentFound },
           Math.random,
           () => itemId(s),
         );
