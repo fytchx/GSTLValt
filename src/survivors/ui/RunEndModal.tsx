@@ -7,7 +7,9 @@ import { CurrencyIcon, HeaderPlaque, OrnateDivider, OrnatePanel, UiGlyph } from 
 
 const SLOT_ICONS: Record<GearSlot, string> = {
   weapon: 'slot_sword',
+  helm: 'slot_helm',
   armor: 'slot_chest',
+  boots: 'winged_boot',
   relic: 'slot_amulet',
   ring: 'slot_ring',
 };

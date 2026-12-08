@@ -23,6 +23,8 @@ export interface AbilityDef {
   shared?: boolean;
   name: string;
   kind: AbilityKind;
+  /** 'attack' scales with Attack Speed; 'spell' scales with Haste. */
+  speedType: 'attack' | 'spell';
   color: string;
   glyph: string;
   cooldown: number;
@@ -60,37 +62,37 @@ export const MAX_ABILITIES = 4;
 export const ABILITIES: Record<string, AbilityDef> = {
   // ------------------------------------------------------------- Warrior
   heroicStrike: {
-    id: 'heroicStrike', name: 'Heroic Strike', kind: 'strike', color: '#ffd147', glyph: 'HS',
+    id: 'heroicStrike', speedType: 'attack', name: 'Heroic Strike', kind: 'strike', color: '#ffd147', glyph: 'HS',
     cooldown: 0.85, damage: 32, range: 84, arc: 0.55, radius: 40,
     description: 'Heavy smash on the nearest foe with a small splash.',
     levelText: ['+30% damage', 'Strikes 15% faster', '+30% damage, longer reach', 'Strikes 20% faster'],
   },
   cleave: {
-    id: 'cleave', name: 'Cleave', kind: 'cone', color: '#d9dbe6', glyph: 'CL',
+    id: 'cleave', speedType: 'attack', name: 'Cleave', kind: 'cone', color: '#d9dbe6', glyph: 'CL',
     cooldown: 1.6, damage: 22, range: 100, arc: 1.05,
     description: 'Wide arc that hits and knocks back everything in front.',
     levelText: ['+30% damage', 'Wider, longer arc', 'Cleaves 20% faster', '+35% damage, wider arc'],
   },
   thunderClap: {
-    id: 'thunderClap', name: 'Thunder Clap', kind: 'nova', color: '#73ccff', glyph: 'TC',
+    id: 'thunderClap', speedType: 'spell', name: 'Thunder Clap', kind: 'nova', color: '#73ccff', glyph: 'TC',
     cooldown: 3.4, damage: 16, range: 112, duration: 1.6,
     description: 'Shockwave around you that damages and slows.',
     levelText: ['+25% radius', '+30% damage', 'Claps 15% faster, stuns briefly', '+25% radius, +30% damage'],
   },
   throwingAxe: {
-    id: 'throwingAxe', name: 'Throwing Axes', kind: 'axe', color: '#d99947', glyph: 'TA',
+    id: 'throwingAxe', speedType: 'attack', name: 'Throwing Axes', kind: 'axe', color: '#d99947', glyph: 'TA',
     cooldown: 1.8, damage: 16, range: 420, count: 1, pierce: 1,
     description: 'Hurls a piercing axe at the nearest foe.',
     levelText: ['+1 axe', '+25% damage', '+1 axe, +1 pierce', 'Throws 15% faster'],
   },
   battleShout: {
-    id: 'battleShout', name: 'Battle Shout', kind: 'shout', color: '#e0a040', glyph: 'BS',
+    id: 'battleShout', speedType: 'spell', name: 'Battle Shout', kind: 'shout', color: '#e0a040', glyph: 'BS',
     cooldown: 7, damage: 12, range: 130, duration: 4,
     description: 'Warcry pulse: damages and weakens nearby foes, +25% Haste and +15% damage for 4s.',
     levelText: ['+25% radius', 'Buff lasts 40% longer', 'Shouts 20% faster', '+50% damage, +25% radius'],
   },
   rend: {
-    id: 'rend', name: 'Rend', kind: 'cone', color: '#c0392b', glyph: 'RD',
+    id: 'rend', speedType: 'attack', name: 'Rend', kind: 'cone', color: '#c0392b', glyph: 'RD',
     cooldown: 2.6, damage: 10, range: 115, arc: 0.7, duration: 4,
     description: 'Blood wave that stacks Bleed (up to 5) on everything it hits.',
     levelText: ['+30% damage', 'Wider wave', 'Bleeds last 50% longer', 'Rends 20% faster'],
@@ -98,37 +100,37 @@ export const ABILITIES: Record<string, AbilityDef> = {
 
   // ------------------------------------------------------------- Mage
   fireball: {
-    id: 'fireball', name: 'Fireball', kind: 'fireball', color: '#f27a2e', glyph: 'FB',
+    id: 'fireball', speedType: 'spell', name: 'Fireball', kind: 'fireball', color: '#f27a2e', glyph: 'FB',
     cooldown: 1.3, damage: 22, range: 330, radius: 52, duration: 3, count: 1,
     description: 'Blazing bolt that explodes on impact and sets foes Burning.',
     levelText: ['+25% damage', 'Bigger explosion', '+1 fireball', 'Casts 20% faster'],
   },
   frostNova: {
-    id: 'frostNova', name: 'Frost Nova', kind: 'nova', color: '#9fdcff', glyph: 'FN',
+    id: 'frostNova', speedType: 'spell', name: 'Frost Nova', kind: 'nova', color: '#9fdcff', glyph: 'FN',
     cooldown: 3.2, damage: 16, range: 120, duration: 2,
     description: 'Frost burst around you that damages and Chills.',
     levelText: ['+25% radius', '+30% damage', 'Freezes foes briefly', 'Novas 20% faster'],
   },
   arcaneOrb: {
-    id: 'arcaneOrb', name: 'Arcane Orb', kind: 'orb', color: '#b37dff', glyph: 'AO',
+    id: 'arcaneOrb', speedType: 'spell', name: 'Arcane Orb', kind: 'orb', color: '#b37dff', glyph: 'AO',
     cooldown: 3.0, damage: 8, range: 90, radius: 70, duration: 4, count: 1,
     description: 'Slow orb that drifts through packs, zapping foes around it.',
     levelText: ['+30% zap damage', 'Bigger zap radius', '+1 orb', 'Orbs last 40% longer'],
   },
   chainLightning: {
-    id: 'chainLightning', name: 'Chain Lightning', kind: 'chain', color: '#cfe8ff', glyph: 'CH',
+    id: 'chainLightning', speedType: 'spell', name: 'Chain Lightning', kind: 'chain', color: '#cfe8ff', glyph: 'CH',
     cooldown: 2.2, damage: 20, range: 260, radius: 120, count: 3,
     description: 'Bolt that jumps between up to 3 foes.',
     levelText: ['+1 jump', '+25% damage', '+1 jump, longer jumps', '+1 jump, casts 15% faster'],
   },
   pyreTrail: {
-    id: 'pyreTrail', name: 'Pyre Trail', kind: 'trail', color: '#ff8a3d', glyph: 'PT',
+    id: 'pyreTrail', speedType: 'spell', name: 'Pyre Trail', kind: 'trail', color: '#ff8a3d', glyph: 'PT',
     cooldown: 0.3, damage: 12, range: 0, radius: 32, duration: 2.5,
     description: 'Leave burning ground as you move that scorches and slows pursuers.',
     levelText: ['+30% damage', 'Bigger flames', 'Flames last 40% longer', '+30% damage'],
   },
   iceLance: {
-    id: 'iceLance', name: 'Ice Lance', kind: 'lance', color: '#bfefff', glyph: 'IL',
+    id: 'iceLance', speedType: 'attack', name: 'Ice Lance', kind: 'lance', color: '#bfefff', glyph: 'IL',
     cooldown: 1.0, damage: 18, range: 540, pierce: 2, count: 1,
     description: 'Fast piercing shard. Always crits Chilled or Frozen foes.',
     levelText: ['+25% damage', '+2 pierce', '+1 lance', 'Casts 20% faster'],
@@ -136,25 +138,25 @@ export const ABILITIES: Record<string, AbilityDef> = {
 
   // ------------------------------------------------------------- Shared Vault Abilities
   boneVolley: {
-    id: 'boneVolley', name: 'Bone Volley', kind: 'volley', shared: true, color: '#d8cfb8', glyph: 'BV',
+    id: 'boneVolley', speedType: 'attack', name: 'Bone Volley', kind: 'volley', shared: true, color: '#d8cfb8', glyph: 'BV',
     cooldown: 1.9, damage: 13, range: 360, count: 3, pierce: 1,
     description: 'Fires a fan of piercing bone splinters toward the nearest pack.',
     levelText: ['+2 shards', '+25% damage', '+1 pierce', 'Fires 20% faster'],
   },
   ironAegis: {
-    id: 'ironAegis', name: 'Iron Aegis', kind: 'aegis', shared: true, color: '#a8b5c8', glyph: 'IA',
+    id: 'ironAegis', speedType: 'spell', name: 'Iron Aegis', kind: 'aegis', shared: true, color: '#a8b5c8', glyph: 'IA',
     cooldown: 3.6, damage: 14, range: 96,
     description: 'Iron ward pulse that damages and knocks back nearby enemies.',
     levelText: ['+25% radius', '+30% damage', 'Pulses 20% faster', '+30% damage, +20% radius'],
   },
   bloodLeech: {
-    id: 'bloodLeech', name: 'Blood Leech', kind: 'leech', shared: true, color: '#cf3f4a', glyph: 'BL',
+    id: 'bloodLeech', speedType: 'spell', name: 'Blood Leech', kind: 'leech', shared: true, color: '#cf3f4a', glyph: 'BL',
     cooldown: 4.5, damage: 15, range: 110, radius: 2,
     description: 'Crimson pulse that drains foes and restores 2 HP per target hit (cap 14).',
     levelText: ['+25% radius', '+30% damage', '+1 HP drained per foe', 'Drains 20% faster'],
   },
   leySnare: {
-    id: 'leySnare', name: 'Ley-Snare', kind: 'snare', shared: true, color: '#8f7cff', glyph: 'LS',
+    id: 'leySnare', speedType: 'spell', name: 'Ley-Snare', kind: 'snare', shared: true, color: '#8f7cff', glyph: 'LS',
     cooldown: 5.0, damage: 10, range: 210, radius: 75, duration: 3.0,
     description: 'Drops a gravity sigil that pulls foes inward and slows them.',
     levelText: ['+25% radius', 'Lasts 40% longer', '+35% damage', 'Casts 20% faster'],

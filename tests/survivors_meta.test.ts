@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   CLASSES,
+  CORE_STATS,
   ENHANCERS,
   ENHANCE_COST,
   GEAR_SLOTS,
@@ -51,7 +52,7 @@ runTest('exact stat count per rarity (1/2/3/4/5), distinct stats, enhancer only 
         assert.equal(new Set(it.stats.map((s) => s.stat)).size, it.stats.length, 'distinct');
         assert.equal(!!it.enhancer, rarity === 'legendary');
         for (const s of it.stats) assert.ok(s.value > 0);
-        if (RARITIES.indexOf(rarity) < 2) for (const s of it.stats) assert.ok(['haste', 'mastery', 'crit', 'defense'].includes(s.stat), 'secondary stats only Rare+');
+        if (RARITIES.indexOf(rarity) < 2) for (const s of it.stats) assert.ok(CORE_STATS.includes(s.stat), 'secondary stats only Rare+');
       }
     }
   }
@@ -130,7 +131,7 @@ runTest('statCalc aggregates class base + gear (with +) + Skill Tree', () => {
 
 runTest('Haste really shortens cooldowns in the sim', () => {
   const count = (haste: number) => {
-    const sim = new SurvivorsSim({ classId: 'warrior', seed: 1, bonuses: [{ haste }] });
+    const sim = new SurvivorsSim({ classId: 'mage', seed: 1, bonuses: [{ haste }] });
     // no wave spawns: only the 8 dummies, so a level-up can't pause one run
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (sim as any).act = { ...sim.act, waves: [{ from: 0, name: 'test', spawnMul: 0, mix: { thrall: 1 } }] };
@@ -249,7 +250,7 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   const back = loadSave(store);
   assert.equal(back.gold, 321);
   assert.equal(back.talents.mage.might, 2);
-  assert.equal(equippedItems(back, 'mage')[3]?.id, 'g1');
+  assert.equal(equippedItems(back, 'mage')[GEAR_SLOTS.indexOf('ring')]?.id, 'g1');
   assert.equal(back.equipped.warrior.weapon, null);
   store.setItem(SAVE_KEY, '{not json');
   assert.equal(loadSave(store).gold, 0);

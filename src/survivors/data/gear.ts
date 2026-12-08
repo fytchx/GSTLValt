@@ -3,9 +3,9 @@
 
 import type { ClassId } from './classes';
 
-export type GearSlot = 'weapon' | 'armor' | 'relic' | 'ring';
-export const GEAR_SLOTS: GearSlot[] = ['weapon', 'armor', 'relic', 'ring'];
-export const SLOT_NAMES: Record<GearSlot, string> = { weapon: 'Weapon', armor: 'Armor', relic: 'Relic', ring: 'Ring' };
+export type GearSlot = 'weapon' | 'helm' | 'armor' | 'boots' | 'relic' | 'ring';
+export const GEAR_SLOTS: GearSlot[] = ['weapon', 'helm', 'armor', 'boots', 'relic', 'ring'];
+export const SLOT_NAMES: Record<GearSlot, string> = { weapon: 'Weapon', helm: 'Helm', armor: 'Armor', boots: 'Boots', relic: 'Relic', ring: 'Ring' };
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -34,10 +34,10 @@ export const RARITY: Record<Rarity, RarityDef> = {
 };
 
 /** Stats gear can roll. The first four are the core stats. */
-export type GearStat = 'haste' | 'mastery' | 'crit' | 'defense' | 'maxHp' | 'moveSpeed' | 'pull';
-export const CORE_STATS: GearStat[] = ['haste', 'mastery', 'crit', 'defense'];
+export type GearStat = 'haste' | 'attackSpeed' | 'mastery' | 'crit' | 'defense' | 'maxHp' | 'moveSpeed' | 'multicast' | 'pull';
+export const CORE_STATS: GearStat[] = ['haste', 'attackSpeed', 'mastery', 'crit', 'defense'];
 /** Secondary stats only roll on Rare and better. */
-export const SECONDARY_STATS: GearStat[] = ['maxHp', 'moveSpeed', 'pull'];
+export const SECONDARY_STATS: GearStat[] = ['maxHp', 'moveSpeed', 'multicast', 'pull'];
 
 export interface GearStatDef {
   id: GearStat;
@@ -50,25 +50,31 @@ export interface GearStatDef {
 
 export const GEAR_STATS: Record<GearStat, GearStatDef> = {
   haste: { id: 'haste', name: 'Haste', min: 0.02, max: 0.04, percent: true },
+  attackSpeed: { id: 'attackSpeed', name: 'Attack Speed', min: 0.02, max: 0.045, percent: true },
   mastery: { id: 'mastery', name: 'Mastery', min: 0.03, max: 0.05, percent: true },
   crit: { id: 'crit', name: 'Crit', min: 0.015, max: 0.03, percent: true },
   defense: { id: 'defense', name: 'Defense', min: 0.015, max: 0.03, percent: true },
   maxHp: { id: 'maxHp', name: 'Max HP', min: 8, max: 16, percent: false },
   moveSpeed: { id: 'moveSpeed', name: 'Move Speed', min: 0.015, max: 0.03, percent: true },
+  multicast: { id: 'multicast', name: 'Multi-Cast', min: 0.02, max: 0.05, percent: true },
   pull: { id: 'pull', name: 'Essence Pull', min: 0.06, max: 0.12, percent: true },
 };
 
 /** Each slot's guaranteed first stat comes from its theme. */
 export const SLOT_THEME: Record<GearSlot, GearStat[]> = {
-  weapon: ['crit', 'mastery'],
+  weapon: ['attackSpeed', 'crit', 'mastery'],
+  helm: ['defense', 'haste', 'maxHp'],
   armor: ['defense', 'maxHp'],
-  relic: ['mastery', 'haste'],
-  ring: ['haste', 'crit'],
+  boots: ['moveSpeed', 'attackSpeed', 'haste'],
+  relic: ['mastery', 'haste', 'multicast'],
+  ring: ['haste', 'crit', 'multicast'],
 };
 
 export const SLOT_ITEM_NAMES: Record<GearSlot, string[]> = {
   weapon: ['Warden-Breaker', 'Chainsplitter', 'Ley-Edge', 'Cell Cleaver', 'Ashen Rod', 'Ember Staff'],
+  helm: ['Iron Visor', 'Cage Bascinet', 'Ash Cowl', 'Ley-Crown', 'Gaoler Greathelm'],
   armor: ['Gaoler Plate', 'Ironbound Hauberk', 'Vaultweave Robe', 'Ashcloth Mantle', 'Thrall-Hide Vest'],
+  boots: ['Shackle Greaves', 'Pit-Runner Boots', 'Ley-Striders', 'Iron Sabatons', 'Cinder Treads'],
   relic: ['Ley Shard', 'Shackle Idol', 'Dread Lantern', 'Vault Sigil', 'Ember Phylactery'],
   ring: ['Band of the Pit', 'Turnkey Loop', 'Ley-Ring', 'Ember Signet', 'Frostbound Ring'],
 };

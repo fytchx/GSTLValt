@@ -18,7 +18,7 @@ export const LevelUpModal: React.FC<Props> = ({ level, choices, rerolls, onPick,
       <HeaderPlaque>
         <h2 className="sv-plaque-h2">Level {level}</h2>
       </HeaderPlaque>
-      <p className="sv-modal-sub">Choose an ability or upgrade</p>
+      <p className="sv-modal-sub">{choices[0]?.type === 'stat' ? 'Choose a stat blessing' : 'Choose an ability or upgrade'}</p>
 
       <div className="sv-choice-list">
         {choices.map((c, i) => (
@@ -34,7 +34,7 @@ export const LevelUpModal: React.FC<Props> = ({ level, choices, rerolls, onPick,
             <span className="sv-card-body">
               <span className="sv-card-name">
                 <span>{c.name}</span>
-                <em>{c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
+                <em>{c.type === 'stat' && c.rarity ? c.rarity.toUpperCase() : c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
               </span>
               <span className="sv-card-text">{c.text}</span>
               {c.completesSynergy ? (

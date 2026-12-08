@@ -41,7 +41,7 @@ export interface SaveData {
 }
 
 function emptyEquipped(): Equipped {
-  return { weapon: null, armor: null, relic: null, ring: null };
+  return { weapon: null, helm: null, armor: null, boots: null, relic: null, ring: null };
 }
 
 export function newSave(): SaveData {

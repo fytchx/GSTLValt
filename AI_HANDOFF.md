@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 8 (The Blood Altar, hidden class progression, shared Vault abilities & Gear Reforge), 2026-12-08.
+every chunk. Last update: chunk 9 (Alternating 1-ability/3-stat level-ups, Attack Speed vs Haste, Multi-Cast, 6 gear slots), 2026-12-08.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like

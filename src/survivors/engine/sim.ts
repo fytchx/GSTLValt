@@ -23,6 +23,7 @@ import {
   MAX_PASSIVE_LEVEL,
   MOVEMENT,
   PASSIVES,
+  RARITY,
   RUN,
   SHARED_ABILITIES,
   SYNERGIES,
@@ -226,8 +227,12 @@ export interface OwnedAbility {
   rankBonus: boolean;
 }
 
+export type StatRollRarity = 'common' | 'rare' | 'epic' | 'legendary';
+
 export interface Choice {
-  type: 'unlock' | 'upgrade' | 'passive' | 'heal';
+  type: 'unlock' | 'upgrade' | 'passive' | 'stat' | 'heal';
+  rarity?: StatRollRarity;
+  value?: number;
   id: string;
   name: string;
   glyph: string;
@@ -319,6 +324,10 @@ export class SurvivorsSim {
   speedMul = 1;
   magnetMul = 1;
   damageMul = 1;
+  critBonus = 0;
+  hasteBonus = 0;
+  attackSpeedBonus = 0;
+  multicastBonus = 0;
   hurtFlash = 0;
   dashCd = 0;
   dashTime = 0;
@@ -466,7 +475,19 @@ export class SurvivorsSim {
   }
 
   get haste(): number {
-    return this.base.haste + (this.shoutBuff > 0 ? 0.25 : 0);
+    return this.base.haste + this.hasteBonus + (this.shoutBuff > 0 ? 0.25 : 0);
+  }
+
+  get attackSpeed(): number {
+    return this.base.attackSpeed + this.attackSpeedBonus + (this.shoutBuff > 0 ? 0.25 : 0);
+  }
+
+  get multicast(): number {
+    return Math.min(0.85, this.base.multicast + this.multicastBonus);
+  }
+
+  get critChance(): number {
+    return Math.min(1, this.base.crit + this.critBonus);
   }
 
   get mastery(): number {
@@ -518,48 +539,104 @@ export class SurvivorsSim {
     return undefined;
   }
 
+  private rollStatRarity(): StatRollRarity {
+    const r = this.rand();
+    if (r < 0.52) return 'common';
+    if (r < 0.82) return 'rare';
+    if (r < 0.95) return 'epic';
+    return 'legendary';
+  }
+
+  private buildStatChoices(): Choice[] {
+    const defs: {
+      id: string; name: string; glyph: string;
+      vals: Record<StatRollRarity, number>;
+      fmt: (v: number) => string;
+    }[] = [
+      { id: 'crit', name: 'Crit Chance', glyph: 'CR', vals: { common: 0.03, rare: 0.05, epic: 0.08, legendary: 0.12 }, fmt: (v) => `+${Math.round(v * 100)}% Critical Strike chance` },
+      { id: 'haste', name: 'Haste', glyph: 'HS', vals: { common: 0.04, rare: 0.07, epic: 0.11, legendary: 0.16 }, fmt: (v) => `+${Math.round(v * 100)}% Haste (faster spells & auras)` },
+      { id: 'attackSpeed', name: 'Attack Speed', glyph: 'AS', vals: { common: 0.05, rare: 0.08, epic: 0.13, legendary: 0.18 }, fmt: (v) => `+${Math.round(v * 100)}% Attack Speed (faster strikes & shots)` },
+      { id: 'moveSpeed', name: 'Move Speed', glyph: 'MS', vals: { common: 0.04, rare: 0.07, epic: 0.11, legendary: 0.15 }, fmt: (v) => `+${Math.round(v * 100)}% Movement Speed` },
+      { id: 'maxHp', name: 'Vitality', glyph: 'HP', vals: { common: 15, rare: 25, epic: 40, legendary: 65 }, fmt: (v) => `+${v} Max HP (and heal ${v})` },
+      { id: 'damage', name: 'Might', glyph: 'DM', vals: { common: 0.05, rare: 0.09, epic: 0.14, legendary: 0.2 }, fmt: (v) => `+${Math.round(v * 100)}% All Damage` },
+      { id: 'multicast', name: 'Multi-Cast', glyph: 'MC', vals: { common: 0.06, rare: 0.1, epic: 0.16, legendary: 0.24 }, fmt: (v) => `+${Math.round(v * 100)}% Multi-Cast chance` },
+    ];
+    for (let i = defs.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rand() * (i + 1));
+      const t = defs[i];
+      defs[i] = defs[j];
+      defs[j] = t;
+    }
+    return defs.slice(0, 3).map((d) => {
+      const rarity = this.rollStatRarity();
+      const value = d.vals[rarity];
+      return {
+        type: 'stat',
+        id: d.id,
+        name: d.name,
+        glyph: d.glyph,
+        color: RARITY[rarity].color,
+        level: 0,
+        rarity,
+        value,
+        text: d.fmt(value),
+      };
+    });
+  }
+
   buildChoices(): Choice[] {
-    const pool: Choice[] = [];
+    // Lv 2 (1st level-up), Lv 6, Lv 10... = class-weighted ability draft;
+    // the 3 levels between = rarity-rolled stat choices.
+    const draftLevel = this.level - this.pendingLevels + 1;
+    if (draftLevel % 4 !== 2) {
+      return this.buildStatChoices();
+    }
+    const weighted: Choice[] = [];
     const ownedIds = new Set(this.abilities.map((a) => a.def.id));
+    const pushWeighted = (c: Choice, w: number) => {
+      for (let i = 0; i < w; i++) weighted.push(c);
+    };
     for (const a of this.abilities) {
       if (a.level >= MAX_ABILITY_LEVEL) continue;
       const to = a.level + 1;
-      pool.push({
+      const c: Choice = {
         type: 'upgrade', id: a.def.id, name: a.def.name, glyph: a.def.glyph, color: a.def.color, level: to,
         text: a.def.levelText[to - 2] ?? 'Stronger',
         completesSynergy: this.wouldComplete(a.def.id, to),
         synergyHint: this.hintFor(a.def.id),
-      });
+      };
+      pushWeighted(c, a.def.shared ? 1 : 3);
     }
     if (this.abilities.length < MAX_ABILITIES) {
       for (const id of this.draftPool()) {
         if (ownedIds.has(id)) continue;
         const d = ABILITIES[id];
-        pool.push({ type: 'unlock', id, name: d.name, glyph: d.glyph, color: d.color, level: 1, text: d.description, synergyHint: this.hintFor(id) });
+        const c: Choice = { type: 'unlock', id, name: d.name, glyph: d.glyph, color: d.color, level: 1, text: d.description, synergyHint: this.hintFor(id) };
+        pushWeighted(c, d.shared ? 1 : 3);
       }
     }
-    for (const id of Object.keys(PASSIVES)) {
-      const lv = this.passives[id] ?? 0;
-      if (lv >= MAX_PASSIVE_LEVEL) continue;
-      const p = PASSIVES[id];
-      pool.push({ type: 'passive', id, name: p.name, glyph: p.glyph, color: p.color, level: lv + 1, text: p.description });
-    }
-    for (let i = pool.length - 1; i > 0; i--) {
+    if (weighted.length === 0) return this.buildStatChoices();
+    for (let i = weighted.length - 1; i > 0; i--) {
       const j = Math.floor(this.rand() * (i + 1));
-      const t = pool[i];
-      pool[i] = pool[j];
-      pool[j] = t;
+      const t = weighted[i];
+      weighted[i] = weighted[j];
+      weighted[j] = t;
     }
-    // A synergy-completing pick is always offered when one exists.
-    const syn = pool.findIndex((c) => c.completesSynergy);
-    if (syn > 2) {
-      const t = pool[0];
-      pool[0] = pool[syn];
-      pool[syn] = t;
+    const picked: Choice[] = [];
+    const seen = new Set<string>();
+    const syn = weighted.find((c) => c.completesSynergy);
+    if (syn) {
+      picked.push(syn);
+      seen.add(syn.id);
     }
-    const out = pool.slice(0, 3);
-    if (out.length === 0) out.push({ type: 'heal', id: 'heal', name: 'Second Wind', glyph: '+', color: '#5cd675', level: 0, text: 'Heal 40 health.' });
-    return out;
+    for (const c of weighted) {
+      if (picked.length >= 3) break;
+      if (seen.has(c.id)) continue;
+      seen.add(c.id);
+      picked.push(c);
+    }
+    if (picked.length === 0) picked.push({ type: 'heal', id: 'heal', name: 'Second Wind', glyph: '+', color: '#5cd675', level: 0, text: 'Heal 40 health.' });
+    return picked;
   }
 
   /** Spend a reroll token to redraw the current level-up cards. */
@@ -590,6 +667,17 @@ export class SurvivorsSim {
       } else if (c.id === 'swiftness') this.speedMul = 1 + 0.08 * lv;
       else if (c.id === 'greed') this.magnetMul = 1 + 0.35 * lv;
       else if (c.id === 'fury') this.damageMul = 1 + 0.1 * lv;
+    } else if (c.type === 'stat') {
+      const v = c.value ?? 0;
+      if (c.id === 'crit') this.critBonus += v;
+      else if (c.id === 'haste') this.hasteBonus += v;
+      else if (c.id === 'attackSpeed') this.attackSpeedBonus += v;
+      else if (c.id === 'moveSpeed') this.speedMul += v;
+      else if (c.id === 'maxHp') {
+        this.maxHp += v;
+        this.hp = Math.min(this.maxHp, this.hp + v);
+      } else if (c.id === 'damage') this.damageMul += v;
+      else if (c.id === 'multicast') this.multicastBonus += v;
     } else if (c.type === 'heal') this.hp = Math.min(this.maxHp, this.hp + 40);
     this.checkSynergies();
     this.pendingLevels--;
@@ -762,9 +850,10 @@ export class SurvivorsSim {
    */
   hurtEnemy(e: Enemy, dmg: number, synergy = false, forceCrit = false, showText = true): void {
     if (!e.alive) return;
-    const crit = forceCrit || this.rand() < this.base.crit;
+    const cc = this.critChance;
+    const crit = forceCrit || this.rand() < cc;
     let amount = dmg * this.damageMul * this.base.damageMul * (this.shoutBuff > 0 ? 1.15 : 1);
-    if (crit) amount *= RUN.critMultiplier + Math.max(0, this.base.crit - 0.5);
+    if (crit) amount *= RUN.critMultiplier + Math.max(0, cc - 0.5);
     if (synergy) amount *= (1 + this.base.mastery) * this.base.synergyMul;
     if (e.armorBreak > 0) amount *= 1.25;
     e.hp -= amount;
@@ -1481,14 +1570,19 @@ export class SurvivorsSim {
       }
     }
 
-    // --- auto-cast (Haste shortens every cooldown)
+    // --- auto-cast (Attack Speed drives weapon/strike skills; Haste drives spells)
     const hasteMul = 1 + this.haste;
+    const atkMul = 1 + this.attackSpeed;
     for (const a of this.abilities) {
-      a.cd -= dt * hasteMul;
+      a.cd -= dt * (a.def.speedType === 'attack' ? atkMul : hasteMul);
       if (a.cd <= 0) {
         if (this.cast(a)) {
           a.cd = a.cooldown;
           this.castFlash = 0.18;
+          // Multi-Cast: chance to fire a bonus cast immediately
+          if (a.def.kind !== 'trail' && this.multicast > 0 && this.rand() < this.multicast) {
+            this.cast(a);
+          }
           // Ley-Conduit: every 4th cast fires again at 70%
           if (this.enhancers.has('leyConduit') && a.def.kind !== 'trail' && ++this.castCount % 4 === 0) {
             const d0 = a.damage;

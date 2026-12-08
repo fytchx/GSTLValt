@@ -10,6 +10,8 @@ import type { GearItem } from './lootAndCraft';
 /** Additive bonuses. Percent stats are fractions (0.1 = +10%). */
 export interface StatBonus {
   haste: number;
+  attackSpeed: number;
+  multicast: number;
   mastery: number;
   crit: number;
   defense: number;
@@ -24,7 +26,7 @@ export interface StatBonus {
 }
 
 export function emptyBonus(): StatBonus {
-  return { haste: 0, mastery: 0, crit: 0, defense: 0, maxHp: 0, moveSpeed: 0, pull: 0, damage: 0, dashCooldown: 0, dashRange: 0, synergyDamage: 0, rerolls: 0 };
+  return { haste: 0, attackSpeed: 0, multicast: 0, mastery: 0, crit: 0, defense: 0, maxHp: 0, moveSpeed: 0, pull: 0, damage: 0, dashCooldown: 0, dashRange: 0, synergyDamage: 0, rerolls: 0 };
 }
 
 export function addBonus(a: StatBonus, b: Partial<StatBonus>): StatBonus {
@@ -39,6 +41,8 @@ export interface RunStats {
   defense: number; // 0..0.75
   speed: number;
   haste: number;
+  attackSpeed: number;
+  multicast: number;
   mastery: number;
   crit: number;
   damageMul: number;
@@ -57,6 +61,8 @@ export function computeRunStats(cls: ClassDef, ...bonuses: Partial<StatBonus>[])
     defense: Math.min(0.75, cls.defense + b.defense),
     speed: cls.speed * (1 + b.moveSpeed),
     haste: b.haste,
+    attackSpeed: b.attackSpeed,
+    multicast: Math.min(0.75, b.multicast),
     mastery: b.mastery,
     crit: Math.min(1, RUN.baseCrit + b.crit),
     damageMul: 1 + b.damage,

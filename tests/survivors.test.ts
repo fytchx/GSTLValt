@@ -148,17 +148,43 @@ runTest('max 4 abilities, Lv5 cap', () => {
   for (const a of sim.abilities) assert.ok(a.level <= MAX_ABILITY_LEVEL);
 });
 
-runTest('draft flags and always offers a synergy-completing pick', () => {
+runTest('draft flags and always offers a synergy-completing pick on ability levels', () => {
   const sim = new SurvivorsSim({ classId: 'warrior', starters: ['heroicStrike', 'cleave'], seed: 8 });
   sim.setAbilityLevel('heroicStrike', 5);
   sim.setAbilityLevel('cleave', 4);
-  for (let k = 0; k < 10; k++) {
+  for (let k = 0; k < 9; k++) {
     sim.grantLevel();
-    const c = sim.choices.find((x) => x.completesSynergy);
-    assert.ok(c, 'completing pick offered');
-    assert.equal(c!.completesSynergy, 'Sweeping Strikes');
-    sim.choose(sim.choices.findIndex((x) => x !== c));
+    if (sim.level % 4 === 2) {
+      const c = sim.choices.find((x) => x.completesSynergy);
+      assert.ok(c, 'completing pick offered on ability level');
+      assert.equal(c!.completesSynergy, 'Sweeping Strikes');
+      sim.choose(sim.choices.findIndex((x) => x !== c));
+    } else {
+      assert.ok(sim.choices.every((x) => x.type === 'stat' && !!x.rarity), 'stat roll level');
+      sim.choose(0);
+    }
   }
+});
+
+runTest('Attack Speed vs Haste separation and Multi-Cast', () => {
+  // Attack Speed speeds up Heroic Strike (attack) but not Thunder Clap (spell)
+  const a1 = new SurvivorsSim({ seed: 12, classId: 'warrior', starters: ['heroicStrike', 'thunderClap'] });
+  const a2 = new SurvivorsSim({ seed: 12, classId: 'warrior', starters: ['heroicStrike', 'thunderClap'], bonuses: [{ attackSpeed: 1.0 }] });
+  const hs1 = a1.abilities.find((x) => x.def.id === 'heroicStrike')!;
+  const tc1 = a1.abilities.find((x) => x.def.id === 'thunderClap')!;
+  const hs2 = a2.abilities.find((x) => x.def.id === 'heroicStrike')!;
+  const tc2 = a2.abilities.find((x) => x.def.id === 'thunderClap')!;
+  for (let i = 0; i < 15; i++) { a1.step(); a2.step(); }
+  assert.ok(hs2.cd < hs1.cd, 'Attack Speed should shorten Heroic Strike cd');
+  assert.ok(Math.abs(tc2.cd - tc1.cd) < 1e-6, 'Attack Speed should not affect Thunder Clap cd');
+
+  // Haste speeds up Thunder Clap (spell) but not Heroic Strike (attack)
+  const h2 = new SurvivorsSim({ seed: 12, classId: 'warrior', starters: ['heroicStrike', 'thunderClap'], bonuses: [{ haste: 1.0 }] });
+  const hhs = h2.abilities.find((x) => x.def.id === 'heroicStrike')!;
+  const htc = h2.abilities.find((x) => x.def.id === 'thunderClap')!;
+  for (let i = 0; i < 15; i++) h2.step();
+  assert.ok(htc.cd < tc1.cd, 'Haste should shorten Thunder Clap cd');
+  assert.ok(Math.abs(hhs.cd - hs1.cd) < 1e-6, 'Haste should not affect Heroic Strike cd');
 });
 
 // Every synergy: reaches Lv5+Lv5 -> unlocked, and its effect does something
