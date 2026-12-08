@@ -12,3 +12,8 @@ dist-single
 # build + deps
 node_modules/
 dist/
+
+# AI Studio + Python noise
+.aistudio/
+__pycache__/
+*.pyc
