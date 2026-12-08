@@ -62,6 +62,19 @@ export interface Enemy {
   alive: boolean;
 }
 
+/**
+ * Every field set up front, in one order, with number fields holding numbers,
+ * so V8 keeps one hidden class and stores floats unboxed. A bare `{}` grown
+ * to 30 fields made every position write allocate (GC hitches on phones).
+ */
+function newEnemy(): Enemy {
+  return {
+    id: 0, kind: 'thrall', boss: false, x: 0.5, y: 0.5, kx: 0.5, ky: 0.5, hp: 0.5, maxHp: 0.5, radius: 0.5, speed: 0.5,
+    contactCd: 0.5, shotCd: 0.5, chill: 0.5, freeze: 0.5, stun: 0.5, armorBreak: 0.5, burnDps: 0.5, burn: 0.5,
+    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5, alive: false,
+  };
+}
+
 export interface Gem {
   x: number;
   y: number;
@@ -125,6 +138,8 @@ export interface DamageText {
   x: number;
   y: number;
   value: number;
+  /** Pre-built string so drawing allocates nothing. */
+  label: string;
   life: number;
   crit: boolean;
   alive: boolean;
@@ -200,6 +215,8 @@ function rng(seed: number): () => number {
 }
 
 const CELL = 64;
+const GRID_W = Math.ceil(RUN.arenaW / CELL) + 1;
+const GRID_H = Math.ceil(RUN.arenaH / CELL) + 1;
 const GOLD_CHANCE: Partial<Record<EnemyKind, number>> = { thrall: 0.12, stalker: 0.2, hexer: 0.45 };
 
 export class SurvivorsSim {
@@ -234,6 +251,8 @@ export class SurvivorsSim {
   shoutBuff = 0;
   rerolls: number;
   rerollsUsed = 0;
+  /** Seconds left on the player's attack pose (renderer only). */
+  castFlash = 0;
   /** Gold picked up this run (paid out at run end). */
   goldFound = 0;
   readonly enhancers: Set<string>;
@@ -241,6 +260,7 @@ export class SurvivorsSim {
   private castCount = 0;
   private fissureAcc = 0;
   private blasts: number[] = []; // x, y, damage triples (deferred explosions)
+  private blastsSpare: number[] = [];
 
   level = 1;
   xp = 0;
@@ -273,8 +293,8 @@ export class SurvivorsSim {
   warden: Enemy | null = null;
   stats: RunSummary = { kills: 0, damageDealt: 0, time: 0, level: 1 };
 
-  private grid = new Map<number, Enemy[]>();
-  private gridBuckets: Enemy[][] = [];
+  private cells: Enemy[][] = Array.from({ length: GRID_W * GRID_H }, () => [] as Enemy[]);
+  private usedCells = new Int32Array(GRID_W * GRID_H);
   private gridUsed = 0;
   private queryOut: Enemy[] = [];
   private scratch: Enemy[] = [];
@@ -521,13 +541,13 @@ export class SurvivorsSim {
   private pushText(x: number, y: number, value: number, crit: boolean): void {
     if (this.texts.length > 48) return;
     const t = this.textPool.pop() ?? ({} as DamageText);
-    t.x = x + (this.rand() - 0.5) * 10; t.y = y; t.value = Math.round(value); t.life = 0.6; t.crit = crit; t.alive = true;
+    t.x = x + (this.rand() - 0.5) * 10; t.y = y; t.value = Math.round(value); t.label = String(t.value); t.life = 0.6; t.crit = crit; t.alive = true;
     this.texts.push(t);
   }
 
   spawnEnemy(kind: EnemyKind, x: number, y: number): Enemy {
     const def = ENEMIES[kind];
-    const e = this.enemyPool.pop() ?? ({} as Enemy);
+    const e = this.enemyPool.pop() ?? newEnemy();
     const scale = def.boss ? 1 : 1 + RUN.hpScalePerMinute * (this.time / 60);
     e.id = this.nextId++; e.kind = kind; e.boss = !!def.boss; e.x = x; e.y = y; e.kx = 0; e.ky = 0;
     e.maxHp = def.hp * scale; e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed;
@@ -568,17 +588,13 @@ export class SurvivorsSim {
   // ------------------------------------------------------------- spatial
 
   private rebuildGrid(): void {
-    for (let i = 0; i < this.gridUsed; i++) this.gridBuckets[i].length = 0;
+    for (let i = 0; i < this.gridUsed; i++) this.cells[this.usedCells[i]].length = 0;
     this.gridUsed = 0;
-    this.grid.clear();
     for (const e of this.enemies) {
-      const key = ((e.x / CELL) | 0) * 1024 + ((e.y / CELL) | 0);
-      let b = this.grid.get(key);
-      if (!b) {
-        b = this.gridBuckets[this.gridUsed] ?? (this.gridBuckets[this.gridUsed] = []);
-        this.gridUsed++;
-        this.grid.set(key, b);
-      }
+      const cx = Math.min(GRID_W - 1, Math.max(0, (e.x / CELL) | 0));
+      const cy = Math.min(GRID_H - 1, Math.max(0, (e.y / CELL) | 0));
+      const b = this.cells[cx * GRID_H + cy];
+      if (b.length === 0) this.usedCells[this.gridUsed++] = cx * GRID_H + cy;
       b.push(e);
     }
   }
@@ -589,14 +605,14 @@ export class SurvivorsSim {
     out.length = 0;
     const pad = r + 40;
     const x0 = Math.max(0, ((x - pad) / CELL) | 0);
-    const x1 = ((x + pad) / CELL) | 0;
+    const x1 = Math.min(GRID_W - 1, ((x + pad) / CELL) | 0);
     const y0 = Math.max(0, ((y - pad) / CELL) | 0);
-    const y1 = ((y + pad) / CELL) | 0;
+    const y1 = Math.min(GRID_H - 1, ((y + pad) / CELL) | 0);
     for (let cx = x0; cx <= x1; cx++) {
       for (let cy = y0; cy <= y1; cy++) {
-        const b = this.grid.get(cx * 1024 + cy);
-        if (!b) continue;
-        for (const e of b) {
+        const b = this.cells[cx * GRID_H + cy];
+        for (let i = 0; i < b.length; i++) {
+          const e = b[i];
           if (!e.alive) continue;
           const dx = e.x - x;
           const dy = e.y - y;
@@ -768,7 +784,7 @@ export class SurvivorsSim {
       }
       case 'trail': {
         // Drops a patch only while moving.
-        if (Math.hypot(this.input.mx, this.input.my) < 0.2 && this.dashTime <= 0) return false;
+        if (Math.sqrt(this.input.mx * this.input.mx + this.input.my * this.input.my) < 0.2 && this.dashTime <= 0) return false;
         this.addZone('pyre', this.px, this.py, a.radius, a.damage, a.duration);
         return true;
       }
@@ -885,7 +901,7 @@ export class SurvivorsSim {
     if (this.dashCd > 0 || this.dashTime > 0) return;
     let dx = this.input.mx;
     let dy = this.input.my;
-    const len = Math.hypot(dx, dy);
+    const len = Math.sqrt(dx * dx + dy * dy);
     if (len < 0.2) {
       dx = this.faceX;
       dy = this.faceY;
@@ -992,6 +1008,7 @@ export class SurvivorsSim {
     this.invuln = Math.max(0, this.invuln - dt);
     this.shoutBuff = Math.max(0, this.shoutBuff - dt);
     this.ironCd = Math.max(0, this.ironCd - dt);
+    this.castFlash = Math.max(0, this.castFlash - dt);
     this.hp = Math.min(this.maxHp, this.hp + RUN.regenPerSecond * dt);
 
     // --- player movement
@@ -1003,7 +1020,7 @@ export class SurvivorsSim {
     } else {
       let mx = this.input.mx;
       let my = this.input.my;
-      const len = Math.hypot(mx, my);
+      const len = Math.sqrt(mx * mx + my * my);
       if (len > 1) {
         mx /= len;
         my /= len;
@@ -1024,7 +1041,7 @@ export class SurvivorsSim {
     if (this.dashTime > 0) {
       const hits = this.queryCopy(this.px, this.py, this.move.width * this.base.dashRangeMul);
       if (this.enhancers.has('juggernautsWake')) {
-        this.fissureAcc -= STEP;
+        this.fissureAcc -= dt;
         if (this.fissureAcc <= 0) {
           this.fissureAcc = 0.05;
           this.addZone('fissure', this.px, this.py, 26, 20, 3);
@@ -1045,6 +1062,7 @@ export class SurvivorsSim {
       if (a.cd <= 0) {
         if (this.cast(a)) {
           a.cd = a.cooldown;
+          this.castFlash = 0.18;
           // Ley-Conduit: every 4th cast fires again at 70%
           if (this.enhancers.has('leyConduit') && a.def.kind !== 'trail' && ++this.castCount % 4 === 0) {
             const d0 = a.damage;
@@ -1114,7 +1132,7 @@ export class SurvivorsSim {
       const def = ENEMIES[e.kind];
       const dx = this.px - e.x;
       const dy = this.py - e.y;
-      const dist = Math.hypot(dx, dy) || 1;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
       const nx = dx / dist;
       const ny = dy / dist;
       let speed = e.speed * (e.chill > 0 ? 0.5 : 1);
@@ -1135,18 +1153,34 @@ export class SurvivorsSim {
       // separation
       let sx = 0;
       let sy = 0;
-      const near = this.query(e.x, e.y, e.radius + 4);
-      for (const o of near) {
-        if (o === e) continue;
-        const ox = e.x - o.x;
-        const oy = e.y - o.y;
-        const d2 = ox * ox + oy * oy;
-        const min = e.radius + o.radius;
-        if (d2 > 0.0001 && d2 < min * min) {
-          const d = Math.sqrt(d2);
-          const push = (min - d) / min;
-          sx += (ox / d) * push;
-          sy += (oy / d) * push;
+      // Inlined grid walk: calling query() here passed 3 floats per enemy
+      // per step into a non-inlined call, and each one was boxed (garbage).
+      {
+        const ex = e.x;
+        const ey = e.y;
+        const cx0 = Math.max(0, ((ex - 64) / CELL) | 0);
+        const cx1 = Math.min(GRID_W - 1, ((ex + 64) / CELL) | 0);
+        const cy0 = Math.max(0, ((ey - 64) / CELL) | 0);
+        const cy1 = Math.min(GRID_H - 1, ((ey + 64) / CELL) | 0);
+        const cells = this.cells;
+        for (let cx = cx0; cx <= cx1; cx++) {
+          for (let cy = cy0; cy <= cy1; cy++) {
+            const b = cells[cx * GRID_H + cy];
+            for (let i = 0; i < b.length; i++) {
+              const o = b[i];
+              if (o === e || !o.alive) continue;
+              const ox = ex - o.x;
+              const oy = ey - o.y;
+              const d2 = ox * ox + oy * oy;
+              const min = e.radius + o.radius;
+              if (d2 > 0.0001 && d2 < min * min) {
+                const d = Math.sqrt(d2);
+                const push = (min - d) / min;
+                sx += (ox / d) * push;
+                sy += (oy / d) * push;
+              }
+            }
+          }
         }
       }
       const wantX = nx * dir * speed + sx * 60;
@@ -1310,7 +1344,7 @@ export class SurvivorsSim {
         if (e.boss || e.chill <= 0) continue;
         const dx = s.x - e.x;
         const dy = s.y - e.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
         e.x += (dx / d) * 70 * dt;
         e.y += (dy / d) * 70 * dt;
       }
@@ -1357,8 +1391,10 @@ export class SurvivorsSim {
 
   private flushBlasts(): void {
     if (this.blasts.length === 0) return;
+    // swap buffers instead of allocating a new array
     const list = this.blasts;
-    this.blasts = [];
+    this.blasts = this.blastsSpare;
+    this.blastsSpare = list;
     for (let i = 0; i < list.length; i += 3) {
       const x = list[i];
       const y = list[i + 1];
@@ -1373,6 +1409,7 @@ export class SurvivorsSim {
         this.pushFx('nova', x, y, 0, 0, 90, '#73ccff', 0.3);
       } else this.explode(x, y, 60, v, '#ff8a3d', false);
     }
+    list.length = 0;
   }
 
   private stepGems(dt: number): void {

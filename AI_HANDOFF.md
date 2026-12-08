@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: chunk 4b, 2026-12-07.
+every chunk. Last update: perf + art pass, 2026-12-07.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -61,12 +61,15 @@ not delete it (legacy tests still run).
 
 - **4b:** meta-progression. Gear (4 slots, Common..Legendary with exactly 1-5 stats, secondary stats Rare+ only, 6 Legendary class enhancers all implemented), Armory (equip per class, compare deltas, enhance +1..+5 with Gold+Scrap, salvage, 150-Gold Armory Cache = Uncommon+), Skill Trees (9 nodes, tier gates 3/6 points, refund button), Gold found in runs (thrall 12%, stalker 20%, hexer 45%) + end-of-run payout, Talent Essence (1 per 2 min + level/6 + 5 for Warden), gear drops (1 at 1:00, +1 per 3:00, +2 on a win with a guaranteed Rare+), reroll tokens (60 Gold, max 5) + keystone free reroll. Save key `dreadspire.survivors.save` v1. Runs still start fresh in-run; only Gold, Talent Essence, Scrap, gear, trees and tokens persist.
 
+- **Perf pass (3d6c278):** sim steps by the real frame time in <=1/60 s pieces (no 90/120 Hz judder), camera follow is frame-rate independent, enemy grid is a flat array (no Map), separation walks the grid inline (calling query() boxed 3 floats per enemy per step), no Math.hypot in hot code, HUD bars only write the DOM when they change. ~6x less garbage per step, avg step 0.149 -> 0.085 ms headless.
+- **Art pass:** Zane's Google Flow sheets live in `art/source/*.jpg`. `python3 scripts/art/extract.py && python3 scripts/art/pack.py` keys out the background, cuts frames, sizes them, cleans JPEG noise and writes `src/survivors/canvas/art/atlas.png` + `atlasData.ts` (generated; don't hand-edit). `canvas/atlas.ts` loads it and pre-builds mirrored + white (hit-flash) copies. Renderer uses the atlas when loaded (player walk/attack pose via `sim.castFlash`, enemy walk cycles facing the player, Warden/Hexer attack poses, gem pickups, painted floor tiles darkened so characters pop) and falls back to the old procedural shapes until then. To add art: drop a sheet in art/source, add it to `SHEETS` in extract.py and `ANIMS` in pack.py, re-run both. Not yet used: the FX sheet (fx.jpg, white on green) and UI kit (ui.jpg).
+
 ## NEXT TASK: chunk 5 (elites, chests)
 1. `data/enemies.ts`: named Elite Prison Champions (e.g. 3 kinds with an affix each) spawning every 2:00; boss-like CC resistance (`boss: true` style flag or an `elite` flag).
 2. Elites drop a Gear Chest (pickup in-run; contents granted at run end via `runRewards`) and a Talent Essence cluster (add `talentFound` to the sim like `goldFound`).
 3. Renderer: elite crown/aura, chest sprite; HUD: elite incoming banner.
 4. Tests: elites spawn on the 2-minute cadence, drop chest + TE, rewards include them.
-Then chunk 6 (VFX/telegraph polish, damage-number toggle, layout polish), 7 (ascension tier after the Warden + balance of drop/stat curves).
+Then chunk 6 (use art/source/fx.jpg for slashes/novas/projectiles and ui.jpg for 9-slice HUD frames, telegraph polish, damage-number toggle, layout polish), 7 (ascension tier after the Warden + balance of drop/stat curves).
 
 ## Known issues / notes
 - Upgrading on device: `cp -r` never deletes moved files. When a chunk moves/deletes files, give the owner an explicit `rm -f` list (chunk 4a: src/survivors/{data.ts,sim.ts,render.ts,survivors.css,SurvivorsGame.tsx}). Imports use `../data/index` so a stale data.ts cannot shadow the folder.

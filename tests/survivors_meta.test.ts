@@ -255,3 +255,15 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   assert.equal(loadSave(null).version, 1);
   void STEP;
 });
+
+runTest('variable frame steps (90/120 Hz) keep time exact and state sane', () => {
+  for (const hz of [90, 120]) {
+    const sim = new SurvivorsSim({ seed: 5, classId: 'mage' });
+    for (let i = 0; i < hz * 20; i++) {
+      sim.step(1 / hz);
+      if (sim.state === 'levelup') sim.choose(0);
+    }
+    assert.ok(Math.abs(sim.time - 20) < 1e-6 || sim.state !== 'playing');
+    assert.ok(Number.isFinite(sim.px) && Number.isFinite(sim.hp));
+  }
+});

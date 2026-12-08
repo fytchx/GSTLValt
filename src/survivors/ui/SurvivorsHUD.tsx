@@ -84,13 +84,15 @@ export const SurvivorsHUD: React.FC<{
 
     let raf = 0;
     let last = performance.now();
-    let acc = 0;
     let lastState = sim.state;
     let hudT = 0;
     let fpsFrames = 0;
     let fpsT = 0;
     const MAX_HP_W = 100;
 
+    let lastHp = -1;
+    let lastXp = -1;
+    let lastCd = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       let dt = (now - last) / 1000;
@@ -121,23 +123,28 @@ export const SurvivorsHUD: React.FC<{
       sim.input.my = my;
 
       if (!pausedRef.current) {
-        acc += dt;
-        let steps = 0;
-        while (acc >= STEP && steps < 6) {
-          sim.step(STEP);
-          acc -= STEP;
-          steps++;
-        }
-        if (steps === 6) acc = 0;
+        // Step the sim by exactly the real frame time, split into pieces no
+        // longer than STEP. A fixed 60 Hz step on a 90/120 Hz screen moves
+        // things 1,1,0,1,1,0 times per frame, which reads as micro-stutter.
+        const n = Math.max(1, Math.ceil(dt / STEP - 1e-6));
+        const sub = dt / n;
+        for (let i = 0; i < n; i++) sim.step(sub);
       }
 
-      renderer.draw(ctx, sim, cssW, cssH, dpr);
+      renderer.draw(ctx, sim, cssW, cssH, dpr, dt);
 
       // HUD writes (cheap; no React)
       const hpPct = (sim.hp / sim.maxHp) * MAX_HP_W;
-      if (hpRef.current) hpRef.current.style.width = `${hpPct}%`;
-      if (xpRef.current) xpRef.current.style.width = `${(sim.xp / sim.xpNext) * 100}%`;
-      if (chargeFill.current) chargeFill.current.style.height = `${(sim.dashCd / (sim.move.cooldown * sim.base.dashCdMul)) * 100}%`;
+      // only touch the DOM when a bar visibly changes (no per-frame strings/layout)
+      const hpQ = Math.round(hpPct * 4);
+      if (hpQ !== lastHp && hpRef.current) hpRef.current.style.width = `${hpQ / 4}%`;
+      lastHp = hpQ;
+      const xpQ = Math.round((sim.xp / sim.xpNext) * 400);
+      if (xpQ !== lastXp && xpRef.current) xpRef.current.style.width = `${xpQ / 4}%`;
+      lastXp = xpQ;
+      const cdQ = Math.round((sim.dashCd / (sim.move.cooldown * sim.base.dashCdMul)) * 100);
+      if (cdQ !== lastCd && chargeFill.current) chargeFill.current.style.height = `${cdQ}%`;
+      lastCd = cdQ;
       hudT += dt;
       if (hudT > 0.2) {
         hudT = 0;

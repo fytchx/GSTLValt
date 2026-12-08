@@ -5,6 +5,7 @@
 
 import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
 import type { SurvivorsSim } from '../engine/sim';
+import { getAtlas, type Atlas } from './atlas';
 
 type Sprite = HTMLCanvasElement;
 
@@ -24,7 +25,7 @@ function lcg(seed: number): () => number {
   };
 }
 
-export function buildFloor(): HTMLCanvasElement {
+export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   const W = RUN.arenaW;
   const H = RUN.arenaH;
   const c = makeCanvas(W, H);
@@ -32,9 +33,25 @@ export function buildFloor(): HTMLCanvasElement {
   const r = lcg(7);
   g.fillStyle = '#15161b';
   g.fillRect(0, 0, W, H);
-  // flagstones
   const T = 64;
-  for (let y = 0; y < H; y += T) {
+  const tiles = atlas?.ready ? atlas.floorTiles : null;
+  if (tiles && atlas?.image) {
+    // painted stone tiles: mostly plain (0-8, 15), some mossy (9-11), rare grates (12-14)
+    const img = atlas.image;
+    for (let y = 0; y < H; y += T) {
+      for (let x = 0; x < W; x += T) {
+        const roll = r();
+        const pick = roll < 0.9 ? [0, 1, 2, 4, 5, 6, 7, 8, 15][(r() * 9) | 0] : roll < 0.98 ? 9 + ((r() * 2) | 0) : 12 + ((r() * 3) | 0);
+        const t = tiles[pick];
+        g.drawImage(img, t[0], t[1], t[2], t[3], x, y, T, T);
+      }
+    }
+    // push the floor back so characters pop (quiet floor = readable fights)
+    g.fillStyle = 'rgba(8,10,16,0.42)';
+    g.fillRect(0, 0, W, H);
+  }
+  // flagstones (fallback until the atlas loads)
+  for (let y = 0; tiles === null && y < H; y += T) {
     for (let x = 0; x < W; x += T) {
       const shade = 26 + Math.floor(r() * 12);
       g.fillStyle = `rgb(${shade},${shade + 1},${shade + 5})`;
@@ -59,7 +76,7 @@ export function buildFloor(): HTMLCanvasElement {
     }
   }
   // drain grates
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; tiles === null && i < 10; i++) {
     const gx = RUN.wall + 80 + r() * (W - 2 * RUN.wall - 160);
     const gy = RUN.wall + 80 + r() * (H - 2 * RUN.wall - 160);
     g.fillStyle = '#0c0c10';
@@ -76,7 +93,7 @@ export function buildFloor(): HTMLCanvasElement {
   // chains bolted to the floor (prison mood)
   g.strokeStyle = 'rgba(120,110,95,0.35)';
   g.lineWidth = 2;
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; tiles === null && i < 14; i++) {
     const cx = RUN.wall + 60 + r() * (W - 2 * RUN.wall - 120);
     const cy = RUN.wall + 60 + r() * (H - 2 * RUN.wall - 120);
     const ang = r() * Math.PI * 2;
@@ -276,6 +293,9 @@ export class SurvivorsRenderer {
   private players: Partial<Record<ClassId, Sprite>> = {};
   private gemSmall: Sprite;
   private gemBig: Sprite;
+  private atlas: Atlas;
+  private floorIsArt = false;
+  private shadow: Sprite;
   camX = 0;
   camY = 0;
   /** World units visible across the narrow screen axis. */
@@ -289,9 +309,11 @@ export class SurvivorsRenderer {
     }
     this.gemSmall = gemSprite('#7fd6ff', 5);
     this.gemBig = gemSprite('#c79bff', 7);
+    this.atlas = getAtlas();
+    this.shadow = shadowSprite();
   }
 
-  draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, alpha = 1): void {
+  draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
     // World scale: show ~430 world px across the short side, so portrait
     // phones see a little more vertically.
     const short = Math.min(cssW, cssH);
@@ -301,7 +323,8 @@ export class SurvivorsRenderer {
     // camera follows the player, clamped to the room
     const tx = sim.px - viewW / 2;
     const ty = sim.py - viewH / 2;
-    const k = Math.min(1, 0.18 * alpha + 0.12);
+    // frame-rate independent follow (same feel at 60, 90 or 120 Hz)
+    const k = 1 - Math.exp(-Math.min(0.1, frameDt) * 18);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
     this.camX = clampAxis(this.camX, viewW, RUN.arenaW);
@@ -314,6 +337,12 @@ export class SurvivorsRenderer {
     ctx.fillStyle = '#0b0c10';
     ctx.fillRect(0, 0, cssW * dpr, cssH * dpr);
     ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+    ctx.imageSmoothingEnabled = false;
+    const art = this.atlas.ready;
+    if (art && !this.floorIsArt) {
+      this.floor = buildFloor(this.atlas);
+      this.floorIsArt = true;
+    }
 
     // floor: blit the visible slice only
     const sx = Math.max(0, Math.floor(cx));
@@ -359,6 +388,14 @@ export class SurvivorsRenderer {
     // gems
     for (const g of sim.gems) {
       if (g.x < left || g.x > right || g.y < top || g.y > bottom) continue;
+      if (art) {
+        const fr = this.atlas.frames('pickups', 'gem');
+        if (fr) {
+          const h = g.value >= 3 ? 15 : 11;
+          this.atlas.draw(ctx, fr[0], g.x, g.y + h / 2, h, false, false);
+          continue;
+        }
+      }
       const spr = g.value >= 3 ? this.gemBig : this.gemSmall;
       ctx.drawImage(spr, g.x - spr.width / 2, g.y - spr.height / 2);
     }
@@ -369,8 +406,12 @@ export class SurvivorsRenderer {
     list.sort(byY);
     for (const e of list) {
       if (e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
-      const spr = e.flash > 0 ? this.enemyFlash[e.kind] : this.enemySprites[e.kind];
-      ctx.drawImage(spr, e.x - spr.width / 2, e.y - spr.height / 2);
+      if (art && this.drawEnemyArt(ctx, sim, e)) {
+        // drawn from the atlas
+      } else {
+        const spr = e.flash > 0 ? this.enemyFlash[e.kind] : this.enemySprites[e.kind];
+        ctx.drawImage(spr, e.x - spr.width / 2, e.y - spr.height / 2);
+      }
       // one status ring, most important first
       const ring = e.freeze > 0 ? '#e8fbff' : e.armorBreak > 0 ? '#ffe08a' : e.burn > 0 ? '#ff8a3d' : e.bleed > 0 ? '#c0392b' : e.chill > 0 ? '#73ccff' : null;
       if (ring) {
@@ -385,9 +426,12 @@ export class SurvivorsRenderer {
     // player
     const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
     const pid = sim.cls.id;
-    const pSpr = this.players[pid] ?? (this.players[pid] = playerSprite(pid));
     if (sim.invuln > 0) ctx.globalAlpha = 0.55;
-    if (!blink) ctx.drawImage(pSpr, sim.px - pSpr.width / 2, sim.py - pSpr.height / 2);
+    const pArt = art && this.drawPlayerArt(ctx, sim, blink);
+    if (!pArt) {
+      const pSpr = this.players[pid] ?? (this.players[pid] = playerSprite(pid));
+      if (!blink) ctx.drawImage(pSpr, sim.px - pSpr.width / 2, sim.py - pSpr.height / 2);
+    }
     ctx.globalAlpha = 1;
     if (sim.shoutBuff > 0) {
       ctx.strokeStyle = '#e0a040';
@@ -396,13 +440,15 @@ export class SurvivorsRenderer {
       ctx.arc(sim.px, sim.py, 20, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // facing tick (weapon)
+    // facing tick (weapon) — only for the placeholder sprites
+    if (!pArt) {
     ctx.strokeStyle = '#d9dbe6';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(sim.px + sim.faceX * 10, sim.py + sim.faceY * 10);
     ctx.lineTo(sim.px + sim.faceX * 22, sim.py + sim.faceY * 22);
     ctx.stroke();
+    }
 
     // shots
     for (const sh of sim.shots) {
@@ -543,10 +589,46 @@ export class SurvivorsRenderer {
       if (t.x < left || t.x > right || t.y < top || t.y > bottom) continue;
       ctx.globalAlpha = Math.min(1, t.life * 3);
       ctx.fillStyle = t.crit ? '#ffd147' : '#eef0f6';
-      ctx.fillText(String(t.value), t.x, t.y);
+      ctx.fillText(t.label, t.x, t.y);
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** Atlas enemy: walk cycle, faces the player, white on hit. */
+  private drawEnemyArt(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, e: SurvivorsSim['enemies'][number]): boolean {
+    const a = this.atlas;
+    const sheet = e.kind;
+    const walk = a.frames(sheet, 'walk');
+    if (!walk) return false;
+    const h = ART_HEIGHT[sheet] ?? e.radius * 2.6;
+    const foot = e.y + e.radius * 0.9;
+    ctx.drawImage(this.shadow, e.x - e.radius * 1.1, foot - e.radius * 0.38, e.radius * 2.2, e.radius * 0.76);
+    let fr = walk[0];
+    const still = e.freeze > 0 || e.stun > 0;
+    const atk = a.frames(sheet, 'attack');
+    if (atk && sheet === 'warden' && e.telegraph > 0) fr = atk[0];
+    else if (atk && sheet === 'hexer' && e.shotCd < 0.35) fr = atk[0];
+    else if (!still) fr = walk[((sim.time * (sheet === 'stalker' ? 12 : 7) + e.id * 0.37) | 0) % walk.length];
+    a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0);
+    return true;
+  }
+
+  /** Atlas player: idle/walk/attack, faces where it aims. */
+  private drawPlayerArt(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, blink: boolean): boolean {
+    const a = this.atlas;
+    const sheet = sim.cls.id;
+    const walk = a.frames(sheet, 'walk');
+    if (!walk) return false;
+    const foot = sim.py + 14;
+    ctx.drawImage(this.shadow, sim.px - 15, foot - 5, 30, 10);
+    const atk = a.frames(sheet, 'attack');
+    const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
+    let fr = walk[0];
+    if (atk && sim.castFlash > 0) fr = atk[atk.length - 1];
+    else if (moving) fr = walk[((sim.time * 9) | 0) % walk.length];
+    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, blink);
+    return true;
   }
 
   /** Snap the camera to the player (run start). */
@@ -558,6 +640,19 @@ export class SurvivorsRenderer {
     this.camX = clampAxis(sim.px - viewW / 2, viewW, RUN.arenaW);
     this.camY = clampAxis(sim.py - viewH / 2, viewH, RUN.arenaH);
   }
+}
+
+/** On-screen height (world px) of each sheet's frames. */
+const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, thrall: 36, stalker: 26, hexer: 36, warden: 84 };
+
+function shadowSprite(): Sprite {
+  const c = makeCanvas(32, 12);
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(0,0,0,0.42)';
+  g.beginPath();
+  g.ellipse(16, 6, 15, 5.5, 0, 0, Math.PI * 2);
+  g.fill();
+  return c;
 }
 
 function byY(a: { y: number }, b: { y: number }): number {
