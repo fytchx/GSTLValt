@@ -1,5 +1,8 @@
-// Procedural Web Audio API synthesizer for Dreadspire SFX.
-// Zero external audio assets; mobile-safe lazy unlock + per-sound rate limiting.
+// Dreadspire SFX. Recorded samples (audio/samples/*.mp3, cut from the free
+// "Horror SFX" pack, pitched down for a heavy old-school feel) play through
+// Web Audio with a little random pitch so repeats don't sound identical.
+// The procedural synth below is the fallback until a sample has loaded.
+// Mobile-safe lazy unlock + per-sound rate limiting.
 
 import { getSettings } from '../settings';
 
@@ -15,7 +18,8 @@ export type SfxKind =
   | 'synergy'
   | 'telegraph'
   | 'boss'
-  | 'chest';
+  | 'chest'
+  | 'ui';
 
 const MIN_INTERVAL_MS: Record<SfxKind, number> = {
   hit: 55,
@@ -30,6 +34,7 @@ const MIN_INTERVAL_MS: Record<SfxKind, number> = {
   telegraph: 180,
   boss: 400,
   chest: 200,
+  ui: 60,
 };
 
 let ctx: AudioContext | null = null;
@@ -51,7 +56,62 @@ function getCtx(): AudioContext | null {
 }
 
 export function unlockAudio(): void {
-  getCtx();
+  const ac = getCtx();
+  if (ac) loadSamples(ac);
+}
+
+// ---------- Samples ----------
+const SAMPLE_URLS = import.meta.glob('./samples/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<
+  string,
+  string
+>;
+/** Which sample files each sound picks from (random), its loudness, and its pitch jitter. */
+const SAMPLE_MAP: Record<SfxKind, { files: string[]; gain: number; jitter: number }> = {
+  hit: { files: ['hit1', 'hit2'], gain: 0.45, jitter: 0.12 },
+  crit: { files: ['crit'], gain: 0.6, jitter: 0.08 },
+  kill: { files: ['kill1', 'kill2', 'kill3'], gain: 0.5, jitter: 0.12 },
+  hurt: { files: ['hurt'], gain: 0.8, jitter: 0.06 },
+  xp: { files: ['xp'], gain: 0.22, jitter: 0.15 },
+  gold: { files: ['gold'], gain: 0.5, jitter: 0.08 },
+  dash: { files: ['dash1', 'dash2'], gain: 0.8, jitter: 0.06 },
+  levelUp: { files: ['levelUp'], gain: 0.75, jitter: 0 },
+  synergy: { files: ['synergy'], gain: 0.75, jitter: 0 },
+  telegraph: { files: ['telegraph'], gain: 0.6, jitter: 0.05 },
+  boss: { files: ['boss'], gain: 0.95, jitter: 0.04 },
+  chest: { files: ['chest'], gain: 0.7, jitter: 0.05 },
+  ui: { files: ['ui'], gain: 0.4, jitter: 0.05 },
+};
+const buffers = new Map<string, AudioBuffer>();
+let loading = false;
+
+function loadSamples(ac: AudioContext): void {
+  if (loading) return;
+  loading = true;
+  for (const [path, url] of Object.entries(SAMPLE_URLS)) {
+    const name = path.slice(path.lastIndexOf('/') + 1, -4);
+    fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((data) => ac.decodeAudioData(data))
+      .then((buf) => buffers.set(name, buf))
+      .catch(() => {});
+  }
+}
+
+/** Plays a sample for this sound; false if none is loaded yet (caller falls back to synth). */
+function playSample(ac: AudioContext, kind: SfxKind, vol: number): boolean {
+  const def = SAMPLE_MAP[kind];
+  const pick = def.files[(Math.random() * def.files.length) | 0];
+  const buf = buffers.get(pick);
+  if (!buf) return false;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * def.jitter;
+  const g = ac.createGain();
+  g.gain.value = vol * def.gain;
+  src.connect(g);
+  g.connect(ac.destination);
+  src.start();
+  return true;
 }
 
 function getNoiseBuffer(ac: AudioContext): AudioBuffer {
@@ -128,6 +188,9 @@ export function playSfx(kind: SfxKind): void {
   if (now - prev < MIN_INTERVAL_MS[kind]) return;
   lastPlayed.set(kind, now);
 
+  loadSamples(ac);
+  if (playSample(ac, kind, Math.min(1, Math.max(0, s.sfxVolume)))) return;
+
   const v = Math.min(1, Math.max(0, s.sfxVolume)) * 0.28;
 
   switch (kind) {
@@ -184,6 +247,9 @@ export function playSfx(kind: SfxKind): void {
       tone(ac, 'triangle', 523.25, 523.25, 0.12, v * 0.8, 0);
       tone(ac, 'triangle', 659.25, 659.25, 0.12, v * 0.85, 0.07);
       tone(ac, 'sine', 783.99, 783.99, 0.22, v * 0.95, 0.14);
+      break;
+    case 'ui':
+      noiseBurst(ac, 'lowpass', 900, 300, 0.04, v * 0.5);
       break;
   }
 }

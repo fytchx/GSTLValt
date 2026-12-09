@@ -1,7 +1,8 @@
 // Survivors root: owns persistent SaveData and coordinates Title Screen ->
 // Campfire Hub (Hero, Armory, Talents, Settings tabs) -> Run -> Rewards.
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { playSfx, unlockAudio } from '../audio/sfx';
 import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, reforgeStat, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
 import { canRankUp, checkAltarDiscoveries, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
@@ -29,6 +30,16 @@ export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
 }
 
 export const SurvivorsGame: React.FC = () => {
+  // Dull click on every menu button / card / tab (and unlock audio on first touch).
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      unlockAudio();
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('.sv-btn, .sv-card, .sv-nav-btn, .sv-class-tab, .sv-item')) playSfx('ui');
+    };
+    document.addEventListener('pointerdown', onDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, []);
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const saveRef = useRef(save);
   const [screen, setScreen] = useState<'title' | 'hub' | 'run'>('title');

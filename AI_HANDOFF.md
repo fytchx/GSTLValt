@@ -181,6 +181,11 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Not browser-checked here: slice numbers may need nudging on device. Unused kit pieces ready: gargoyle, chain, corner, tabs, toggles, slider, close, rarity slots, paladin winged bars (`wing*`).
 - Older passes in `survivors.css` still exist underneath; kit.css overrides them with !important.
 
+### Sample SFX (DONE, 2026-12-08)
+- Owner asked for an old-school Diablo feel instead of arcade bleeps. `audio/samples/*.mp3` (17 files, ~190 KB) are cut from his free horror SFX pack; `audio/samples/SOURCES.md` lists each source and how it was processed.
+- `audio/sfx.ts`: `SAMPLE_MAP` picks a random file per sound with per-sound gain and pitch jitter; samples load on first unlock; the old synth plays only until a sample has decoded. New kind `ui`: a dull click on every button / card / tab / nav (document pointerdown listener in `SurvivorsGame`).
+- Music: owner is choosing tracks. No music player yet.
+
 ## NEXT (in order)
 0. Lighting + particles chunk: dark vignette with a light radius around the hero, glowing braziers (prop index 8), ember/dust particles, additive glow on hits. Then: death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
