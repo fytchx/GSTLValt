@@ -4,7 +4,7 @@
 
 import type { MovementKind } from './abilities';
 
-export type ClassId = 'warrior' | 'mage';
+export type ClassId = 'warrior' | 'mage' | 'paladin';
 
 export interface ClassDef {
   id: ClassId;
@@ -51,12 +51,28 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     color: '#7f9cff',
     resourceColor: '#3c78de',
   },
+  paladin: {
+    id: 'paladin',
+    name: 'Paladin',
+    title: 'Flame & Faith',
+    flavor: 'A crimson zealot of the white spire. Hammer, banner and holy fire.',
+    maxHp: 260,
+    defense: 0.2,
+    speed: 128,
+    movement: 'charge',
+    starters: ['zealotStrike', 'purgingFlame', 'judgment'],
+    extras: ['hallowedGround', 'blessedBanner', 'brandOfFaith'],
+    color: '#d8433a',
+    resourceColor: '#f0d27a',
+  },
 };
 
-export const CLASS_ORDER: ClassId[] = ['warrior', 'mage'];
+export const CLASS_ORDER: ClassId[] = ['warrior', 'mage', 'paladin'];
 
 /** Abilities unlocked on Run 1 before awakening secrets at the Blood Altar. */
 export const INITIAL_CLASS_ABILITIES: Record<ClassId, string[]> = {
   warrior: ['heroicStrike', 'cleave', 'throwingAxe'],
   mage: ['fireball', 'frostNova', 'chainLightning'],
+  // no Blood Altar secrets for the Paladin yet: whole kit open from the start
+  paladin: ['zealotStrike', 'purgingFlame', 'judgment', 'hallowedGround', 'blessedBanner', 'brandOfFaith'],
 };

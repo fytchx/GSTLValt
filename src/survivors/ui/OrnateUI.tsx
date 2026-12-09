@@ -104,7 +104,7 @@ export const CurrencyIcon: React.FC<{
 
 /** Live animated canvas preview of a character or boss sprite from atlas.png. */
 export const SpritePreview: React.FC<{
-  sheet: 'warrior' | 'mage' | 'warden';
+  sheet: string;
   size?: number;
   flip?: boolean;
   glowColor?: string;
@@ -194,7 +194,7 @@ export const HeroPortrait: React.FC<{ classId: string; size?: number; glowColor?
   glowColor,
 }) => {
   const src = KIT[`./kit/portrait_${classId}.png`];
-  if (!src) return <SpritePreview sheet={classId as 'warrior'} size={size} glowColor={glowColor} />;
+  if (!src) return <SpritePreview sheet={classId} size={size} glowColor={glowColor} />;
   return (
     <span className="sv-kit-portrait" style={{ width: size, height: size }}>
       <img className="sv-kit-portrait-face" src={src} alt="" draggable={false} />

@@ -401,7 +401,7 @@ export const SurvivorsHUD: React.FC<{
       </div>
 
       {/* Top Ornate HUD */}
-      <div className="sv-hud-top">
+      <div className={`sv-hud-top sv-cls-${sim.cls.id}`}>
         <div className="sv-row">
           <span ref={lvRef} className="sv-lv">Lv 1</span>
           <span ref={timeRef} className="sv-time">10:00</span>

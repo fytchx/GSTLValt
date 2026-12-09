@@ -50,4 +50,9 @@ export const TALENT_TREES: Record<ClassId, TalentNode[]> = {
     '-10% Blink cooldown and about +8% Blink distance per rank (+25% at rank 3)',
     0.25 / 3,
   ),
+  paladin: shared(
+    ['Zealous Might', 'Blessed Plate', 'Pilgrim Stride', 'Fervor', 'Tithe of Souls', 'Bulwark of Faith', 'Spire Mastery', 'Crusader Charge', 'Herald of the White Spire'],
+    '-10% Charge cooldown and +15% wider stun path per rank',
+    0.15,
+  ),
 };

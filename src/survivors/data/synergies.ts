@@ -6,7 +6,7 @@ export interface SynergyDef {
   name: string;
   /** Both abilities must reach MAX_ABILITY_LEVEL. */
   pair: [string, string];
-  classId: 'warrior' | 'mage';
+  classId: 'warrior' | 'mage' | 'paladin';
   color: string;
   description: string;
 }
@@ -42,6 +42,19 @@ export const SYNERGIES: SynergyDef[] = [
   {
     id: 'glacialSingularity', name: 'Glacial Singularity', pair: ['frostNova', 'arcaneOrb'], classId: 'mage', color: '#8fe3ff',
     description: 'Arcane Orbs drag Chilled foes inward, then detonate in a freezing nova.',
+  },
+  // Paladin core
+  {
+    id: 'sanctifiedShield', name: 'Sanctified Shield', pair: ['zealotStrike', 'purgingFlame'], classId: 'paladin', color: '#ffe6a8',
+    description: "Zealot's Strike bursts with holy light: extra damage around the target and 2 HP healed per foe hit (up to 16 per swing).",
+  },
+  {
+    id: 'martyrsVow', name: "Martyr's Vow", pair: ['purgingFlame', 'judgment'], classId: 'paladin', color: '#ff5a4a',
+    description: 'Your zeal burns: +15% damage, rising to +35% while below half health.',
+  },
+  {
+    id: 'wrathOfTheSpire', name: 'Wrath of the Spire', pair: ['zealotStrike', 'judgment'], classId: 'paladin', color: '#fff2c2',
+    description: "Zealot's Strike calls down a pillar of holy light that smites and stuns everything around the target.",
   },
 ];
 

@@ -195,8 +195,18 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - `scripts/art/cut_menu.py`: `art/menu/` key art -> `ui/kit/menu_keyart.jpg` (title background), portal -> `menu_portal.jpg` (screen-blended pulsing ring behind Enter Campfire), wordmark (lime keyed + despilled) -> `menu_wordmark.png` (Run End victory). The emblem sheet isn't used: the key art already carries it.
 - TitleScreen: logo text and campfire sprites removed (the key art is the scene); record panel + Enter button sit in the lower half.
 
+### Death frames (DONE, 2026-12-08)
+- Renderer corpse pool (80): `sim.killPos` now holds (x, footY, flip) triples + `sim.killKind`; renderer drains both each frame, draws death frame 1 then 2 at walk scale, fades out at 1.2-1.8 s, and spawns death embers. Hero shows its last death frame when `sim.state === 'dead'`.
+
+### Paladin (DONE, 2026-12-08: first playable version)
+- `ClassId` gains `paladin` (crimson zealot, 260 HP, 20% Def, speed 128, Charge). Abilities reuse existing kinds: Zealot's Strike (strike), Purging Flame (cone), Judgment (orb), Hallowed Ground (trail), Blessed Banner (shout), Brand of Faith (cone + bleed stacks, shares Rend's code path).
+- Synergies (sim.ts): Sanctified Shield (Zealot+Purging: holy burst splash + heal 2 HP per foe hit), Martyr's Vow (Purging+Judgment: +15% damage, +35% below half HP, in hurtEnemy), Wrath of the Spire (Zealot+Judgment: pillar of light stuns + damages around the target).
+- Talent tree via `shared()`. No Blood Altar secrets or Legendary enhancers yet, so the whole kit is unlocked from the start (`INITIAL_CLASS_ABILITIES.paladin`).
+- HUD: `.sv-cls-paladin` swaps in the winged bars. Class tabs share one row for 3 classes.
+- All numbers are first guesses; Judgment uses the violet orb visuals until it gets its own FX.
+
 ## NEXT (in order)
-0. Main menu DONE. Death frames on kill, weapon overlay sprites (warrior weapons sheet), merge the older survivors.css passes into kit.css (style lock cleanup), then the Paladin class.
+0. Weapon overlay sprites from the weapons sheet (gear-driven look), Paladin altar secrets + enhancers + own FX for Judgment, merge the older survivors.css passes into kit.css (style lock cleanup), music player once tracks are chosen.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
 2. Merge the three UI passes in `survivors.css` into one set of rules per selector and drop the `!important`s (needs visual checks on device).
 3. Split `engine/sim.ts` (2,100+ lines): move random events (Mimic, Trader), elite kits and Warden patterns into `engine/events.ts`, `engine/elites.ts`, `engine/warden.ts`. Pure move, tests must stay green.

@@ -98,6 +98,44 @@ export const ABILITIES: Record<string, AbilityDef> = {
     levelText: ['+30% damage', 'Wider wave', 'Bleeds last 50% longer', 'Rends 20% faster'],
   },
 
+  // ------------------------------------------------------------- Paladin (crimson zealot)
+  zealotStrike: {
+    id: 'zealotStrike', speedType: 'attack', name: "Zealot's Strike", kind: 'strike', color: '#ffe6a8', glyph: 'ZS',
+    cooldown: 0.95, damage: 30, range: 84, arc: 0.55, radius: 48,
+    description: 'Crushing hammer blow on the nearest foe; holy splash around it.',
+    levelText: ['+30% damage', 'Strikes 15% faster', '+30% damage, wider splash', 'Strikes 20% faster'],
+  },
+  purgingFlame: {
+    id: 'purgingFlame', speedType: 'spell', name: 'Purging Flame', kind: 'cone', color: '#ffc46b', glyph: 'PF',
+    cooldown: 1.9, damage: 21, range: 112, arc: 0.95,
+    description: 'A wave of white-gold fire rolls out in front and knocks foes back.',
+    levelText: ['+30% damage', 'Wider, longer wave', 'Burns 20% faster', '+35% damage, wider wave'],
+  },
+  judgment: {
+    id: 'judgment', speedType: 'spell', name: 'Judgment', kind: 'orb', color: '#fff2c2', glyph: 'JD',
+    cooldown: 3.2, damage: 9, range: 90, radius: 70, duration: 4, count: 1,
+    description: 'A slow hammer of light drifts through the pack, smiting foes around it.',
+    levelText: ['+30% smite damage', 'Bigger smite radius', '+1 hammer', 'Hammers last 40% longer'],
+  },
+  hallowedGround: {
+    id: 'hallowedGround', speedType: 'spell', name: 'Hallowed Ground', kind: 'trail', color: '#fff0b0', glyph: 'HG',
+    cooldown: 0.32, damage: 11, range: 0, radius: 32, duration: 2.5,
+    description: 'Your steps leave burning holy ground that scorches and slows pursuers.',
+    levelText: ['+30% damage', 'Wider ground', 'Burns 40% longer', '+30% damage'],
+  },
+  blessedBanner: {
+    id: 'blessedBanner', speedType: 'spell', name: 'Blessed Banner', kind: 'shout', color: '#e04848', glyph: 'BB',
+    cooldown: 7, damage: 12, range: 130, duration: 4,
+    description: 'Plant the crimson banner: damages and weakens nearby foes, +25% Haste and +15% damage for 4s.',
+    levelText: ['+25% radius', 'Blessing lasts 40% longer', 'Plants 20% faster', '+50% damage, +25% radius'],
+  },
+  brandOfFaith: {
+    id: 'brandOfFaith', speedType: 'attack', name: 'Brand of Faith', kind: 'cone', color: '#ff5a3a', glyph: 'BF',
+    cooldown: 2.6, damage: 10, range: 115, arc: 0.7, duration: 4,
+    description: 'Sears the spire sigil into everything in front, stacking a burning brand (up to 5).',
+    levelText: ['+30% damage', 'Wider brand', 'Brands last 50% longer', 'Brands 20% faster'],
+  },
+
   // ------------------------------------------------------------- Mage
   fireball: {
     id: 'fireball', speedType: 'spell', name: 'Fireball', kind: 'fireball', color: '#f27a2e', glyph: 'FB',

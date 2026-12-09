@@ -859,6 +859,7 @@ export class SurvivorsSim {
     const cc = this.critChance;
     const crit = forceCrit || this.rand() < cc;
     let amount = dmg * this.damageMul * this.base.damageMul * (this.shoutBuff > 0 ? 1.15 : 1);
+    if (this.synergies.has('martyrsVow')) amount *= this.hp < this.maxHp * 0.5 ? 1.35 : 1.15;
     if (crit) amount *= RUN.critMultiplier + Math.max(0, cc - 0.5);
     if (synergy) amount *= (1 + this.base.mastery) * this.base.synergyMul;
     if (e.armorBreak > 0) amount *= 1.25;
@@ -1026,6 +1027,19 @@ export class SurvivorsSim {
           for (const e of splash) if (e !== target) this.hurtEnemy(e, a.damage * 0.4);
           this.pushFx('arc', this.px, this.py, ang, a.arc, a.range, d.color, 0.18);
         }
+        if (d.id === 'zealotStrike' && this.synergies.has('sanctifiedShield')) {
+          const near = this.queryCopy(tx, ty, a.radius);
+          for (const e of near) this.hurtEnemy(e, a.damage * 0.3, true, false, false);
+          this.hp = Math.min(this.maxHp, this.hp + 2 * Math.min(near.length, 8));
+        }
+        if (d.id === 'zealotStrike' && this.synergies.has('wrathOfTheSpire')) {
+          const r = 90;
+          for (const e of this.queryCopy(tx, ty, r)) {
+            this.stunEnemy(e, 0.6);
+            this.hurtEnemy(e, a.damage * 0.7, true);
+          }
+          this.pushFx('nova', tx, ty, 0, 0, r, '#fff2c2', 0.32);
+        }
         if (this.synergies.has('colossusSmash')) {
           const r = 100;
           const slam = this.queryCopy(tx, ty, r);
@@ -1039,7 +1053,7 @@ export class SurvivorsSim {
         return true;
       }
       case 'cone': {
-        if (d.id === 'rend') {
+        if (d.id === 'rend' || d.id === 'brandOfFaith') {
           const dur = a.duration;
           const dmg = a.damage;
           this.hitCone(a.range, ang, a.arc, dmg, (e) => this.bleedEnemy(e, dmg * 0.5, dur));
