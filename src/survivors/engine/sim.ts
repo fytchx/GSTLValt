@@ -47,6 +47,7 @@ import {
   type DamageTag,
   type EnemyKind,
   type MovementDef,
+  VFX_THROTTLE,
 } from '../data/index';
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
@@ -191,6 +192,18 @@ export interface Shot {
   aux2: number; // meteor timer (orb)
   hitMask: number;
   alive: boolean;
+  /** Ability that fired it ('' for enemy shots): picks its sprite VFX. */
+  src: string;
+}
+
+/** A sprite VFX cue for the renderer (data/vfx.ts says which clip). */
+export interface VfxEvent {
+  src: string;
+  phase: 'cast' | 'hit' | 'end';
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
 }
 
 export type ZoneKind = 'pyre' | 'fissure' | 'snare';
@@ -379,6 +392,11 @@ export class SurvivorsSim {
   rerollsUsed = 0;
   /** Seconds left on the player's attack pose (renderer only). */
   castFlash = 0;
+  /** Sprite VFX cues for the renderer; it drains this every frame. */
+  vfxEvents: VfxEvent[] = [];
+  private vfxLast = new Map<string, number>();
+  /** Ability currently casting (tags its effects + shots with their VFX). */
+  private curSrc = '';
   /** Gold picked up this run (paid out at run end). */
   goldFound = 0;
   readonly enhancers: Set<string>;
@@ -859,6 +877,11 @@ export class SurvivorsSim {
     if (this.fx.length > 90) return;
     const f = this.fxPool.pop() ?? ({} as Fx);
     f.kind = kind; f.x = x; f.y = y; f.x2 = x2; f.y2 = y2; f.angle = angle; f.arc = arc; f.radius = radius; f.color = color; f.life = life; f.maxLife = life; f.alive = true;
+    if (this.curSrc) {
+      const bolt = kind === 'bolt';
+      this.emitVfx(this.curSrc, 'cast', bolt ? x2 : x, bolt ? y2 : y, angle, radius);
+      if (kind === 'blink') this.emitVfx(this.curSrc, 'end', x2, y2, 0, radius, true);
+    }
     // area attacks smash crates they cover (arcs/crescents count by distance only)
     if (this.crates.length && kind !== 'slam' && kind !== 'ringSlam' && kind !== 'line' && kind !== 'dash') {
       const rr = radius + CRATE_RULES.hitRadius;
@@ -867,6 +890,17 @@ export class SurvivorsSim {
       }
     }
     this.fx.push(f);
+  }
+
+  /** Queue a sprite VFX cue (throttled per ability so trails/chains don't flood). */
+  emitVfx(src: string, phase: VfxEvent['phase'], x: number, y: number, angle: number, radius: number, force = false): void {
+    if (!src || this.vfxEvents.length > 40) return;
+    if (phase === 'cast' && !force) {
+      const last = this.vfxLast.get(src) ?? -1;
+      if (this.time - last < VFX_THROTTLE) return;
+      this.vfxLast.set(src, this.time);
+    }
+    this.vfxEvents.push({ src, phase, x, y, angle, radius });
   }
 
   private pushText(x: number, y: number, value: number, crit: boolean): void {
@@ -909,6 +943,7 @@ export class SurvivorsSim {
     const s = this.shotPool.pop() ?? ({} as Shot);
     s.kind = kind; s.x = x; s.y = y; s.vx = dx * speed; s.vy = dy * speed; s.damage = damage; s.life = life; s.pierce = pierce; s.friendly = friendly;
     s.windup = windup; s.radius = radius; s.aux = aux; s.aux2 = 0.6; s.hitMask = -1; s.alive = true;
+    s.src = friendly ? this.curSrc : '';
     this.shots.push(s);
   }
 
@@ -1185,6 +1220,16 @@ export class SurvivorsSim {
   }
 
   private cast(a: OwnedAbility): boolean {
+    const prev = this.curSrc;
+    this.curSrc = a.def.id;
+    try {
+      return this.castInner(a);
+    } finally {
+      this.curSrc = prev;
+    }
+  }
+
+  private castInner(a: OwnedAbility): boolean {
     const d = a.def;
     switch (d.kind) {
       case 'nova': {
@@ -1403,7 +1448,9 @@ export class SurvivorsSim {
         this.chillEnemy(e, m.control);
         this.hurtEnemy(e, m.damage);
       }
+      this.curSrc = 'blink';
       this.pushFx('blink', ox, oy, 0, 0, m.width, m.color, 0.5, this.px, this.py);
+      this.curSrc = '';
       if (this.enhancers.has('rimeblink')) {
         const at = this.queryCopy(this.px, this.py, 110);
         for (const e of at) {
@@ -1418,7 +1465,9 @@ export class SurvivorsSim {
     this.dashDy = dy;
     this.dashTime = m.duration;
     this.dashHit.clear();
+    this.curSrc = 'charge';
     this.pushFx('dash', this.px, this.py, Math.atan2(dy, dx), 0, m.distance, m.color, m.duration + 0.15);
+    this.curSrc = '';
   }
 
   // infinite map: no walls, so these are identity (kept so movement code
@@ -2353,6 +2402,7 @@ export class SurvivorsSim {
       }
       if (!target) continue;
       s.hitMask = target.id;
+      this.emitVfx(s.src, 'hit', target.x, target.y, Math.atan2(s.vy, s.vx), 0);
 
       if (s.kind === 'fireball') {
         const chilled = target.chill > 0 || target.freeze > 0;
@@ -2408,6 +2458,7 @@ export class SurvivorsSim {
       for (const e of zap) {
         if (n++ >= 3) break;
         this.pushFx('bolt', s.x, s.y, 0, 0, 0, '#b37dff', 0.1, e.x, e.y);
+        if (n === 1) this.emitVfx(s.src, 'hit', e.x, e.y, 0, 0);
         this.hurtEnemy(e, s.damage, false, false, n === 1);
       }
     }

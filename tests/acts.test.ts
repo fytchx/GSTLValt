@@ -340,3 +340,16 @@ if (failed) {
   console.log(`${failed} test(s) failed`);
   process.exit(1);
 }
+
+runTest('vfx: casts and projectile hits queue sprite cues tagged with their ability', () => {
+  const sim = new SurvivorsSim({ classId: 'mage', starters: ['fireball', 'frostNova'], seed: 3 });
+  for (let i = 0; i < 12; i++) sim.spawnEnemy('thrall', sim.px + 40 + i * 6, sim.py + (i % 3) * 8);
+  const seen = new Set<string>();
+  for (let i = 0; i < 400; i++) {
+    sim.step();
+    for (const ev of sim.vfxEvents) seen.add(ev.src + ':' + ev.phase);
+    sim.vfxEvents.length = 0;
+  }
+  assert.ok(seen.has('frostNova:cast'), [...seen].join());
+  assert.ok(seen.has('fireball:hit'), [...seen].join());
+});

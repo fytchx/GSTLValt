@@ -9,3 +9,4 @@ export * from './acts';
 export * from './currencies';
 export * from './altar';
 export * from './crates';
+export * from './vfx';

@@ -7,6 +7,7 @@ import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
 import { iconFor } from '../ui/icons';
 import { POWER_UPS } from '../data/crates';
 import { Lighting } from './lighting';
+import { VfxPlayer } from './vfx';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
 
@@ -356,6 +357,7 @@ export class SurvivorsRenderer {
   shake = true;
   private digits: Sprite;
   private light = new Lighting();
+  private vfx = new VfxPlayer();
   /** Darkness + light pass (settings: quality). */
   lighting = true;
   camX = 0;
@@ -751,6 +753,7 @@ export class SurvivorsRenderer {
     const fxOk = this.fxa.ready;
     for (const sh of sim.shots) {
       if (sh.x < left || sh.x > right || sh.y < top || sh.y > bottom) continue;
+      if (sh.windup <= 0 && this.vfx.drawShot(ctx, sh, sim.time)) continue;
       if (fxOk) {
         const glowy = sh.kind !== 'axe' && sh.kind !== 'bone';
         if (glowy) ctx.globalCompositeOperation = 'lighter';
@@ -880,6 +883,9 @@ export class SurvivorsRenderer {
         ctx.lineCap = 'butt';
       }
     }
+    // sprite VFX (cast / hit / blink clips queued by the sim)
+    this.vfx.consume(sim, this.reducedFx);
+    this.vfx.draw(ctx, Math.min(100, frameDt * 1000));
     ctx.restore();
     ctx.globalAlpha = 1;
 
