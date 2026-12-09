@@ -95,6 +95,7 @@ export const SurvivorsHUD: React.FC<{
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext('2d', { alpha: false })!;
     const renderer = new SurvivorsRenderer();
+    renderer.setWeapon(setup.weaponName);
     let cssW = 0;
     let cssH = 0;
     let dpr = 1;

@@ -23,12 +23,15 @@ OUT = os.path.join(ROOT, 'art', 'frames')
 KEY = (255, 0, 255)
 
 # character -> art px height of its standing reference frame
-REF = {'warrior': 56, 'mage': 56, 'paladin': 60, 'thrall': 46, 'stalker': 30, 'hexer': 46, 'warden': 84}
+REF = {'weapon': 34, 'warrior': 56, 'mage': 56, 'paladin': 60, 'thrall': 46, 'stalker': 30, 'hexer': 46, 'warden': 84}
 
 # sheet file -> character, reference frame index (standing pose), optional
 # fixed column split (sprites that touch), blob splits {blob: n}, anims
 SHEETS = {
-    'warrior_walk': dict(char='warrior', ref=0, cols=4, anims={'walk': [0, 1, 2, 3]}),
+    # empty-handed walk (the weapon is an overlay drawn in code, see renderer WEAPON_HOLDERS)
+    'warrior_walk_empty': dict(char='warrior', ref=0, cols=4, anims={'walk': [0, 1, 2, 3]}),
+    # 8 weapon sprites, head up; scaled so the first (war hammer) is REF['weapon'] art px tall
+    'weapons': dict(char='weapon', ref=0, anims={f'w{i}': [i] for i in range(8)}),
     'warrior_poses': dict(char='warrior', ref=2, anims={'windup': [0], 'attack': [1], 'cleave': [2, 3], 'spin': [4], 'shout': [5]}),
     'warrior_death': dict(char='warrior', ref=0, anims={'charge': [0], 'death': [1, 2]}),
     'mage_walk': dict(char='mage', ref=1, anims={'walk': [0, 1, 2, 3]}),

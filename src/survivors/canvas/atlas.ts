@@ -81,6 +81,24 @@ export class Atlas {
     const w = r[2] * px;
     ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - dh + OUTLINE * px, w, dh);
   }
+
+  /**
+   * Draw a held item (weapon overlay) rotated about its grip. `px` = world px
+   * per art px, (gx, gy) = grip as a fraction of the frame, `rot` radians
+   * (0 = head straight up). flip mirrors the whole thing around the hand.
+   */
+  drawHeld(ctx: CanvasRenderingContext2D, r: Rect, x: number, y: number, px: number, gx: number, gy: number, rot: number, flip: boolean, white = false): void {
+    const src = this.srcs[white ? 2 : 0];
+    if (!r || !src) return;
+    const w = r[2] * px;
+    const h = r[3] * px;
+    ctx.save();
+    ctx.translate(x, y);
+    if (flip) ctx.scale(-1, 1);
+    ctx.rotate(rot);
+    ctx.drawImage(src, r[0], r[1], r[2], r[3], -w * gx, -h * gy, w, h);
+    ctx.restore();
+  }
 }
 
 let shared: Atlas | null = null;

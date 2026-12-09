@@ -33,6 +33,8 @@ export interface RunSetup extends RunPick {
   enhancers: string[];
   rerollTokens: number;
   unlockedAbilities?: string[];
+  /** Equipped weapon's name: picks the weapon sprite drawn in the hero's hand. */
+  weaponName?: string;
 }
 
 export type HubTab = 'hero' | 'armory' | 'altar' | 'talents' | 'settings';

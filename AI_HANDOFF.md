@@ -213,6 +213,13 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Effects less cartoony: ability FX + glowing shots drawn additive; novas are soft luminous ground rings (`Lighting.ring`); elite/player auras are glows not filled ellipses; status rings thinner; hit flash is a 40-50% white overlay instead of a full white silhouette.
 - `art/v2/warrior_walk_empty.jpg`: the correct empty-handed warrior walk (owner's note). Swap it in WITH weapon overlays (poses sheet 78457 is also empty-handed).
 
+### Screens pass + weapon overlays (DONE, 2026-12-08 night)
+- Flow screen sheets in art/screens/*.jpg -> `scripts/art/cut_screens.py` -> ui/kit/screens/* (crests, doll, slot frames + 8 slot silhouettes, bag cell/back, tooltip, stat plaque, compare arrows, talent node frames + connectors, tree backdrops, class splashes) and ui/icons/tal_<class>_<node>.png (27 talent icons; mapping in TALENT_ICON_ORDER). `ui/screenArt.ts` kit()/kitBg() helpers; `ui/screens.css` layer after kit.css.
+- Hero tab: class crests row (`ClassCrests`, shared with Armory + Talents), swipeable splash showcase with stats, starter abilities as icon tiles + description line, sticky Begin Run dock.
+- Armory: paper doll backdrop with 6 slot squares (rarity glow, silhouettes when empty), total gear stat plaque, item tooltip with compare arrows, 5-column bag grid. The old right-column overflow is gone.
+- Talents: nodes as round frames with icons on the class backdrop, chain links between tiers (lit when the tier is open), tap -> detail box -> Learn.
+- Weapon overlays: warrior walk now from art/v2/warrior_walk_empty.jpg; 8 weapons from art/v2/weapons.jpg packed as atlas frames weapon/w0..w7. renderer `WEAPON_HOLDERS` (hand anchor art px, grip fraction), swing on cast (raise behind, slam through), levelled on Charge, `setWeapon(name)` hashes the equipped weapon's name to a sprite (RunSetup.weaponName). Anchors need live tuning on device. Paladin/mage still have baked weapons.
+
 ## NEXT (in order)
 0. Weapon overlay sprites from the weapons sheet (gear-driven look), Paladin altar secrets + enhancers + own FX for Judgment, merge the older survivors.css passes into kit.css (style lock cleanup), music player once tracks are chosen.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.

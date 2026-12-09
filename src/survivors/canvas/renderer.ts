@@ -1187,13 +1187,51 @@ export class SurvivorsRenderer {
     else if (wind && sim.castFlash > 0.11) fr = wind[0];
     else if (atk && sim.castFlash > 0) fr = atk[0];
     else if (moving) fr = walk[((sim.time * 7) | 0) % walk.length];
-    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, false, sheet);
+    const flip = sim.faceX < 0;
+    const hold = WEAPON_HOLDERS[sheet];
+    const dead = sim.state === 'dead';
+    const weapon = hold && !dead ? a.frames('weapon', this.weapon) ?? a.frames('weapon', 'w2') : undefined;
+    // weapon pose: idle sway, raised on windup, swung through on the strike, levelled on Charge
+    let rot = 0.3 + (moving ? Math.sin(sim.time * 7 * Math.PI) * 0.08 : Math.sin(sim.time * 2) * 0.04);
+    let hx = hold?.hand[0] ?? 0;
+    let hy = hold?.hand[1] ?? 0;
+    if (sim.dashTime > 0) {
+      rot = 1.35;
+      hx += 2;
+    } else if (sim.castFlash > 0) {
+      const t = 1 - sim.castFlash / 0.18; // 0 -> 1 over the cast
+      const e = t < 0.35 ? t / 0.35 : 1;
+      const back = -0.95;
+      const through = 2.0;
+      rot = t < 0.35 ? 0.3 + (back - 0.3) * e : back + (through - back) * (1 - Math.pow(1 - (t - 0.35) / 0.65, 3));
+      hy -= t < 0.35 ? 6 * e : 6 * (1 - (t - 0.35) / 0.65);
+    }
+    const ws = (ART_HEIGHT[sheet] ?? 44) / (ATLAS_REF[sheet] ?? 56);
+    const wx = sim.px + (flip ? -hx : hx) * ws;
+    const wy = foot - hy * ws;
+    // a raised weapon sits behind the body, a lowered one in front
+    const behind = weapon && rot < -0.6;
+    if (weapon && behind) a.drawHeld(ctx, weapon[0], wx, wy, ws, 0.5, hold!.grip, rot, flip);
+    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, false, sheet);
+    if (weapon && !behind) a.drawHeld(ctx, weapon[0], wx, wy, ws, 0.5, hold!.grip, rot, flip);
     if (blink) {
       ctx.globalAlpha = 0.4;
-      a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, true, sheet);
+      a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, true, sheet);
       ctx.globalAlpha = 1;
     }
     return true;
+  }
+
+  /** Weapon overlay frame id ('w0'..'w7'), picked from the equipped weapon at run start. */
+  weapon = 'w2';
+  setWeapon(name: string | undefined): void {
+    if (!name) {
+      this.weapon = 'w2';
+      return;
+    }
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+    this.weapon = 'w' + (Math.abs(h) % 8);
   }
 
   /** Snap the camera to the player (run start). */
@@ -1206,6 +1244,17 @@ export class SurvivorsRenderer {
     this.camY = sim.py - viewH / 2;
   }
 }
+
+/**
+ * Characters whose art is empty-handed and get a weapon drawn in their hand.
+ * hand = grip point in art px from the frame's centre-bottom (x right, y up),
+ * grip = where along the weapon (0 top .. 1 bottom) the hand holds it.
+ * Tune live with ?debug.
+ */
+const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> = {
+  warrior: { hand: [11, 26], grip: 0.8 },
+};
+const ATLAS_REF: Record<string, number> = { warrior: 56, mage: 56, paladin: 60 };
 
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, paladin: 47, thrall: 36, stalker: 24, hexer: 36, warden: 84 };

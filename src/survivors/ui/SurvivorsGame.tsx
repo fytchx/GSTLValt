@@ -28,6 +28,7 @@ export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
     enhancers: activeEnhancers(items, pick.classId),
     rerollTokens: save.rerollTokens,
     unlockedAbilities: [...save.unlockedAbilities[pick.classId], ...save.unlockedShared],
+    weaponName: items.find((i) => i?.slot === 'weapon')?.name,
   };
 }
 

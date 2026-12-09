@@ -31,6 +31,32 @@
     "warrior_death_1.png"
    ]
   },
+  "weapon": {
+   "w0": [
+    "weapon_w0_0.png"
+   ],
+   "w1": [
+    "weapon_w1_0.png"
+   ],
+   "w2": [
+    "weapon_w2_0.png"
+   ],
+   "w3": [
+    "weapon_w3_0.png"
+   ],
+   "w4": [
+    "weapon_w4_0.png"
+   ],
+   "w5": [
+    "weapon_w5_0.png"
+   ],
+   "w6": [
+    "weapon_w6_0.png"
+   ],
+   "w7": [
+    "weapon_w7_0.png"
+   ]
+  },
   "mage": {
    "walk": [
     "mage_walk_0.png",
@@ -148,6 +174,7 @@
   }
  },
  "ref": {
+  "weapon": 34,
   "warrior": 56,
   "mage": 56,
   "paladin": 60,
