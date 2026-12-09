@@ -55,6 +55,7 @@ export const SurvivorsHUD: React.FC<{
       bonuses: setup.bonuses,
       enhancers: setup.enhancers,
       rerollTokens: setup.rerollTokens,
+      endless: setup.endless,
     });
   const sim = simRef.current;
 

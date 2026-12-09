@@ -60,6 +60,8 @@ export interface RunPick {
   dashId?: string;
   /** Optional manual seed code (e.g. LEY-94K). */
   seed?: string;
+  /** Endless Descent (unlocks after the first Warden kill). */
+  endless?: boolean;
 }
 
 /** Everything a run needs: the pick plus gear/talent bonuses from the save. */
@@ -751,7 +753,12 @@ export const CampfireHub: React.FC<HubProps> = ({
                 { id: 'act1' as const, title: 'Act I · The Prison', sub: '10:00 Descent · Boss: The Warden', unlocked: true },
                 { id: 'act2' as const, title: 'Act II · The Ley-Cistern', sub: 'Locked — Coming Soon', unlocked: false },
                 { id: 'act3' as const, title: 'Act III · Dreadspire Core', sub: 'Locked — Clear Act II', unlocked: false },
-                { id: 'endless' as const, title: 'Endless Mode', sub: 'Locked — Clear Act III', unlocked: false },
+                {
+                  id: 'endless' as const,
+                  title: 'Endless Descent',
+                  sub: save.record.wins > 0 ? 'Act I past 10:00 · elites every 1:30 · +1 Ley Gem per 3:00' : 'Locked — Slay the Warden',
+                  unlocked: save.record.wins > 0,
+                },
               ].map((m) => (
                 <button
                   key={m.id}
@@ -787,6 +794,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                   ...setup,
                   starters: activeStarters,
                   dashId: activeMoveId,
+                  endless: selectedMode === 'endless',
                 };
                 saveSetup(finalPick);
                 setShowActModal(false);

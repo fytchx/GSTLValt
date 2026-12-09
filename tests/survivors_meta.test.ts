@@ -440,3 +440,15 @@ runTest('v3: Descent Score follows the formula', () => {
   // endless time multiplies
   assert.ok(descentScore({ ...r, time: 900 }).endlessMul > 1);
 });
+
+runTest('v3 Endless Descent: the Warden does not end the run, elites keep coming', () => {
+  const sim = new SurvivorsSim({ classId: 'mage', endless: true, seed: 7 });
+  const w = sim.spawnEnemy('warden', sim.px + 300, sim.py);
+  (sim as unknown as { killEnemy(e: unknown): void }).killEnemy(w);
+  assert.equal(sim.wardenSlain, true);
+  assert.notEqual(sim.state, 'won');
+  const normal = new SurvivorsSim({ classId: 'mage', seed: 7 });
+  const w2 = normal.spawnEnemy('warden', normal.px + 300, normal.py);
+  (normal as unknown as { killEnemy(e: unknown): void }).killEnemy(w2);
+  assert.equal(normal.state, 'won');
+});

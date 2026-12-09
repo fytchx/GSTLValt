@@ -105,7 +105,7 @@ export const SurvivorsGame: React.FC = () => {
             time: sim.stats.time,
             level: sim.level,
             kills: sim.stats.kills,
-            won: sim.state === 'won',
+            won: sim.state === 'won' || sim.wardenSlain,
             goldFound: sim.goldFound,
             classId: sim.cls.id,
             chests: sim.chestsFound,
@@ -132,10 +132,10 @@ export const SurvivorsGame: React.FC = () => {
           }
         }
         s.record.runs++;
-        if (sim.state === 'won') s.record.wins++;
+        if (sim.state === 'won' || sim.wardenSlain) s.record.wins++;
         s.record.bestTime = Math.max(s.record.bestTime, sim.stats.time);
         recordClassRun(s, sim.cls.id, {
-          won: sim.state === 'won',
+          won: sim.state === 'won' || sim.wardenSlain,
           time: sim.stats.time,
           score: rewards.runScore,
           endlessTime: Math.max(0, sim.stats.time - sim.act.duration),

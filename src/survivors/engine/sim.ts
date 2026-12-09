@@ -349,6 +349,8 @@ export interface SimOptions {
   dashId?: string;
   /** Optional snapshot from the player's previous run for Soul-Echo encounters. */
   lastEcho?: SoulEchoSnapshot;
+  /** Endless Descent: the Warden's death doesn't end the run; scaling continues past the act. */
+  endless?: boolean;
 }
 
 
@@ -365,6 +367,9 @@ const RECYCLE_DIST = 820;
 const RECYCLE_DIST2 = RECYCLE_DIST * RECYCLE_DIST;
 
 /** Sound played when an auto-cast fires, by ability kind (none for trails). */
+/** Endless Descent tuning (first guesses). */
+export const ENDLESS = { eliteEvery: 90, hpPerMinute: 0.15 };
+
 const CAST_SFX: Partial<Record<string, SfxKind>> = {
   strike: 'swing', cone: 'swing', axe: 'swing', volley: 'swing',
   fireball: 'fire', nova: 'nova', shout: 'nova', aegis: 'nova',
@@ -378,6 +383,10 @@ export class SurvivorsSim {
   readonly cls: ClassDef;
   readonly move: MovementDef;
   readonly base: RunStats;
+  readonly endless: boolean;
+  /** Endless: the act boss is dead and the run continues. */
+  wardenSlain = false;
+  private nextEndlessElite = 0;
   readonly rng: RunRngStreams;
   readonly seedCode: string;
   readonly rand: () => number;
@@ -543,6 +552,7 @@ export class SurvivorsSim {
     this.rand = this.rng.combatRng;
     this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
     this.move = MOVEMENT[(opts.dashId as keyof typeof MOVEMENT) ?? this.spec?.dashId ?? this.cls.dash.id] ?? MOVEMENT[this.cls.dash.id];
+    this.endless = !!opts.endless;
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
     this.mutator = opts.seed !== undefined
       ? FLOOR_MUTATOR_LIST[Math.floor(this.rng.eventRng() * FLOOR_MUTATOR_LIST.length)]
@@ -999,7 +1009,8 @@ export class SurvivorsSim {
   spawnEnemy(kind: EnemyKind, x: number, y: number): Enemy {
     const def = ENEMIES[kind];
     const e = this.enemyPool.pop() ?? newEnemy();
-    const scale = def.boss ? 1 : 1 + RUN.hpScalePerMinute * (this.time / 60);
+    let scale = def.boss ? 1 : 1 + RUN.hpScalePerMinute * (this.time / 60);
+    if (this.endless && !def.boss && this.time > this.act.duration) scale *= 1 + ENDLESS.hpPerMinute * ((this.time - this.act.duration) / 60);
     e.id = this.nextId++; e.kind = kind; e.boss = !!def.boss; e.x = x; e.y = y; e.kx = 0; e.ky = 0;
     e.maxHp = def.hp * scale; e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed * (this.mutator?.enemySpeedMul ?? 1);
     e.contactCd = 0; e.shotCd = (def.shotCooldown ?? 0) * (0.5 + this.rand());
@@ -1190,6 +1201,14 @@ export class SurvivorsSim {
     const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
     if (e.kind === 'warden') {
+      if (this.endless) {
+        this.wardenSlain = true;
+        this.warden = null;
+        this.nextEndlessElite = this.time + ENDLESS.eliteEvery;
+        this.banners.push({ text: 'ENDLESS DESCENT', sub: 'The Vault does not end', color: '#c084fc' });
+        this.sfxQueue.push('boss');
+        return;
+      }
       this.state = 'won';
       this.stats.time = this.time;
       return;
@@ -2277,6 +2296,26 @@ export class SurvivorsSim {
       this.nextFormationTime += 75;
       const kind = this.rng.spawnRng() < 0.5 ? 'breachRing' : 'stalkerPhalanx';
       this.spawnFormation(kind);
+    }
+    if (this.wardenSlain && this.time >= this.nextEndlessElite) {
+      this.nextEndlessElite += ENDLESS.eliteEvery;
+      const defs = Object.values(this.act.elites);
+      const pool = this.act.affixPool;
+      if (defs.length && pool.length) {
+        const def = defs[(this.rng.eventRng() * defs.length) | 0];
+        const a1 = pool[(this.rng.eventRng() * pool.length) | 0];
+        const e = this.spawnElite(def, a1, undefined, true);
+        const rest = pool.filter((id) => id !== a1);
+        if (rest.length) {
+          const a2 = AFFIXES[rest[(this.rng.eventRng() * rest.length) | 0]];
+          e.maxHp *= a2.hpMul ?? 1;
+          e.hp = e.maxHp;
+          e.speed *= a2.speedMul ?? 1;
+          e.dmgMul *= a2.damageMul ?? 1;
+          this.banners.push({ text: 'ELITE INCOMING', sub: `${def.name} · ${AFFIXES[a1].name} + ${a2.name}`, color: def.color });
+        }
+        this.sfxQueue.push('boss');
+      }
     }
     this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul;
     while (this.spawnAcc >= 1) {
