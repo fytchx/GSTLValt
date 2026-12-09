@@ -275,3 +275,39 @@ runTest('loadout holds 5 abilities', () => {
   for (const id of ['thunderClap', 'throwingAxe', 'rend']) sim.setAbilityLevel(id, 1);
   assert.equal(sim.abilities.length, 5);
 });
+
+runTest('class resources fill from their gains and fire their burst', () => {
+  // Warrior: Fury from being hurt, Bloodrage boosts attack speed for 4s
+  const w = new SurvivorsSim({ classId: 'warrior', seed: 5 });
+  w.hp = w.maxHp = 1e9;
+  const as0 = w.attackSpeed;
+  for (let i = 0; i < 9; i++) w.gainResource('hurt');
+  assert.equal(w.resourceCaps, 1);
+  assert.ok(w.burstTime > 3.9 && w.attackSpeed > as0, 'Bloodrage active');
+  // Mage: only every 3rd spell cast pays 1 charge; 4 charges = surge
+  const m = new SurvivorsSim({ classId: 'mage', seed: 5 });
+  const fb = ABILITIES.fireball;
+  for (let i = 0; i < 2; i++) m.gainResource('cast', fb);
+  assert.equal(m.resource, 0);
+  m.gainResource('cast', fb);
+  assert.equal(m.resource, 1);
+  for (let i = 0; i < 9; i++) m.gainResource('cast', fb);
+  assert.equal(m.resourceCaps, 1);
+  // attack-type casts never feed Ley-Charges
+  const m2 = new SurvivorsSim({ classId: 'mage', seed: 5 });
+  for (let i = 0; i < 30; i++) m2.gainResource('cast', ABILITIES.heroicStrike);
+  assert.equal(m2.resource, 0);
+  // Paladin: blocks feed Zeal
+  const p = new SurvivorsSim({ classId: 'paladin', seed: 5 });
+  p.onBlock();
+  assert.equal(p.resource, 1);
+});
+
+runTest('a burst in a real run: resources cap within 3 minutes for every class', () => {
+  for (const classId of ['warrior', 'mage', 'paladin'] as const) {
+    const sim = new SurvivorsSim({ classId, seed: 11 });
+    sim.hp = sim.maxHp = 1e9;
+    steps(sim, 180);
+    assert.ok(sim.resourceCaps > 0, `${classId} never filled its resource`);
+  }
+});

@@ -4,7 +4,7 @@
 //
 // Schema follows "Dreadspire: Class, Item & Economy Evolution Spec".
 // Fields marked (chunk N) are declared now and wired in that chunk; until
-// then the engine ignores them, so this file changes no gameplay.
+// then the engine ignores them.
 
 import type { MovementKind } from './abilities';
 import type { StatBonus } from '../engine/statCalc';
@@ -24,20 +24,43 @@ export const DAMAGE_TAGS: DamageTag[] = [
 /** Stat bumps a resource, spec or Ascendance grants: same keys as gear/talents. */
 export type StatBonuses = Partial<StatBonus>;
 
-/** Class resource: Fury, Ley-Charges, Zeal... (chunk 3). */
+/** When a class resource fills. Only a primary cast counts (never a
+ *  Multi-Cast copy or a burst's extra casts), so it can't feed itself. */
+export interface ResourceGain {
+  on: 'cast' | 'hurt' | 'block';
+  amount: number;
+  /** Only every Nth qualifying event pays out (Ley-Charges: every 3rd spell). */
+  every?: number;
+  /** Cast must come from an ability with this tag (Fury: melee). */
+  tag?: DamageTag;
+  /** Cast must be this speed type ('spell' = Haste-scaled). */
+  speedType?: 'attack' | 'spell';
+}
+
+/** Class resource: Fury, Ley-Charges, Zeal. Fills from `gains`; at `max`
+ *  it empties and fires `burst`. Engine code is generic: no class names. */
 export interface ClassResourceConfig {
   id: string;
   name: string;
   max: number;
-  gainTrigger: 'onHitOrHurt' | 'onCast' | 'onBlockOrCast';
-  gainAmount: number;
-  burstEffect: {
-    duration: number;
+  gains: ResourceGain[];
+  burst: {
+    name: string;
     description: string;
+    /** Seconds the stat bonuses last (0 = none). */
+    duration: number;
     statBonuses?: StatBonuses;
-    freeNextCast?: boolean;
-    guaranteedMulticast?: number;
-    onTriggerAbilityId?: string;
+    /** Applies to the next primary cast after the burst. */
+    nextCast?: {
+      resetCooldown?: boolean;
+      /** Extra copies of that cast (Ley-Charges: 2 = casts 3 times). */
+      extraCasts?: number;
+      /** Fraction of its cooldown refunded (0.5 = half). */
+      cooldownRefund?: number;
+      /** Also casts this owned ability at `scale` damage (Zeal: mini Hallowed Ground). */
+      bonusAbilityId?: string;
+      bonusScale?: number;
+    };
   };
 }
 
@@ -101,7 +124,7 @@ export interface ClassDefinition {
   initialUnlocks: string[];
 
   // --- systems (declared, wired later)
-  resource?: ClassResourceConfig; // chunk 3
+  resource?: ClassResourceConfig;
   specs: SpecDefinition[]; // chunk 4
 
   // --- presentation
@@ -130,6 +153,22 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     speed: 135,
     affinityTags: ['physical', 'bleed', 'melee', 'aoe'],
     dash: { id: 'charge' },
+    resource: {
+      id: 'fury',
+      name: 'Fury',
+      max: 100,
+      gains: [
+        { on: 'cast', tag: 'melee', amount: 8 },
+        { on: 'hurt', amount: 12 },
+      ],
+      burst: {
+        name: 'Bloodrage',
+        description: '+25% Attack Speed and Move Speed for 4s; your next ability resets its cooldown.',
+        duration: 4,
+        statBonuses: { attackSpeed: 0.25, moveSpeed: 0.25 },
+        nextCast: { resetCooldown: true },
+      },
+    },
     starters: ['heroicStrike', 'cleave', 'thunderClap'],
     extras: ['throwingAxe', 'battleShout', 'rend'],
     initialUnlocks: ['heroicStrike', 'cleave', 'throwingAxe'],
@@ -148,6 +187,18 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     speed: 142,
     affinityTags: ['fire', 'frost', 'arcane', 'projectile', 'aoe'],
     dash: { id: 'blink' },
+    resource: {
+      id: 'leyCharge',
+      name: 'Ley-Charges',
+      max: 4,
+      gains: [{ on: 'cast', speedType: 'spell', every: 3, amount: 1 }],
+      burst: {
+        name: 'Ley-Surge',
+        description: 'Your next spell casts 3 times and refunds half its cooldown.',
+        duration: 0,
+        nextCast: { extraCasts: 2, cooldownRefund: 0.5 },
+      },
+    },
     starters: ['fireball', 'frostNova', 'arcaneOrb'],
     extras: ['chainLightning', 'pyreTrail', 'iceLance'],
     initialUnlocks: ['fireball', 'frostNova', 'chainLightning'],
@@ -166,6 +217,21 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     speed: 128,
     affinityTags: ['radiant', 'fire', 'melee', 'aoe', 'shield'],
     dash: { id: 'charge' },
+    resource: {
+      id: 'zeal',
+      name: 'Zeal',
+      max: 5,
+      gains: [
+        { on: 'cast', every: 4, amount: 1 },
+        { on: 'block', amount: 1 },
+      ],
+      burst: {
+        name: 'Zealotry',
+        description: 'Your next ability Multi-Casts and drops Hallowed Ground at your feet (60%).',
+        duration: 0,
+        nextCast: { extraCasts: 1, bonusAbilityId: 'hallowedGround', bonusScale: 0.6 },
+      },
+    },
     starters: ['zealotStrike', 'purgingFlame', 'judgment'],
     extras: ['hallowedGround', 'blessedBanner', 'brandOfFaith'],
     // no Blood Altar secrets for the Paladin yet: whole kit open from the start

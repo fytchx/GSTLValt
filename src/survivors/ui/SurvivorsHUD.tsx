@@ -56,6 +56,8 @@ export const SurvivorsHUD: React.FC<{
   const hpRef = useRef<HTMLDivElement>(null);
   const hpText = useRef<HTMLSpanElement>(null);
   const xpRef = useRef<HTMLDivElement>(null);
+  const resRef = useRef<HTMLDivElement>(null);
+  const resWrap = useRef<HTMLDivElement>(null);
   const lvRef = useRef<HTMLSpanElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
   const teRef = useRef<HTMLSpanElement>(null);
@@ -136,6 +138,8 @@ export const SurvivorsHUD: React.FC<{
     let lastBuzz = 0;
     let lastHp = -1;
     let lastXp = -1;
+    let lastRes = -1;
+    let lastBurst = false;
     let lastCd = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -181,6 +185,15 @@ export const SurvivorsHUD: React.FC<{
       const xpQ = Math.round((sim.xp / sim.xpNext) * 400);
       if (xpQ !== lastXp && xpRef.current) xpRef.current.style.width = `${xpQ / 4}%`;
       lastXp = xpQ;
+      const res = sim.cls.resource;
+      if (res && resRef.current) {
+        const rq = Math.round((sim.resource / res.max) * 100);
+        if (rq !== lastRes) resRef.current.style.width = `${rq}%`;
+        lastRes = rq;
+        const on = sim.burstTime > 0;
+        if (on !== lastBurst && resWrap.current) resWrap.current.classList.toggle('sv-res-burst', on);
+        lastBurst = on;
+      }
       const cdQ = Math.round((sim.dashCd / (sim.move.cooldown * sim.base.dashCdMul)) * 100);
       if (cdQ !== lastCd && chargeFill.current) chargeFill.current.style.height = `${cdQ}%`;
       lastCd = cdQ;
@@ -461,6 +474,13 @@ export const SurvivorsHUD: React.FC<{
             <span ref={hpText} className="sv-hp-text">{sim.hp} / {sim.maxHp}</span>
           </div>
         </div>
+
+        {sim.cls.resource && (
+          <div ref={resWrap} className="sv-res" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
+            <div ref={resRef} className="sv-res-fill" style={{ background: sim.cls.resourceColor }} />
+            <span className="sv-res-name">{sim.cls.resource.name}</span>
+          </div>
+        )}
 
         {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps" />}
       </div>

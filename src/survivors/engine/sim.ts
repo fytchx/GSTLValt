@@ -42,6 +42,7 @@ import {
   type RandomEventKind,
   type ClassDef,
   type ClassId,
+  type ClassResourceConfig,
   type DamageTag,
   type EnemyKind,
   type MovementDef,
@@ -380,6 +381,15 @@ export class SurvivorsSim {
   readonly enhancers: Set<string>;
   private ironCd = 0;
   private castCount = 0;
+
+  // --- class resource (Fury / Ley-Charges / Zeal), driven by cls.resource
+  resource = 0;
+  /** Times the resource has filled this run (Ascendance charge source later). */
+  resourceCaps = 0;
+  /** Seconds left on the burst's stat bonuses. */
+  burstTime = 0;
+  private resourceTicks: number[] = [];
+  private pendingNextCast: NonNullable<ClassResourceConfig['burst']['nextCast']> | null = null;
   private fissureAcc = 0;
   private blasts: number[] = []; // x, y, damage triples (deferred explosions)
   private blastsSpare: number[] = [];
@@ -515,20 +525,26 @@ export class SurvivorsSim {
     return 0;
   }
 
+  /** Stat bonus from an active resource burst (Bloodrage...). */
+  burstStat(key: keyof StatBonus): number {
+    if (this.burstTime <= 0) return 0;
+    return this.cls.resource?.burst.statBonuses?.[key] ?? 0;
+  }
+
   get haste(): number {
-    return this.base.haste + this.hasteBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
+    return this.burstStat('haste') + this.base.haste + this.hasteBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
   }
 
   get attackSpeed(): number {
-    return this.base.attackSpeed + this.attackSpeedBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
+    return this.burstStat('attackSpeed') + this.base.attackSpeed + this.attackSpeedBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
   }
 
   get multicast(): number {
-    return Math.min(0.85, this.base.multicast + this.multicastBonus);
+    return Math.min(0.85, this.base.multicast + this.multicastBonus + this.burstStat('multicast'));
   }
 
   get critChance(): number {
-    return Math.min(1, this.base.crit + this.critBonus);
+    return Math.min(1, this.base.crit + this.critBonus + this.burstStat('crit'));
   }
 
   get mastery(): number {
@@ -997,7 +1013,64 @@ export class SurvivorsSim {
       this.hp = 0;
       this.state = 'dead';
       this.stats.time = this.time;
-    }
+    } else this.gainResource('hurt');
+  }
+
+  // ------------------------------------------------------------- class resource
+
+  /** Feed the class resource. `src` is the primary cast for 'cast' events. */
+  gainResource(on: 'cast' | 'hurt' | 'block', src?: AbilityDef): void {
+    const r = this.cls.resource;
+    if (!r || this.state !== 'playing') return;
+    r.gains.forEach((g, i) => {
+      if (g.on !== on) return;
+      if (g.tag && !(src && src.tags.includes(g.tag))) return;
+      if (g.speedType && src?.speedType !== g.speedType) return;
+      if (g.every && g.every > 1) {
+        this.resourceTicks[i] = (this.resourceTicks[i] ?? 0) + 1;
+        if (this.resourceTicks[i] % g.every !== 0) return;
+      }
+      this.resource = Math.min(r.max, this.resource + g.amount);
+    });
+    if (this.resource >= r.max) this.fireBurst(r);
+  }
+
+  /** Hook for blocks/absorbs (no block mechanic yet; Zeal listens). */
+  onBlock(): void {
+    this.gainResource('block');
+  }
+
+  private fireBurst(r: ClassResourceConfig): void {
+    this.resource = 0;
+    this.resourceCaps++;
+    this.burstTime = r.burst.duration;
+    this.pendingNextCast = r.burst.nextCast ?? null;
+    this.pushFx('synergy', this.px, this.py, 0, 0, 90, this.cls.resourceColor, 0.5);
+    this.sfxQueue.push('power');
+  }
+
+  /** Apply a pending burst to the primary cast that just went off. */
+  private applyNextCast(a: OwnedAbility): void {
+    const n = this.pendingNextCast;
+    if (!n) return;
+    this.pendingNextCast = null;
+    for (let i = 0; i < (n.extraCasts ?? 0); i++) this.cast(a);
+    if (n.bonusAbilityId && ABILITIES[n.bonusAbilityId]) this.castProxy(n.bonusAbilityId, n.bonusScale ?? 1);
+    if (n.resetCooldown) a.cd = 0;
+    else if (n.cooldownRefund) a.cd *= 1 - n.cooldownRefund;
+  }
+
+  /** Cast an ability the hero may not own, at Lv1 and `scale` damage/size. */
+  private castProxy(id: string, scale: number): void {
+    const def = ABILITIES[id];
+    const a: OwnedAbility = { def, level: 1, cd: 0, damage: 0, cooldown: 0, range: 0, arc: 0, count: 0, pierce: 0, duration: 0, radius: 0, rankBonus: false };
+    this.recompute(a);
+    a.damage *= scale;
+    a.radius *= scale;
+    a.range *= scale;
+    // ground effects drop at the hero's feet even when standing still
+    if (def.kind === 'trail') this.addZone('pyre', this.px, this.py, a.radius, a.damage, a.duration);
+    else this.cast(a);
   }
 
   // ------------------------------------------------------------- casting
@@ -1707,6 +1780,7 @@ export class SurvivorsSim {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.shoutBuff = Math.max(0, this.shoutBuff - dt);
+    this.burstTime = Math.max(0, this.burstTime - dt);
     this.ironCd = Math.max(0, this.ironCd - dt);
     this.castFlash = Math.max(0, this.castFlash - dt);
     this.hp = Math.min(this.maxHp, this.hp + RUN.regenPerSecond * dt);
@@ -1729,7 +1803,7 @@ export class SurvivorsSim {
         this.faceX = mx / Math.max(len, 1e-6);
         this.faceY = my / Math.max(len, 1e-6);
       }
-      const sp = this.base.speed * this.speedMul;
+      const sp = this.base.speed * (this.speedMul + this.burstStat('moveSpeed'));
       this.px = this.clampX(this.px + mx * sp * dt);
       this.py = this.clampY(this.py + my * sp * dt);
     }
@@ -1766,6 +1840,8 @@ export class SurvivorsSim {
           this.castFlash = 0.18;
           const snd = CAST_SFX[a.def.kind];
           if (snd) this.sfxQueue.push(snd);
+          this.applyNextCast(a);
+          this.gainResource('cast', a.def);
           // Multi-Cast: chance to fire a bonus cast immediately
           if (a.def.kind !== 'trail' && this.multicast > 0 && this.rand() < this.multicast) {
             this.cast(a);

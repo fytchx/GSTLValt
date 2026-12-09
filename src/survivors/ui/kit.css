@@ -330,3 +330,20 @@
 /* 5-slot loadout: shrink chips so 5 + the dash button fit a 360px-wide phone */
 .sv-chips[data-n='5'] { gap: 4px; }
 .sv-chips[data-n='5'] .sv-chip { width: 40px; height: 40px; }
+
+/* Class resource bar (Fury / Ley-Charges / Zeal), under the HP bar */
+.sv-res {
+  position: relative;
+  height: 8px;
+  margin: 3px auto 0;
+  width: min(62vw, 260px);
+  background: rgba(8, 8, 12, 0.85);
+  border: 1px solid rgba(200, 170, 110, 0.45);
+  overflow: hidden;
+}
+.sv-res-fill { height: 100%; width: 0; transition: width 0.12s linear; }
+.sv-res-name {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 7px 'Silkscreen', monospace; color: #f3e6c8; letter-spacing: 1px; text-shadow: 0 1px 1px #000;
+}
+.sv-res-burst { box-shadow: 0 0 8px 2px rgba(255, 200, 120, 0.7); border-color: #ffd27a; }
