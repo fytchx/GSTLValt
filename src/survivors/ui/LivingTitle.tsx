@@ -21,7 +21,7 @@ interface Bolt {
 export const LivingTitle: React.FC<{ reducedFx?: boolean }> = ({ reducedFx }) => {
   const [bolt, setBolt] = useState<Bolt | null>(null);
   const [flash, setFlash] = useState(0);
-  const [crackle, setCrackle] = useState(0);
+  const [crackling, setCrackling] = useState(false);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -44,7 +44,8 @@ export const LivingTitle: React.FC<{ reducedFx?: boolean }> = ({ reducedFx }) =>
       later(strike, 3200 + Math.random() * 4800);
     };
     const crack = () => {
-      setCrackle((c) => c + 1);
+      setCrackling(true);
+      later(() => setCrackling(false), 380);
       later(crack, 4500 + Math.random() * 5000);
     };
     later(strike, 1200);
@@ -80,8 +81,10 @@ export const LivingTitle: React.FC<{ reducedFx?: boolean }> = ({ reducedFx }) =>
       <div className="lt-logo">
         <img className="lt-emblem" src={`${T}/emblem.webp`} alt="" />
         <div className="lt-wordmark-wrap">
-          <img className="lt-wordmark" src={`${T}/wordmark.webp`} alt="Dreadspire" />
-          {crackle > 0 && <div key={crackle} className="lt-crackle" style={{ backgroundImage: `url(${T}/crackle.webp)` }} />}
+          {/* The crackle sheet is a second wordmark with different letterforms, so it can never sit on top
+              of this one without a double image. The crackle is now a brief glow on the wordmark itself,
+              switched off from JS (no reliance on an animation ending). */}
+          <img className={`lt-wordmark${crackling ? ' lt-wm-crackle' : ''}`} src={`${T}/wordmark.webp`} alt="Dreadspire" />
         </div>
       </div>
     </div>

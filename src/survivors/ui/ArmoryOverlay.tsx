@@ -23,7 +23,8 @@ import type { SaveData } from '../engine/persistence';
 import { enhancedValue, estimateItemPower } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
 import { iconFor } from './icons';
-import { GearIcon, HeroPortrait, SpritePreview, UiGlyph } from './OrnateUI';
+import { heroFull } from './CampfireScene';
+import { GearIcon, HeroPortrait, UiGlyph } from './OrnateUI';
 import { kit } from './screenArt';
 import { CURRENCY_ICONS } from './uiTheme';
 import { usePaged, V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Pager, V2Popover, V2SkullSlot } from './V2';
@@ -288,11 +289,12 @@ export const ArmoryOverlay: React.FC<{
     <div className="v2-armory">
       {nameplate}
       <div className="v2-doll">
+        <div className="v2-doll-art" aria-hidden="true">
+          <img key={classId} className="v2-hero-art v2-show-enter" src={heroFull(classId)} alt="" draggable={false} />
+        </div>
         <div className="v2-doll-col">{LEFT_COL.map(slotEl)}</div>
         <div className="v2-doll-mid">
-          <div className="v2-doll-hero">
-            <SpritePreview sheet={classId} size={120} glowColor={CLASSES[classId].color} />
-          </div>
+          <div className="v2-doll-hero" />
           <div className="v2-doll-plinths">{PLINTHS.map(slotEl)}</div>
         </div>
         <div className="v2-doll-col">{RIGHT_COL.map(slotEl)}</div>

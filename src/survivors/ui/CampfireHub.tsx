@@ -27,7 +27,7 @@ import {
 } from '../engine/statCalc';
 import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
-import { CampfireScene } from './CampfireScene';
+import { CampfireShowcase } from './CampfireScene';
 import { fmtDelta, fmtStat, fmtTime } from './format';
 import { classBanner, iconFor } from './icons';
 import { GearIcon, UiGlyph } from './OrnateUI';
@@ -369,7 +369,7 @@ export const CampfireHub: React.FC<HubProps> = ({
       <main className="v2-body">
         {(tab === 'hero' || tab === 'settings') && (
           <div className="v2-camp sv-enter-anim" key="tab-hero">
-            <CampfireScene v2 selectedClass={setup.classId} lockedIn={false} onSelectClass={pickClass} onLockIn={() => setLockedIn(true)} />
+            <CampfireShowcase selectedClass={setup.classId} onSelectClass={pickClass} onOpen={() => setLockedIn(true)} />
             <div className="v2-camp-panel">
               <HeroNameplate
                 classId={setup.classId}

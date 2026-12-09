@@ -17,6 +17,12 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 **Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
 
+## Latest (2026-12-09 — Master hero art in menus + clean title, Hark)
+- `scripts/art/cut_masters.py`: keys art/masters/master_<id>.png -> public/assets/heroes/<id>_full.webp (640 tall) + <id>_bust.webp (160 sq). Bust crops in BUST table.
+- Campfire = CampfireShowcase (CampfireScene.tsx): one hero at a time, full master art with idle breathe (.v2-hero-art), bust chips + swipe to switch, tap hero for loadout. Armory doll uses the full master art behind the slots. HeroPortrait uses busts.
+- Title: record card, wallet and big button removed; glowing "Tap to Descend" + best line, round settings icon. Logo double image fixed: crackle.webp is a second wordmark with different letterforms, so the overlay was dropped; the crackle is now a brief glow on the wordmark, switched off from JS.
+- Sub-tabs get a dark backing strip so they read over the forge art.
+
 ## Latest (2026-12-09 — UI pack v2, no-scroll hub, Hark)
 - Gemini UI pack v2 imported: `public/assets/ui-v2/` (backdrops as webp, frames quantized PNG). Re-import any new drop with `python3 scripts/art/import_ui_v2.py <unzipped dir>`; it regenerates `ui/uiV2.gen.ts` (paths + 9-slice insets) and `ui/uiV2.gen.css` (`.v2-<name>` classes, border-image at 0.36 design scale).
 - `ui/V2.tsx`: V2Frame, V2Button, V2IconButton, V2Tabs, V2Pager + usePaged, V2Sheet, V2Popover, V2ItemSquare, V2SkullSlot. Layout CSS: `ui/uiV2.css` (loaded last).

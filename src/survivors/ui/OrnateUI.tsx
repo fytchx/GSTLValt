@@ -196,11 +196,21 @@ const KIT = import.meta.glob('./kit/portrait_*.png', { eager: true, query: '?url
 >;
 
 /** Painted class portrait in the kit's portrait frame; falls back to the sprite when a class has none. */
+const MASTER_BUSTS = new Set(['warrior', 'mage', 'paladin']);
+
 export const HeroPortrait: React.FC<{ classId: string; size?: number; glowColor?: string }> = ({
   classId,
   size = 88,
   glowColor,
 }) => {
+  // Master-art busts (scripts/art/cut_masters.py) win over the old kit portraits.
+  if (MASTER_BUSTS.has(classId)) {
+    return (
+      <span className="sv-kit-portrait" style={{ width: size, height: size }}>
+        <img className="sv-kit-portrait-face" src={`/assets/heroes/${classId}_bust.webp`} alt="" draggable={false} style={{ objectFit: 'cover' }} />
+      </span>
+    );
+  }
   const src = KIT[`./kit/portrait_${classId}.png`];
   if (!src) return <SpritePreview sheet={classId} size={size} glowColor={glowColor} />;
   return (

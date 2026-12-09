@@ -135,3 +135,58 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
     </section>
   );
 };
+
+/** Hero master art (public/assets/heroes, from scripts/art/cut_masters.py). */
+export const heroFull = (id: string) => `/assets/heroes/${id}_full.webp`;
+export const heroBust = (id: string) => `/assets/heroes/${id}_bust.webp`;
+
+/**
+ * UI v2 hero select: one hero at a time, full master art standing by the painted fire.
+ * Bust chips switch heroes; swipe left/right on the stage cycles them.
+ */
+export const CampfireShowcase: React.FC<{
+  selectedClass: ClassId;
+  onSelectClass: (id: ClassId) => void;
+  onOpen: () => void;
+}> = ({ selectedClass, onSelectClass, onOpen }) => {
+  const touchX = React.useRef<number | null>(null);
+  const cycle = (dir: number) => {
+    const i = CLASS_ORDER.indexOf(selectedClass);
+    onSelectClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
+  };
+  const c = CLASSES[selectedClass];
+  return (
+    <section
+      className="v2-show"
+      aria-label="Choose your hero"
+      onTouchStart={(e) => {
+        touchX.current = e.touches[0].clientX;
+      }}
+      onTouchEnd={(e) => {
+        if (touchX.current === null) return;
+        const dx = e.changedTouches[0].clientX - touchX.current;
+        touchX.current = null;
+        if (Math.abs(dx) > 40) cycle(dx < 0 ? 1 : -1);
+      }}
+    >
+      <div className="v2-show-chips" role="tablist">
+        {CLASS_ORDER.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={id === selectedClass}
+            aria-label={CLASSES[id].name}
+            className={`v2-show-chip ${id === selectedClass ? 'v2-frame-item-sq-selected on' : 'v2-frame-item-sq-common'}`}
+            onClick={() => onSelectClass(id)}
+          >
+            <img src={heroBust(id)} alt="" draggable={false} />
+          </button>
+        ))}
+      </div>
+      <button type="button" className="v2-show-hero" onClick={onOpen} aria-label={`${c.name}: open loadout`} style={{ '--hero-glow': c.auraColor } as React.CSSProperties}>
+        <img key={selectedClass} className="v2-hero-art v2-show-enter" src={heroFull(selectedClass)} alt="" draggable={false} />
+      </button>
+    </section>
+  );
+};
