@@ -44,7 +44,7 @@ import {
   UiTopBar,
   UiWindow,
 } from './UiPrimitives';
-import { CURRENCY_ICONS, SUB_NAV_ITEMS, UI_PACK } from './uiTheme';
+import { CURRENCY_ICONS, SUB_NAV_ITEMS } from './uiTheme';
 
 export interface RunPick {
   classId: ClassId;
@@ -733,7 +733,7 @@ export const CampfireHub: React.FC<HubProps> = ({
 
                 {/* Primary START Button -> Opens Act / Mode Selection Modal */}
                 <UiButton
-                  variant="red"
+                  variant="gold"
                   className="ui-start-btn"
                   disabled={!ready}
                   onClick={() => setShowActModal(true)}
@@ -755,7 +755,6 @@ export const CampfireHub: React.FC<HubProps> = ({
                       className="ui-subnav-btn"
                       onClick={() => setTab(item.id)}
                     >
-                      <img src={UI_PACK.frames.squareStates.blueGlow} alt="" aria-hidden="true" className="ui-subnav-frame" />
                       <img src={item.icon} alt="" aria-hidden="true" className="ui-subnav-icon" />
                       <span>{item.label}</span>
                     </button>
@@ -774,7 +773,6 @@ export const CampfireHub: React.FC<HubProps> = ({
                     className="ui-subnav-btn"
                     onClick={() => setTab(item.id)}
                   >
-                    <img src={UI_PACK.frames.squareStates.blueGlow} alt="" aria-hidden="true" className="ui-subnav-frame" />
                     <img src={item.icon} alt="" aria-hidden="true" className="ui-subnav-icon" />
                     <span>{item.label}</span>
                   </button>

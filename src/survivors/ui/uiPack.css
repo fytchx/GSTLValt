@@ -1386,3 +1386,80 @@
 .ui-subnav-btn {
   height: 42px;
 }
+
+/* ==================== ASSET-FIT PASS: ZERO STRETCHED FRAMES ==================== */
+.ui-currency-pill {
+  border-image-slice: 34 fill;
+  border-image-width: 6px;
+  padding: 3px 8px;
+}
+
+.ui-panel {
+  border-image-slice: 34 fill;
+}
+.ui-panel-nameplate {
+  border-image-slice: 56 76;
+}
+.ui-window {
+  border-image-slice: 54;
+}
+.ui-window-ornate,
+.ui-card-ornate {
+  border-image-slice: 62;
+}
+.ui-card {
+  border-image-slice: 52;
+}
+.ui-card-thin {
+  border-image-slice: 44;
+}
+
+.ui-btn {
+  border-image-slice: 36 fill;
+}
+
+.ui-input-wrap {
+  border-width: 8px 16px;
+  border-image-slice: 28 48 fill;
+  border-image-width: 8px 16px;
+}
+.ui-input-wrap input {
+  padding: 2px 6px;
+}
+
+/* Sub-nav buttons use 9-sliced panel_dark instead of stretching 1:1 square frames */
+.ui-subnav-btn {
+  border-style: solid;
+  border-width: 8px;
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_dark.png);
+  border-image-slice: 34 fill;
+  border-image-width: 8px;
+  background: transparent;
+  height: 44px;
+  padding: 2px 4px;
+}
+.ui-subnav-btn:active {
+  transform: scale(0.96);
+}
+
+/* START button uses 9-sliced panel_gold instead of stretched header banner */
+.ui-start-btn {
+  border-width: 12px !important;
+  border-image-slice: 36 fill !important;
+  border-image-width: 12px !important;
+  padding: 6px 14px !important;
+  box-shadow: 0 0 18px rgba(235, 168, 52, 0.25);
+}
+
+/* Campfire ground ring sits under the hero's feet rather than behind their head */
+.ui-camp-ring {
+  top: 72%;
+  width: 72px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+}
+.ui-campfire-compact .ui-camp-ring {
+  top: 74%;
+  width: 58px;
+  height: 22px;
+}
