@@ -6,7 +6,7 @@ import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
 import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, reforgeStat, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canRankUp, checkAltarDiscoveries, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { canRankUp, checkAltarDiscoveries, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -180,6 +180,7 @@ export const SurvivorsGame: React.FC = () => {
       if (!canRankUp(s, classId, node)) return;
       s.talentEssence -= node.cost;
       s.talents[classId][node.id] = (s.talents[classId][node.id] ?? 0) + 1;
+      syncProgressionUnlocks(s);
     });
 
   const refund = (classId: ClassId) =>

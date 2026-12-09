@@ -49,6 +49,7 @@ export const SurvivorsHUD: React.FC<{
       classId: setup.classId,
       starters: setup.starters,
       specId: setup.specId,
+      dashId: setup.dashId,
       seed: setup.seed?.trim() || randomSeedCode(),
       lastEcho: setup.lastEcho,
       bonuses: setup.bonuses,

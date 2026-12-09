@@ -42,6 +42,9 @@ export interface SaveData {
   /** Chunk 8: hidden class mastery XP, unlocked kits, and Blood Altar progress. */
   classXp: Record<ClassId, number>;
   unlockedAbilities: Record<ClassId, string[]>;
+  unlockedSpecs: Record<ClassId, string[]>;
+  unlockedMoves: Record<ClassId, string[]>;
+  starterSlots: Record<ClassId, number>;
   unlockedShared: string[];
   awakenedSeals: string[];
   milestones: SaveMilestones;
@@ -67,6 +70,9 @@ export function newSave(): SaveData {
     record: { runs: 0, wins: 0, bestTime: 0 },
     classXp: Object.fromEntries(classes.map((c) => [c, 0])) as Record<ClassId, number>,
     unlockedAbilities: Object.fromEntries(classes.map((c) => [c, [...CLASSES[c].initialUnlocks]])) as Record<ClassId, string[]>,
+    unlockedSpecs: Object.fromEntries(classes.map((c) => [c, [CLASSES[c].specs[0].id]])) as Record<ClassId, string[]>,
+    unlockedMoves: Object.fromEntries(classes.map((c) => [c, [CLASSES[c].dash.id]])) as Record<ClassId, string[]>,
+    starterSlots: Object.fromEntries(classes.map((c) => [c, 1])) as Record<ClassId, number>,
     unlockedShared: [...INITIAL_SHARED_ABILITIES],
     awakenedSeals: [],
     milestones: { kragSlain: false, vexSlain: false, vaneSlain: false, mimicSlain: false, wardenSlain: false, maxRunLevel: 1 },
@@ -104,6 +110,16 @@ export function migrate(raw: unknown): SaveData {
     if (Array.isArray(ua) && ua.length) {
       s.unlockedAbilities[c] = Array.from(new Set([...CLASSES[c].initialUnlocks, ...ua.filter((x) => typeof x === 'string')]));
     }
+    const us = r.unlockedSpecs?.[c];
+    if (Array.isArray(us) && us.length) {
+      s.unlockedSpecs[c] = Array.from(new Set([CLASSES[c].specs[0].id, ...us.filter((x) => typeof x === 'string')]));
+    }
+    const um = r.unlockedMoves?.[c];
+    if (Array.isArray(um) && um.length) {
+      s.unlockedMoves[c] = Array.from(new Set([CLASSES[c].dash.id, ...um.filter((x) => typeof x === 'string')]));
+    }
+    const ss = r.starterSlots?.[c];
+    if (typeof ss === 'number' && ss >= 1) s.starterSlots[c] = Math.min(2, Math.floor(ss));
   }
   if (Array.isArray(r.unlockedShared)) {
     s.unlockedShared = Array.from(new Set([...INITIAL_SHARED_ABILITIES, ...r.unlockedShared.filter((x) => typeof x === 'string')]));
@@ -121,6 +137,7 @@ export function migrate(raw: unknown): SaveData {
       maxRunLevel: Math.max(1, num(r.milestones.maxRunLevel, 1)),
     };
   }
+  syncProgressionUnlocks(s);
   return s;
 }
 
@@ -135,6 +152,36 @@ export function applyAltarSeal(save: SaveData, seal: AltarSeal): void {
   }
   if (seal.bonusTokens) {
     save.rerollTokens = Math.min(SHOP.maxRerollTokens, save.rerollTokens + seal.bonusTokens);
+  }
+}
+
+
+/** Sync decoupled Spec, Class Movement Ability, and 2nd Starter Slot unlocks from progression. */
+export function syncProgressionUnlocks(save: SaveData): void {
+  for (const c of Object.keys(CLASSES) as ClassId[]) {
+    const cls = CLASSES[c];
+    const spent = Object.values(save.talents[c] ?? {}).reduce((a, b) => a + b, 0);
+    const xp = save.classXp[c] ?? 0;
+
+    // 2nd Starter Slot unlocks once the player has 2+ talent points in that class or 2+ runs
+    if (spent >= 2 || save.record.runs >= 2) {
+      save.starterSlots[c] = 2;
+    }
+
+    // Spec 2 & Move 2
+    const specs = new Set(save.unlockedSpecs[c] ?? [cls.specs[0].id]);
+    const moves = new Set(save.unlockedMoves[c] ?? [cls.dash.id]);
+    if (spent >= 3 || xp >= 150 || save.milestones.kragSlain) {
+      if (cls.specs[1]) specs.add(cls.specs[1].id);
+      if (cls.specs[0]) moves.add(cls.specs[0].dashId);
+      if (cls.specs[1]) moves.add(cls.specs[1].dashId);
+    }
+    if (spent >= 6 || xp >= 400 || save.milestones.vexSlain || save.milestones.wardenSlain) {
+      if (cls.specs[2]) specs.add(cls.specs[2].id);
+      if (cls.specs[2]) moves.add(cls.specs[2].dashId);
+    }
+    save.unlockedSpecs[c] = Array.from(specs);
+    save.unlockedMoves[c] = Array.from(moves);
   }
 }
 
@@ -155,6 +202,7 @@ export function checkAltarDiscoveries(save: SaveData): AltarSeal[] {
       found.push(seal);
     }
   }
+  syncProgressionUnlocks(save);
   return found;
 }
 

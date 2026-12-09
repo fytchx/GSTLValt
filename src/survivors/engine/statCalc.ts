@@ -116,3 +116,59 @@ export function talentBonus(classId: ClassId, ranks: Record<string, number>): Pa
 }
 
 export type Equipped = Record<GearSlot, string | null>;
+
+const RARITY_POWER: Record<string, number> = {
+  common: 10,
+  uncommon: 25,
+  rare: 50,
+  epic: 85,
+  legendary: 135,
+};
+
+const STAT_WEIGHTS: Record<keyof StatBonus, number> = {
+  damage: 180,
+  attackSpeed: 160,
+  haste: 160,
+  crit: 170,
+  multicast: 200,
+  mastery: 140,
+  synergyDamage: 140,
+  defense: 150,
+  moveSpeed: 110,
+  maxHp: 0.45,
+  pull: 45,
+  dashCooldown: 120,
+  dashRange: 80,
+  rerolls: 25,
+};
+
+/** Centralized Item Power score weighting base stats, rarity, enhancement, and Legendary procs. */
+export function estimateItemPower(item: GearItem | null | undefined): number {
+  if (!item) return 0;
+  let score = (RARITY_POWER[item.rarity] ?? 10) + item.plus * 14;
+  for (const st of item.stats) {
+    const val = enhancedValue(st.value, item.plus);
+    score += val * (STAT_WEIGHTS[st.stat] ?? 100);
+  }
+  if (item.enhancer) score += 45;
+  return Math.round(score);
+}
+
+/** Stat deltas between a candidate stash item and the currently equipped item. */
+export function compareItemStats(
+  candidate: GearItem,
+  current: GearItem | null | undefined,
+): { stat: keyof StatBonus; delta: number }[] {
+  const map = new Map<keyof StatBonus, number>();
+  for (const st of candidate.stats) {
+    map.set(st.stat, (map.get(st.stat) ?? 0) + enhancedValue(st.value, candidate.plus));
+  }
+  if (current) {
+    for (const st of current.stats) {
+      map.set(st.stat, (map.get(st.stat) ?? 0) - enhancedValue(st.value, current.plus));
+    }
+  }
+  return Array.from(map.entries())
+    .filter(([, d]) => Math.abs(d) > 1e-4)
+    .map(([stat, delta]) => ({ stat, delta }));
+}

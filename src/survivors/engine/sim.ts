@@ -345,6 +345,7 @@ export interface SimOptions {
   tagBias?: DamageTag[];
   /** Chosen specialization id (`spec_*`); none = base class. */
   specId?: string;
+  dashId?: string;
   /** Optional snapshot from the player's previous run for Soul-Echo encounters. */
   lastEcho?: SoulEchoSnapshot;
 }
@@ -540,7 +541,7 @@ export class SurvivorsSim {
     this.seedCode = this.rng.code;
     this.rand = this.rng.combatRng;
     this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
-    this.move = MOVEMENT[this.spec?.dashId ?? this.cls.dash.id];
+    this.move = MOVEMENT[(opts.dashId as keyof typeof MOVEMENT) ?? this.spec?.dashId ?? this.cls.dash.id] ?? MOVEMENT[this.cls.dash.id];
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
     this.mutator = opts.seed !== undefined
       ? FLOOR_MUTATOR_LIST[Math.floor(this.rng.eventRng() * FLOOR_MUTATOR_LIST.length)]

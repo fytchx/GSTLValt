@@ -1,27 +1,41 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
   CLASSES,
+  GEAR_SLOTS,
   MOVEMENT,
+  RARITY,
   SHOP,
   synergyForPair,
   type ClassId,
-  GEAR_SLOTS,
   type GearSlot,
+  type GearStat,
   type TalentNode,
 } from '../data/index';
+import type { GearItem } from '../engine/lootAndCraft';
 import { equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
-import { activeEnhancers, computeRunStats, gearBonus, talentBonus, type StatBonus } from '../engine/statCalc';
+import {
+  activeEnhancers,
+  compareItemStats,
+  computeRunStats,
+  enhancedValue,
+  estimateItemPower,
+  gearBonus,
+  talentBonus,
+  type StatBonus,
+} from '../engine/statCalc';
 import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { CampfireScene } from './CampfireScene';
-import { fmtTime } from './format';
-import { iconFor, isMedallionIcon } from './icons';
+import { fmtDelta, fmtStat, fmtTime } from './format';
+import { iconFor } from './icons';
 import { GearIcon, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
 import { SkillTreeModal } from './SkillTreeModal';
 import {
+  UiBadge,
   UiButton,
+  UiCard,
   UiDivider,
   UiInput,
   UiPanel,
@@ -36,6 +50,8 @@ export interface RunPick {
   starters: string[];
   /** Chosen specialization (`spec_*`), or none. */
   specId?: string;
+  /** Decoupled movement / class ability (`charge`, `blink`, `furyEnrage`, etc.). */
+  dashId?: string;
   /** Optional manual seed code (e.g. LEY-94K). */
   seed?: string;
 }
@@ -63,19 +79,31 @@ export function loadLastSetup(): RunPick {
     if (raw) {
       const s = JSON.parse(raw) as RunPick;
       const cls = CLASSES[s.classId];
-      if (cls && s.starters?.length === 2 && s.starters.every((id) => cls.starters.includes(id as never))) {
+      if (cls && s.starters?.length >= 1 && s.starters.length <= 2 && s.starters.every((id) => cls.starters.includes(id as never))) {
         if (s.specId && !cls.specs.some((sp) => sp.id === s.specId)) delete s.specId;
+        const validMoves = new Set<string>([cls.dash.id, ...cls.specs.map((sp) => sp.dashId)]);
+        if (s.dashId && !validMoves.has(s.dashId)) delete s.dashId;
         return s;
       }
     }
     const lastClass = localStorage.getItem(LAST_CLASS_KEY) as ClassId | null;
     if (lastClass && CLASSES[lastClass]) {
-      return { classId: lastClass, starters: CLASSES[lastClass].starters.slice(0, 2) };
+      return {
+        classId: lastClass,
+        starters: CLASSES[lastClass].starters.slice(0, 1),
+        specId: CLASSES[lastClass].specs[0]?.id,
+        dashId: CLASSES[lastClass].dash.id,
+      };
     }
   } catch {
     /* storage blocked: fall through */
   }
-  return { classId: 'warrior', starters: CLASSES.warrior.starters.slice(0, 2) };
+  return {
+    classId: 'warrior',
+    starters: CLASSES.warrior.starters.slice(0, 1),
+    specId: CLASSES.warrior.specs[0]?.id,
+    dashId: CLASSES.warrior.dash.id,
+  };
 }
 
 function saveSetup(s: RunPick): void {
@@ -139,47 +167,104 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [lockedIn, setLockedIn] = useState<boolean>(false);
   const [infoId, setInfoId] = useState<string | null>(null);
+  const [quickSlot, setQuickSlot] = useState<GearSlot | null>(null);
   const drawerTouchY = useRef<number | null>(null);
 
   const cls = CLASSES[setup.classId];
-  const spec = cls.specs.find((sp) => sp.id === setup.specId);
-  const activeMoveId = spec ? spec.dashId : cls.dash.id;
-  const move = MOVEMENT[activeMoveId];
+  const unlockedSpecs = save.unlockedSpecs[setup.classId] ?? [cls.specs[0].id];
+  const unlockedMoves = save.unlockedMoves[setup.classId] ?? [cls.dash.id];
+  const maxStarters = Math.max(1, Math.min(2, save.starterSlots[setup.classId] ?? 1));
+
+  // Keep setup synchronized with save unlocks & starter slot cap
+  useEffect(() => {
+    const validStarters = setup.starters.filter((id) => cls.starters.includes(id as never)).slice(0, maxStarters);
+    const nextStarters = validStarters.length > 0 ? validStarters : cls.starters.slice(0, 1);
+    const nextSpec = setup.specId && unlockedSpecs.includes(setup.specId) ? setup.specId : undefined;
+    const nextDash = setup.dashId && unlockedMoves.includes(setup.dashId) ? setup.dashId : unlockedMoves[0] ?? cls.dash.id;
+    if (
+      nextStarters.length !== setup.starters.length ||
+      nextStarters.some((id, idx) => id !== setup.starters[idx]) ||
+      nextSpec !== setup.specId ||
+      nextDash !== setup.dashId
+    ) {
+      setSetup((prev) => ({
+        ...prev,
+        starters: nextStarters,
+        specId: nextSpec,
+        dashId: nextDash,
+      }));
+    }
+  }, [setup.classId, maxStarters, unlockedSpecs, unlockedMoves]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const spec = cls.specs.find((sp) => sp.id === setup.specId && unlockedSpecs.includes(sp.id));
+  const allClassMoves = useMemo(
+    () => Array.from(new Set([cls.dash.id, ...cls.specs.map((sp) => sp.dashId)])),
+    [cls],
+  );
+  const activeMoveId =
+    setup.dashId && unlockedMoves.includes(setup.dashId) ? setup.dashId : unlockedMoves[0] ?? cls.dash.id;
+  const move = MOVEMENT[activeMoveId as keyof typeof MOVEMENT] ?? MOVEMENT[cls.dash.id];
   const moveInfo = MOVE_INFO[activeMoveId] ?? MOVE_INFO[cls.dash.id];
 
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
-    const next: RunPick = { classId: id, starters: CLASSES[id].starters.slice(0, 2) };
+    const nextCls = CLASSES[id];
+    const slots = Math.max(1, Math.min(2, save.starterSlots[id] ?? 1));
+    const uSpecs = save.unlockedSpecs[id] ?? [nextCls.specs[0].id];
+    const uMoves = save.unlockedMoves[id] ?? [nextCls.dash.id];
+    const next: RunPick = {
+      classId: id,
+      starters: nextCls.starters.slice(0, slots),
+      specId: uSpecs[0],
+      dashId: uMoves[0] ?? nextCls.dash.id,
+      seed: setup.seed,
+    };
     setSetup(next);
     saveSetup(next);
     setInfoId(null);
+    setQuickSlot(null);
   };
 
   const pickSpec = (id: string) => {
+    if (!unlockedSpecs.includes(id)) return;
     if (id === setup.specId) {
       setSetup({ ...setup, specId: undefined });
       return;
     }
     const sp = cls.specs.find((x) => x.id === id);
     if (!sp) return;
+    // Spec and Movement Ability are decoupled: only ensure spec's starting ability is included if unlocked
     const lock = sp.startingAbilityId;
-    const starters = setup.starters.includes(lock)
-      ? setup.starters
-      : [lock, ...setup.starters.filter((x) => x !== lock)].slice(0, 2);
+    const abilUnlocked = save.unlockedAbilities[setup.classId]?.includes(lock);
+    const starters =
+      abilUnlocked && !setup.starters.includes(lock)
+        ? [lock, ...setup.starters.filter((x) => x !== lock)].slice(0, maxStarters)
+        : setup.starters.slice(0, maxStarters);
     setSetup({ ...setup, specId: id, starters });
   };
 
+  const pickMove = (id: string) => {
+    if (!unlockedMoves.includes(id)) return;
+    setSetup({ ...setup, dashId: id });
+  };
+
   const toggleStarter = (id: string) => {
-    if (spec && id === spec.startingAbilityId) return;
+    if (maxStarters === 1) {
+      setSetup({ ...setup, starters: [id] });
+      return;
+    }
+    if (spec && id === spec.startingAbilityId && setup.starters.includes(id)) return;
     const has = setup.starters.includes(id);
     let next = has ? setup.starters.filter((x) => x !== id) : [...setup.starters, id];
-    if (next.length > 2) next = next.slice(next.length - 2);
+    if (next.length === 0) next = [id];
+    if (next.length > maxStarters) next = next.slice(next.length - maxStarters);
     setSetup({ ...setup, starters: next });
   };
 
-  const ready = setup.starters.length === 2;
-  const syn = ready ? synergyForPair(setup.starters[0], setup.starters[1]) : undefined;
-  const leftover = cls.starters.find((id) => !setup.starters.includes(id));
+  const activeStarters = setup.starters.slice(0, maxStarters);
+  const ready = activeStarters.length >= 1;
+  const syn = activeStarters.length === 2 ? synergyForPair(activeStarters[0], activeStarters[1]) : undefined;
+  const leftover = cls.starters.find((id) => !activeStarters.includes(id));
 
   const effective = useMemo(() => {
     const items = equippedItems(save, setup.classId);
@@ -188,9 +273,29 @@ export const CampfireHub: React.FC<HubProps> = ({
     return { stats, enhancers, items };
   }, [save, setup.classId, cls]);
 
-  const moveIcon = iconFor(activeMoveId);
+  // Quick-Swap data for selected gear slot
+  const quickSwapData = useMemo(() => {
+    if (!quickSlot) return null;
+    const slotIdx = GEAR_SLOTS.indexOf(quickSlot);
+    const equipped = slotIdx >= 0 ? effective.items[slotIdx] : null;
+    const equippedPower = estimateItemPower(equipped);
+    const candidates = save.inventory
+      .filter((it) => it.slot === quickSlot && it.id !== equipped?.id)
+      .map((item) => ({
+        item,
+        power: estimateItemPower(item),
+        deltas: compareItemStats(item, equipped),
+      }))
+      .sort((a, b) => b.power - a.power)
+      .slice(0, 3);
+    return { slot: quickSlot, equipped, equippedPower, candidates };
+  }, [quickSlot, effective.items, save.inventory]);
 
   const handleBack = () => {
+    if (quickSlot) {
+      setQuickSlot(null);
+      return;
+    }
     if (tab !== 'hero') {
       setTab('hero');
       return;
@@ -246,11 +351,18 @@ export const CampfireHub: React.FC<HubProps> = ({
                   if (drawerTouchY.current === null) return;
                   const dy = e.changedTouches[0].clientY - drawerTouchY.current;
                   drawerTouchY.current = null;
-                  if (dy > 48) setLockedIn(false);
+                  if (dy > 48 && !quickSlot) setLockedIn(false);
                 }}
               >
                 <UiWindow variant="default" corners="ornateGoldGem" className="ui-drawer-window">
-                  <div className="ui-drawer-handle" onClick={() => setLockedIn(false)} title="Swipe down to change hero">
+                  <div
+                    className="ui-drawer-handle"
+                    onClick={() => {
+                      setQuickSlot(null);
+                      setLockedIn(false);
+                    }}
+                    title="Swipe down to change hero"
+                  >
                     <span />
                   </div>
 
@@ -270,17 +382,19 @@ export const CampfireHub: React.FC<HubProps> = ({
                     </div>
                   </UiPanel>
 
-                  {/* 6 Equipment Slots framed with item_rarity */}
+                  {/* 6 Equipment Slots (Tap to Quick-Swap Top 3 Stash Items) */}
                   <div className="ui-drawer-gear-row">
                     {GEAR_SLOTS.map((slot, i) => {
                       const it = effective.items[i];
+                      const active = quickSlot === slot;
                       return (
                         <UiSlot
                           key={slot}
                           frame={{ type: 'rarity', rarity: it?.rarity ?? null }}
                           size={44}
-                          title={it ? `${it.name} (${SLOT_LABELS[slot]})` : `Empty ${SLOT_LABELS[slot]}`}
-                          onClick={() => setTab('armory')}
+                          className={active ? 'ui-slot-active' : ''}
+                          title={it ? `${it.name} (${SLOT_LABELS[slot]}) — Tap to Quick-Swap` : `Empty ${SLOT_LABELS[slot]} — Tap to Equip`}
+                          onClick={() => setQuickSlot(active ? null : slot)}
                         >
                           {it ? (
                             <GearIcon slot={slot} seedKey={it.name} size={28} />
@@ -294,10 +408,28 @@ export const CampfireHub: React.FC<HubProps> = ({
 
                   <UiDivider variant="ornateScroll" />
 
-                  {/* Spec Movement / Utility Ability */}
-                  <div className="sv-move-row">
-                    <div className={`sv-ability-icon${isMedallionIcon(activeMoveId) ? ' sv-medallion' : ''}`}>
-                      {moveIcon ? <img src={moveIcon} alt="" /> : <span>{move.name[0]}</span>}
+                  {/* Decoupled Class / Movement Ability Selector */}
+                  <div className="ui-move-selector">
+                    <div className="ui-move-slots">
+                      {allClassMoves.map((mid) => {
+                        const unlocked = unlockedMoves.includes(mid);
+                        const on = mid === activeMoveId;
+                        const mDef = MOVEMENT[mid as keyof typeof MOVEMENT];
+                        const img = iconFor(mid);
+                        return (
+                          <UiSlot
+                            key={mid}
+                            frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
+                            size={38}
+                            badge={!unlocked ? 'lock' : on ? 'check' : null}
+                            disabled={!unlocked}
+                            title={unlocked ? `${mDef?.name ?? mid} (${mDef?.cooldown ?? 0}s)` : 'Locked — Unlock via Talents or Bosses'}
+                            onClick={() => pickMove(mid)}
+                          >
+                            {img ? <img src={img} alt={mDef?.name ?? mid} /> : <span>{(mDef?.name ?? mid)[0]}</span>}
+                          </UiSlot>
+                        );
+                      })}
                     </div>
                     <div className="sv-move-copy">
                       <div className="sv-move-head">
@@ -308,10 +440,10 @@ export const CampfireHub: React.FC<HubProps> = ({
                     </div>
                   </div>
 
-                  {/* Specializations */}
+                  {/* Specializations (1st Unlocked, 2nd & 3rd Locked via Progression) */}
                   <div className="sv-spec-row">
                     {cls.specs.map((sp) => {
-                      const ok = save.unlockedAbilities[setup.classId].includes(sp.startingAbilityId);
+                      const ok = unlockedSpecs.includes(sp.id);
                       const on = sp.id === setup.specId;
                       return (
                         <UiButton
@@ -321,25 +453,28 @@ export const CampfireHub: React.FC<HubProps> = ({
                           disabled={!ok}
                           onClick={() => pickSpec(sp.id)}
                         >
-                          <span className="sv-spec-name">{sp.name}</span>
-                          <span className="sv-spec-asc">{ok ? sp.ascendance.name : 'Sealed'}</span>
+                          <span className="sv-spec-name">
+                            {!ok && <UiBadge kind="lock" size={11} className="ui-inline-lock" />}
+                            {sp.name}
+                          </span>
+                          <span className="sv-spec-asc">{ok ? sp.ascendance.name : 'Locked'}</span>
                         </UiButton>
                       );
                     })}
                   </div>
 
-                  {/* Starters */}
+                  {/* Starter Run Abilities (1 Base -> 2 Unlockable Slots) */}
                   <div className="ui-starter-row">
                     {cls.starters.map((id) => {
                       const a = ABILITIES[id];
                       const unlocked = save.unlockedAbilities[setup.classId].includes(id);
-                      const on = unlocked && setup.starters.includes(id);
+                      const on = unlocked && activeStarters.includes(id);
                       const img = iconFor(id);
                       return (
                         <UiSlot
                           key={id}
                           frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
-                          size={48}
+                          size={44}
                           badge={on ? 'check' : !unlocked ? 'lock' : null}
                           disabled={!unlocked}
                           title={unlocked ? `${a.name}: ${a.description}` : 'Sealed (Altar)'}
@@ -352,9 +487,24 @@ export const CampfireHub: React.FC<HubProps> = ({
                         </UiSlot>
                       );
                     })}
+                    {maxStarters < 2 && (
+                      <UiSlot
+                        frame={{ type: 'square', state: 'grayDisabled' }}
+                        size={44}
+                        badge="lock"
+                        disabled
+                        title="2nd Starter Slot unlocks at 2 Talents or 2 Runs"
+                      >
+                        <span className="ui-slot-empty-lbl">+1</span>
+                      </UiSlot>
+                    )}
                     <div className="ui-starter-summary">
+                      <div className="ui-starter-cap">
+                        Starter Slots: <b>{activeStarters.length}/{maxStarters}</b>
+                        {maxStarters < 2 && <span className="ui-slot-unlock-hint"> · 2nd at 2 Talents/Runs</span>}
+                      </div>
                       {(() => {
-                        const id = infoId && cls.starters.includes(infoId as never) ? infoId : setup.starters[setup.starters.length - 1];
+                        const id = infoId && cls.starters.includes(infoId as never) ? infoId : activeStarters[activeStarters.length - 1];
                         const a = id ? ABILITIES[id] : null;
                         return a ? (
                           <div><b style={{ color: a.color }}>{a.name}:</b> {a.description}</div>
@@ -395,14 +545,133 @@ export const CampfireHub: React.FC<HubProps> = ({
                   </div>
                 </UiWindow>
 
+                {/* Gear Quick-Swap Popover (Over Drawer) */}
+                {quickSwapData && (
+                  <div className="ui-quickswap-backdrop" onClick={() => setQuickSlot(null)}>
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <UiCard variant="ornate" className="ui-quickswap-card">
+                        <div className="ui-qs-head">
+                          <div>
+                            <div className="ui-qs-title">{SLOT_LABELS[quickSwapData.slot]} Quick-Swap</div>
+                            <div className="ui-qs-sub">Top 3 Stash Items by Item Power</div>
+                          </div>
+                          <UiButton variant="close" onClick={() => setQuickSlot(null)} aria-label="Close Quick-Swap" />
+                        </div>
+
+                        {/* Currently Equipped */}
+                        <div className="ui-qs-equipped">
+                          <UiSlot
+                            frame={{ type: 'rarity', rarity: quickSwapData.equipped?.rarity ?? null }}
+                            size={40}
+                          >
+                            {quickSwapData.equipped ? (
+                              <GearIcon slot={quickSwapData.slot} seedKey={quickSwapData.equipped.name} size={24} />
+                            ) : (
+                              <span className="ui-slot-empty-lbl">{SLOT_LABELS[quickSwapData.slot][0]}</span>
+                            )}
+                          </UiSlot>
+                          <div className="ui-qs-eq-info">
+                            {quickSwapData.equipped ? (
+                              <>
+                                <div className="ui-qs-item-name" style={{ color: RARITY[quickSwapData.equipped.rarity].color }}>
+                                  {quickSwapData.equipped.name}
+                                  {quickSwapData.equipped.plus > 0 ? ` +${quickSwapData.equipped.plus}` : ''}
+                                  <span className="ui-qs-pwr"> · Pwr {quickSwapData.equippedPower}</span>
+                                </div>
+                                <div className="ui-qs-stats-line">
+                                  {quickSwapData.equipped.stats
+                                    .slice(0, 3)
+                                    .map((st) => fmtStat(st.stat, enhancedValue(st.value, quickSwapData.equipped!.plus)))
+                                    .join(' · ')}
+                                </div>
+                              </>
+                            ) : (
+                              <div className="ui-qs-empty">Empty Slot (Power 0)</div>
+                            )}
+                          </div>
+                        </div>
+
+                        <UiDivider variant="ironBar" />
+
+                        {/* Top 3 Stash Candidates */}
+                        <div className="ui-qs-list">
+                          {quickSwapData.candidates.length === 0 ? (
+                            <div className="ui-qs-none">
+                              No other {SLOT_LABELS[quickSwapData.slot]} items in your stash.
+                            </div>
+                          ) : (
+                            quickSwapData.candidates.map(({ item, power, deltas }: {
+                              item: GearItem;
+                              power: number;
+                              deltas: { stat: keyof StatBonus; delta: number }[];
+                            }) => {
+                              const pDiff = power - quickSwapData.equippedPower;
+                              return (
+                                <div key={item.id} className="ui-qs-row">
+                                  <UiSlot frame={{ type: 'rarity', rarity: item.rarity }} size={38}>
+                                    <GearIcon slot={item.slot} seedKey={item.name} size={22} />
+                                  </UiSlot>
+                                  <div className="ui-qs-row-info">
+                                    <div className="ui-qs-item-name" style={{ color: RARITY[item.rarity].color }}>
+                                      {item.name}{item.plus > 0 ? ` +${item.plus}` : ''}
+                                      <span className={`ui-qs-pdiff ${pDiff >= 0 ? 'pos' : 'neg'}`}>
+                                        {' '}Pwr {power} ({pDiff >= 0 ? `+${pDiff}` : pDiff})
+                                      </span>
+                                    </div>
+                                    <div className="ui-qs-deltas">
+                                      {deltas.slice(0, 3).map(({ stat, delta }) => (
+                                        <span key={stat} className={delta >= 0 ? 'pos' : 'neg'}>
+                                          {fmtDelta(stat as GearStat, delta)}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  <UiButton
+                                    variant="gold"
+                                    className="ui-qs-equip-btn"
+                                    onClick={() => {
+                                      armory.equip(setup.classId, item);
+                                      setQuickSlot(null);
+                                    }}
+                                  >
+                                    {quickSwapData.equipped ? 'Swap' : 'Equip'}
+                                  </UiButton>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+
+                        <div className="ui-qs-foot">
+                          <UiButton
+                            variant="dark"
+                            className="ui-qs-armory-btn"
+                            onClick={() => {
+                              setQuickSlot(null);
+                              setTab('armory');
+                            }}
+                          >
+                            Open Full Armory
+                          </UiButton>
+                        </div>
+                      </UiCard>
+                    </div>
+                  </div>
+                )}
+
                 {/* Primary START Button */}
                 <UiButton
                   variant="red"
                   className="ui-start-btn"
                   disabled={!ready}
                   onClick={() => {
-                    saveSetup(setup);
-                    onStart(setup);
+                    const finalPick: RunPick = {
+                      ...setup,
+                      starters: activeStarters,
+                      dashId: activeMoveId,
+                    };
+                    saveSetup(finalPick);
+                    onStart(finalPick);
                   }}
                 >
                   <span className="ui-start-title">START</span>
