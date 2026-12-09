@@ -37,6 +37,7 @@ import {
   UiButton,
   UiCard,
   UiDivider,
+  UiHeader,
   UiInput,
   UiPanel,
   UiSlot,
@@ -168,6 +169,8 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [lockedIn, setLockedIn] = useState<boolean>(false);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [quickSlot, setQuickSlot] = useState<GearSlot | null>(null);
+  const [showActModal, setShowActModal] = useState<boolean>(false);
+  const [selectedMode, setSelectedMode] = useState<"act1" | "act2" | "act3" | "endless">("act1");
   const drawerTouchY = useRef<number | null>(null);
 
   const cls = CLASSES[setup.classId];
@@ -292,6 +295,10 @@ export const CampfireHub: React.FC<HubProps> = ({
   }, [quickSlot, effective.items, save.inventory]);
 
   const handleBack = () => {
+    if (showActModal) {
+      setShowActModal(false);
+      return;
+    }
     if (quickSlot) {
       setQuickSlot(null);
       return;
@@ -659,20 +666,77 @@ export const CampfireHub: React.FC<HubProps> = ({
                   </div>
                 )}
 
-                {/* Primary START Button */}
+
+                {/* Act / Mode Selection Modal */}
+                {showActModal && (
+                  <div className="ui-quickswap-backdrop" onClick={() => setShowActModal(false)}>
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <UiCard variant="ornate" className="ui-act-modal-card">
+                        <div className="ui-qs-head">
+                          <UiHeader variant="goldGlow" className="ui-subscreen-banner">Select Descent</UiHeader>
+                          <UiButton variant="close" onClick={() => setShowActModal(false)} aria-label="Close" />
+                        </div>
+
+                        <div className="ui-act-list">
+                          {[
+                            { id: 'act1' as const, title: 'Act I · The Prison', sub: '10:00 Descent · Boss: The Warden', unlocked: true },
+                            { id: 'act2' as const, title: 'Act II · The Ley-Cistern', sub: 'Locked — Coming Soon', unlocked: false },
+                            { id: 'act3' as const, title: 'Act III · Dreadspire Core', sub: 'Locked — Clear Act II', unlocked: false },
+                            { id: 'endless' as const, title: 'Endless Mode', sub: 'Locked — Clear Act III', unlocked: false },
+                          ].map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              disabled={!m.unlocked}
+                              className={`ui-act-option${selectedMode === m.id ? ' selected' : ''}${!m.unlocked ? ' locked' : ''}`}
+                              onClick={() => m.unlocked && setSelectedMode(m.id)}
+                            >
+                              <div>
+                                <div className="ui-act-opt-title">{m.title}</div>
+                                <div className="ui-act-opt-sub">{m.sub}</div>
+                              </div>
+                              <UiBadge kind={m.unlocked ? (selectedMode === m.id ? 'check' : 'star') : 'lock'} size={18} />
+                            </button>
+                          ))}
+                        </div>
+
+                        <UiDivider variant="ironBar" />
+
+                        <UiInput
+                          type="text"
+                          maxLength={16}
+                          placeholder="Optional Run Seed (e.g. LEY-94K)"
+                          value={setup.seed ?? ''}
+                          onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+                        />
+
+                        <UiButton
+                          variant="red"
+                          className="ui-begin-descent-btn"
+                          onClick={() => {
+                            const finalPick: RunPick = {
+                              ...setup,
+                              starters: activeStarters,
+                              dashId: activeMoveId,
+                            };
+                            saveSetup(finalPick);
+                            setShowActModal(false);
+                            onStart(finalPick);
+                          }}
+                        >
+                          BEGIN DESCENT
+                        </UiButton>
+                      </UiCard>
+                    </div>
+                  </div>
+                )}
+
+                {/* Primary START Button -> Opens Act / Mode Selection Modal */}
                 <UiButton
                   variant="red"
                   className="ui-start-btn"
                   disabled={!ready}
-                  onClick={() => {
-                    const finalPick: RunPick = {
-                      ...setup,
-                      starters: activeStarters,
-                      dashId: activeMoveId,
-                    };
-                    saveSetup(finalPick);
-                    onStart(finalPick);
-                  }}
+                  onClick={() => setShowActModal(true)}
                 >
                   <span className="ui-start-title">START</span>
                   <span className="ui-start-sub">

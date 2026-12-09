@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { resetSettings, setSettings, type Settings } from '../settings';
-import { OrnatePanel } from './OrnateUI';
+import { UiButton, UiCard, UiDivider, UiHeader, UiSlider, UiToggle, UiWindow } from './UiPrimitives';
 import { useSettings } from './useSettings';
 
 function Seg<T extends string>({
@@ -13,38 +13,35 @@ function Seg<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="sv-seg">
+    <div className="ui-seg-row">
       {options.map(([v, label]) => (
-        <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+        <UiButton
+          key={v}
+          variant={v === value ? 'gold' : 'dark'}
+          className="ui-seg-btn"
+          onClick={() => onChange(v)}
+        >
           {label}
-        </button>
+        </UiButton>
       ))}
     </div>
   );
 }
 
-function Toggle({ label, hint, k, s }: { label: string; hint?: string; k: keyof Settings; s: Settings }) {
+function ToggleRow({ label, hint, k, s }: { label: string; hint?: string; k: keyof Settings; s: Settings }) {
   const on = Boolean(s[k]);
   return (
-    <label className="sv-set-row">
-      <span>
-        {label}
+    <div className="ui-set-row">
+      <div className="ui-set-label">
+        <span>{label}</span>
         {hint && <small>{hint}</small>}
-      </span>
-      <button
-        type="button"
-        className={`sv-toggle${on ? ' on' : ''}`}
-        role="switch"
-        aria-checked={on}
-        onClick={() => setSettings({ [k]: !on } as Partial<Settings>)}
-      >
-        <i />
-      </button>
-    </label>
+      </div>
+      <UiToggle checked={on} label={label} onChange={(next) => setSettings({ [k]: next } as Partial<Settings>)} />
+    </div>
   );
 }
 
-function Slider({
+function SliderRow({
   label,
   value,
   min,
@@ -62,19 +59,12 @@ function Slider({
   onChange: (v: number) => void;
 }) {
   return (
-    <div className="sv-set-row sv-set-slider">
-      <span>
-        {label}
+    <div className="ui-set-slider-row">
+      <div className="ui-set-slider-head">
+        <span>{label}</span>
         <b>{fmt(value)}</b>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
+      </div>
+      <UiSlider value={value} min={min} max={max} step={step} ariaLabel={label} onChange={onChange} />
     </div>
   );
 }
@@ -93,21 +83,15 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
   const [confirmReset, setConfirmReset] = useState(false);
 
   const content = (
-    <div className="sv-settings">
-      <div className="sv-section-header">
-        <div>
-          <h2 className="sv-section-title">Settings</h2>
-          <span className="sv-section-sub">Touch controls, graphics, and combat feedback</span>
-        </div>
-        {!embedded && onClose && (
-          <button className="sv-x" aria-label="Close" onClick={onClose}>
-            ✕
-          </button>
-        )}
+    <UiWindow variant="default" corners="ornateGoldGem" className="ui-subscreen-win">
+      <div className="ui-subscreen-head">
+        <UiHeader variant="bronze" className="ui-subscreen-banner">Settings</UiHeader>
+        {!embedded && onClose && <UiButton variant="close" onClick={onClose} aria-label="Close Settings" />}
       </div>
+      <p className="ui-subscreen-sub">Touch controls, graphics, and combat feedback</p>
 
-      <OrnatePanel className="sv-set-card" simpleCorners>
-        <h3>Joystick</h3>
+      <UiCard variant="medium" className="ui-set-card">
+        <h3 className="ui-card-h3">Joystick</h3>
         <Seg
           value={s.stickMode}
           options={[
@@ -117,8 +101,8 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           ]}
           onChange={(v) => setSettings({ stickMode: v })}
         />
-        <p className="sv-set-hint">{STICK_HINT[s.stickMode]}</p>
-        <Slider
+        <p className="ui-set-hint">{STICK_HINT[s.stickMode]}</p>
+        <SliderRow
           label="Dead zone"
           value={s.deadzone}
           min={0}
@@ -127,7 +111,7 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           fmt={(v) => `${Math.round(v * 100)}%`}
           onChange={(v) => setSettings({ deadzone: v })}
         />
-        <Slider
+        <SliderRow
           label="Stick size"
           value={s.stickSize}
           min={36}
@@ -136,7 +120,7 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           fmt={(v) => `${v}px`}
           onChange={(v) => setSettings({ stickSize: v })}
         />
-        <Slider
+        <SliderRow
           label="Stick opacity"
           value={s.stickOpacity}
           min={0.15}
@@ -145,16 +129,15 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           fmt={(v) => `${Math.round(v * 100)}%`}
           onChange={(v) => setSettings({ stickOpacity: v })}
         />
-        <Toggle label="Always full speed" hint="Any push past the dead zone runs at top speed." k="fullSpeed" s={s} />
-        <Toggle label="Left-handed" hint="Dash button on the left." k="leftHanded" s={s} />
-      </OrnatePanel>
+        <ToggleRow label="Always full speed" hint="Any push past the dead zone runs at top speed." k="fullSpeed" s={s} />
+        <ToggleRow label="Left-handed" hint="Dash button on the left." k="leftHanded" s={s} />
+      </UiCard>
 
-      <OrnatePanel className="sv-set-card" simpleCorners>
-        <h3>Display</h3>
-        <div className="sv-set-row">
-          <span>
-            Graphics quality<small>Lower = smoother on older phones.</small>
-          </span>
+      <UiCard variant="medium" className="ui-set-card">
+        <h3 className="ui-card-h3">Display</h3>
+        <div className="ui-set-label">
+          <span>Graphics quality</span>
+          <small>Lower = smoother on older phones.</small>
         </div>
         <Seg
           value={s.quality}
@@ -165,7 +148,7 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           ]}
           onChange={(v) => setSettings({ quality: v })}
         />
-        <div className="sv-set-row">
+        <div className="ui-set-label">
           <span>Ability effects</span>
         </div>
         <Seg
@@ -176,16 +159,16 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           ]}
           onChange={(v) => setSettings({ effects: v })}
         />
-        <Toggle label="Damage numbers" k="damageNumbers" s={s} />
-        <Toggle label="Screen shake" k="screenShake" s={s} />
-        <Toggle label="Show FPS" k="showFps" s={s} />
-      </OrnatePanel>
+        <ToggleRow label="Damage numbers" k="damageNumbers" s={s} />
+        <ToggleRow label="Screen shake" k="screenShake" s={s} />
+        <ToggleRow label="Show FPS" k="showFps" s={s} />
+      </UiCard>
 
-      <OrnatePanel className="sv-set-card" simpleCorners>
-        <h3>Gameplay</h3>
-        <Toggle label="Sound Effects" hint="Combat, pickup and boss sounds" k="sfx" s={s} />
+      <UiCard variant="medium" className="ui-set-card">
+        <h3 className="ui-card-h3">Gameplay &amp; Audio</h3>
+        <ToggleRow label="Sound Effects" hint="Combat, pickup and boss sounds" k="sfx" s={s} />
         {s.sfx && (
-          <Slider
+          <SliderRow
             label="SFX Volume"
             value={s.sfxVolume}
             min={0}
@@ -195,9 +178,9 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
             onChange={(v) => setSettings({ sfxVolume: v })}
           />
         )}
-        <Toggle label="Music" k="music" s={s} />
+        <ToggleRow label="Music" k="music" s={s} />
         {s.music && (
-          <Slider
+          <SliderRow
             label="Music Volume"
             value={s.musicVolume}
             min={0}
@@ -207,34 +190,35 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
             onChange={(v) => setSettings({ musicVolume: v })}
           />
         )}
-        <Toggle label="Vibration" hint="Buzz on dash, hits and level-ups." k="vibration" s={s} />
-        <Toggle label="Pause when leaving the app" k="autoPause" s={s} />
-      </OrnatePanel>
+        <ToggleRow label="Vibration" hint="Buzz on dash, hits and level-ups." k="vibration" s={s} />
+        <ToggleRow label="Pause when leaving the app" k="autoPause" s={s} />
+      </UiCard>
 
-      <div className="sv-set-footer">
+      <UiDivider variant="chain" />
+
+      <div className="ui-set-footer">
         {!confirmReset ? (
-          <button className="sv-btn sv-btn-danger sv-set-reset" onClick={() => setConfirmReset(true)}>
+          <UiButton variant="red" className="ui-set-reset-btn" onClick={() => setConfirmReset(true)}>
             Reset to Defaults
-          </button>
+          </UiButton>
         ) : (
-          <div className="sv-confirm-row">
-            <button
-              className="sv-btn sv-btn-danger"
+          <div className="ui-confirm-row">
+            <UiButton
+              variant="red"
               onClick={() => {
                 resetSettings();
                 setConfirmReset(false);
               }}
             >
               Confirm Reset
-            </button>
-            <button className="sv-btn" onClick={() => setConfirmReset(false)}>
+            </UiButton>
+            <UiButton variant="dark" onClick={() => setConfirmReset(false)}>
               Cancel
-            </button>
+            </UiButton>
           </div>
         )}
-        <p className="sv-set-hint">Sound and music settings arrive with audio.</p>
       </div>
-    </div>
+    </UiWindow>
   );
 
   if (embedded) return <div className="sv-tab-panel">{content}</div>;

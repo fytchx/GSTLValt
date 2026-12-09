@@ -940,3 +940,354 @@
   padding: 4px 10px !important;
   font-size: 10.5px !important;
 }
+
+/* ==================== CHUNK 4: ACT MODAL & SUBSCREENS ==================== */
+.ui-subscreen-win {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 8px 10px;
+}
+.ui-subscreen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ui-subscreen-banner {
+  flex: 1;
+  font-size: 14px;
+}
+.ui-subscreen-sub {
+  text-align: center;
+  font-size: 11px;
+  color: #b7ad9a;
+  margin: 0;
+}
+.ui-card-h3 {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: #e6c687;
+  margin: 0 0 6px;
+}
+
+/* Class Crests */
+.ui-class-crests {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ui-class-tab-btn {
+  padding: 5px 6px !important;
+  font-size: 11px !important;
+}
+
+/* Armory */
+.ui-armory-doll-panel {
+  padding: 8px !important;
+}
+.ui-armory-doll-grid {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.ui-armory-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-armory-slot-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ui-armory-slot-lbl {
+  font-size: 9.5px;
+  color: #b9af9b;
+}
+.ui-armory-hero-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ui-armory-stats-panel {
+  padding: 6px 8px !important;
+}
+.ui-armory-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  justify-content: center;
+}
+.ui-armory-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-reforge-btn {
+  padding: 2px 6px !important;
+  font-size: 10px !important;
+}
+.ui-armory-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ui-armory-btn-row > button {
+  flex: 1;
+  font-size: 11px !important;
+  padding: 5px 8px !important;
+}
+.ui-cache-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.ui-armory-bag-panel {
+  padding: 6px !important;
+}
+.ui-armory-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  justify-items: center;
+}
+.ui-sq-plus {
+  position: absolute;
+  bottom: 1px;
+  right: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffe28a;
+  text-shadow: 0 1px 2px #000;
+  z-index: 3;
+}
+
+/* Altar */
+.ui-altar-intro-panel {
+  text-align: center;
+}
+.ui-altar-intro {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  color: #d6cbb6;
+}
+.ui-altar-tally {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  font-size: 11px;
+  color: #e6c687;
+}
+.ui-altar-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.ui-altar-tab-btn {
+  padding: 5px 4px !important;
+  font-size: 10.5px !important;
+}
+.ui-altar-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ui-altar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-altar-offer-btn {
+  align-self: flex-start;
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+}
+.ui-altar-check-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ui-altar-check-copy {
+  flex: 1;
+  min-width: 0;
+}
+.ui-altar-check-title {
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f0e3c6;
+}
+.ui-altar-check-desc {
+  font-size: 11px;
+  color: #b7ad9a;
+}
+.ui-quest-prog {
+  color: #8cc9ff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+}
+
+/* Skill Tree */
+.ui-talent-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: #cbb994;
+  padding: 0 4px;
+}
+.ui-inline-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ui-prog-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  justify-content: center;
+  padding: 6px 8px !important;
+}
+.ui-prog-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: #dfd5c2;
+}
+.ui-tnode-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 82px;
+  text-align: center;
+}
+.ui-tnode-col.sel {
+  filter: drop-shadow(0 0 8px rgba(240, 198, 108, 0.85));
+}
+.ui-tdetail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-tdetail-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: #dfd5c2;
+}
+.ui-refund-bar,
+.ui-confirm-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Settings */
+.ui-set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ui-seg-row {
+  display: flex;
+  gap: 6px;
+}
+.ui-seg-btn {
+  flex: 1;
+  padding: 5px 8px !important;
+  font-size: 11px !important;
+}
+.ui-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ui-set-label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #efe4ce;
+}
+.ui-set-label small,
+.ui-set-hint {
+  font-size: 10.5px;
+  color: #9ba3b4;
+  margin: 0;
+}
+.ui-set-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ui-set-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #e6dcc8;
+}
+.ui-set-footer {
+  display: flex;
+  justify-content: center;
+}
+.ui-set-reset-btn {
+  font-size: 12px !important;
+  padding: 8px 16px !important;
+}
+
+/* Act / Mode Selection Modal */
+.ui-act-modal-card {
+  width: min(370px, 95vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ui-act-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-act-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-style: solid;
+  border-width: 8px;
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_dark.png);
+  border-image-slice: 24 fill;
+  border-image-width: 8px;
+  background: rgba(14, 15, 22, 0.9);
+  color: #e6dcc8;
+  cursor: pointer;
+  text-align: left;
+}
+.ui-act-option.selected {
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_gold.png);
+}
+.ui-act-option.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ui-act-opt-title {
+  font-family: 'Cinzel', serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f4d68c;
+}
+.ui-act-opt-sub {
+  font-size: 10.5px;
+  color: #b7ad9a;
+}
+.ui-begin-descent-btn {
+  width: 100%;
+  font-size: 14px !important;
+  padding: 10px 16px !important;
+}

@@ -5,19 +5,27 @@ import React, { useState } from 'react';
 import { CLASSES, CLASS_ORDER, TALENT_TREES, TIER_GATE, type ClassId, type TalentNode } from '../data/index';
 import { canRankUp, pointsSpent, type SaveData } from '../engine/persistence';
 import { iconFor } from './icons';
-import { CurrencyIcon } from './OrnateUI';
 import { kit, kitBg } from './screenArt';
+import { UiBadge, UiButton, UiCard, UiDivider, UiHeader, UiPanel, UiSlot, UiWindow } from './UiPrimitives';
+import { CURRENCY_ICONS } from './uiTheme';
 
 export const ClassCrests: React.FC<{ classId: ClassId; onSelect: (id: ClassId) => void }> = ({ classId, onSelect }) => (
-  <div className="sv-crests" role="tablist" aria-label="Class">
+  <div className="ui-class-crests" role="tablist" aria-label="Class">
     {CLASS_ORDER.map((id) => {
       const on = id === classId;
       const src = kit(on ? `crest_${id}` : `crest_${id}_dim`);
       return (
-        <button key={id} role="tab" aria-selected={on} className={`sv-crest${on ? ' on' : ''}`} onClick={() => onSelect(id)}>
-          {src ? <img src={src} alt="" draggable={false} /> : null}
+        <UiButton
+          key={id}
+          role="tab"
+          aria-selected={on}
+          variant={on ? 'gold' : 'dark'}
+          className="ui-class-tab-btn"
+          onClick={() => onSelect(id)}
+        >
+          {src ? <img src={src} alt="" width={18} height={18} draggable={false} /> : null}
           <span>{CLASSES[id].name}</span>
-        </button>
+        </UiButton>
       );
     })}
   </div>
@@ -41,23 +49,22 @@ export const SkillTreeModal: React.FC<{
   const sel = nodes.find((n) => n.id === selId) ?? null;
   const tierOpen = (tier: 1 | 2 | 3) => pointsSpent(ranks, classId, tier) >= TIER_GATE[tier];
 
+  const unlockedStarter2 = (save.starterSlots[classId] ?? 1) >= 2;
+  const unlockedSpecsCount = (save.unlockedSpecs[classId] ?? []).length;
+  const unlockedMovesCount = (save.unlockedMoves[classId] ?? []).length;
+
   const content = (
-    <>
-      <div className="sv-section-header">
-        <div>
-          <h2 className="sv-section-title">{CLASSES[classId].name} Talents</h2>
-          <span className="sv-section-sub">
-            {totalSpent} invested ·{' '}
-            <span className="sv-cur-te sv-inline-num">
-              <CurrencyIcon kind="talentEssence" size={13} /> {save.talentEssence} TE
-            </span>
-          </span>
-        </div>
-        {!embedded && onClose && (
-          <button className="sv-x" aria-label="Close" onClick={onClose}>
-            ✕
-          </button>
-        )}
+    <UiWindow variant="default" corners="ornateGoldGem" className="ui-subscreen-win">
+      <div className="ui-subscreen-head">
+        <UiHeader variant="bronze" className="ui-subscreen-banner">{CLASSES[classId].name} Talents</UiHeader>
+        {!embedded && onClose && <UiButton variant="close" onClick={onClose} aria-label="Close Talents" />}
+      </div>
+      <div className="ui-talent-meta-row">
+        <span>{totalSpent} invested</span>
+        <span className="ui-inline-cur">
+          <img src={CURRENCY_ICONS.talentEssence.src} alt="" width={14} height={14} className="ui-px" />
+          <b>{save.talentEssence} TE</b>
+        </span>
       </div>
 
       {onSelectClass && (
@@ -71,15 +78,29 @@ export const SkillTreeModal: React.FC<{
         />
       )}
 
+      {/* Class Progression Unlocks */}
+      <UiPanel variant="dark" className="ui-prog-strip">
+        <div className="ui-prog-pill">
+          <UiBadge kind={unlockedStarter2 ? 'check' : 'lock'} size={13} />
+          <span>2nd Starter Slot (2 pts)</span>
+        </div>
+        <div className="ui-prog-pill">
+          <UiBadge kind={unlockedSpecsCount >= 2 ? 'check' : 'lock'} size={13} />
+          <span>Spec &amp; Move II ({unlockedSpecsCount >= 2 ? 'Unlocked' : '3 pts'})</span>
+        </div>
+        <div className="ui-prog-pill">
+          <UiBadge kind={unlockedMovesCount >= 3 ? 'check' : 'lock'} size={13} />
+          <span>Spec &amp; Move III ({unlockedMovesCount >= 3 ? 'Unlocked' : '6 pts'})</span>
+        </div>
+      </UiPanel>
+
       <div className={`sv-tree sv-tree-${classId}`} style={{ backgroundImage: kitBg(`tree_${classId}`) }}>
         {tiers.map((tier) => {
           const open = tierOpen(tier);
           const spentBelow = pointsSpent(ranks, classId, tier);
           return (
             <React.Fragment key={tier}>
-              {tier > 1 && (
-                <div className={`sv-tree-link${open ? ' open' : ''}`} style={{ backgroundImage: kitBg('linkChain') }} />
-              )}
+              {tier > 1 && <UiDivider variant="chain" />}
               <div className={`sv-tree-tier${open ? '' : ' locked'}`}>
                 <div className="sv-tree-tier-label">
                   Tier {tier}
@@ -96,28 +117,28 @@ export const SkillTreeModal: React.FC<{
                     .map((n) => {
                       const r = ranks[n.id] ?? 0;
                       const maxed = r >= n.maxRank;
-                      const frame = n.keystone ? 'nodeKeystone' : tier === 1 ? 'nodeMinor' : 'nodeNotable';
+                      const can = canRankUp(save, classId, n);
                       const icon = iconFor(`tal_${classId}_${n.id}`);
+                      const frameState = maxed ? 'goldGem' : open && (r > 0 || can) ? 'blueGlow' : 'grayDisabled';
+                      const badge = maxed ? 'star' : !open ? 'lock' : can ? 'plus' : null;
                       return (
-                        <button
-                          key={n.id}
-                          className={`sv-tnode${n.keystone ? ' key' : ''}${r > 0 ? ' some' : ''}${maxed ? ' maxed' : ''}${
-                            n.id === selId ? ' sel' : ''
-                          }${canRankUp(save, classId, n) ? ' can' : ''}`}
-                          onClick={() => {
-                            setConfirmReset(false);
-                            setSelId(n.id);
-                          }}
-                        >
-                          <span className="sv-tnode-art">
-                            {icon && <img className="sv-tnode-icon" src={icon} alt="" draggable={false} />}
-                            <img className="sv-tnode-frame" src={kit(frame)} alt="" draggable={false} />
-                          </span>
+                        <div key={n.id} className={`ui-tnode-col${n.id === selId ? ' sel' : ''}`}>
+                          <UiSlot
+                            frame={{ type: 'square', state: frameState }}
+                            size={n.keystone ? 62 : 54}
+                            badge={badge}
+                            onClick={() => {
+                              setConfirmReset(false);
+                              setSelId(n.id);
+                            }}
+                          >
+                            {icon ? <img src={icon} alt={n.name} /> : <span>{n.name[0]}</span>}
+                          </UiSlot>
                           <span className="sv-tnode-rank">
                             {r}/{n.maxRank}
                           </span>
                           <span className="sv-tnode-name">{n.name}</span>
-                        </button>
+                        </div>
                       );
                     })}
                 </div>
@@ -128,55 +149,53 @@ export const SkillTreeModal: React.FC<{
       </div>
 
       {sel && (
-        <div className="sv-tdetail" style={{ borderImageSource: kitBg('tooltip') }}>
+        <UiCard variant="ornate" className="ui-tdetail-card">
           <div className="sv-tdetail-head">
             <b>{sel.name}</b>
             <span>
               Rank {ranks[sel.id] ?? 0}/{sel.maxRank}
             </span>
           </div>
-          <p>{sel.text}</p>
+          <p className="ui-tdetail-desc">{sel.text}</p>
           {(ranks[sel.id] ?? 0) >= sel.maxRank ? (
             <div className="sv-tdetail-max">Mastered</div>
           ) : (
-            <button
-              className="sv-btn sv-btn-primary"
+            <UiButton
+              variant="gold"
               disabled={!canRankUp(save, classId, sel)}
               onClick={() => onRank(sel)}
             >
-              <span className="sv-btn-inline">
-                <span>{tierOpen(sel.tier) ? 'Learn' : `Tier ${sel.tier} locked`}</span>
-                <CurrencyIcon kind="talentEssence" size={13} />
-                <span>{sel.cost}</span>
-              </span>
-            </button>
+              <span>{tierOpen(sel.tier) ? 'Learn' : `Tier ${sel.tier} locked`}</span>
+              <img src={CURRENCY_ICONS.talentEssence.src} alt="" width={13} height={13} className="ui-px" />
+              <span>{sel.cost}</span>
+            </UiButton>
           )}
-        </div>
+        </UiCard>
       )}
 
-      <div className="sv-refund-bar">
+      <div className="ui-refund-bar">
         {!confirmReset ? (
-          <button className="sv-btn" disabled={totalSpent === 0} onClick={() => setConfirmReset(true)}>
+          <UiButton variant="dark" disabled={totalSpent === 0} onClick={() => setConfirmReset(true)}>
             Refund All Points ({totalSpent})
-          </button>
+          </UiButton>
         ) : (
-          <div className="sv-confirm-row">
-            <button
-              className="sv-btn sv-btn-danger"
+          <div className="ui-confirm-row">
+            <UiButton
+              variant="red"
               onClick={() => {
                 onReset();
                 setConfirmReset(false);
               }}
             >
               Confirm Refund
-            </button>
-            <button className="sv-btn" onClick={() => setConfirmReset(false)}>
+            </UiButton>
+            <UiButton variant="dark" onClick={() => setConfirmReset(false)}>
               Cancel
-            </button>
+            </UiButton>
           </div>
         )}
       </div>
-    </>
+    </UiWindow>
   );
 
   if (embedded) return <div className="sv-tab-panel">{content}</div>;
