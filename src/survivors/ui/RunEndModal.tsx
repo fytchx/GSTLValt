@@ -11,12 +11,13 @@ interface Props {
   stats: RunSummary;
   rewards: RunRewards | null;
   synergies: string[];
+  seedCode?: string;
   onRestart: () => void;
   onCampfire: () => void;
 }
 
 /** Run summary + persistent rewards (already saved when this shows). */
-export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, onRestart, onCampfire }) => (
+export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, seedCode, onRestart, onCampfire }) => (
   <div className="sv-modal">
     <OrnatePanel className="sv-modal-box sv-enter-anim" accentColor={won ? '#ffd147' : '#cf3f34'}>
       {won && <img className="sv-wordmark" src={WORDMARK} alt="Dreadspire" draggable={false} />}
@@ -44,6 +45,8 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, o
           <b>{Math.round(stats.damageDealt).toLocaleString()}</b>
         </div>
       </div>
+
+      {seedCode && <div className="sv-seed-tag">Seed: <b>{seedCode}</b></div>}
 
       {synergies.length > 0 && (
         <div className="sv-syn-own">Synergies: {synergies.join(' · ')}</div>

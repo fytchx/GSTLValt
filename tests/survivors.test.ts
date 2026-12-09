@@ -353,3 +353,43 @@ runTest('no spec = base class (parity safe)', () => {
   assert.equal(sim.spec, null);
   assert.equal(sim.ascendanceReady, false);
 });
+
+runTest('chunk1: string seed produces identical draft cards and isolated sub-streams', () => {
+  const a = new SurvivorsSim({ classId: 'mage', seed: 'LEY-94K' });
+  const b = new SurvivorsSim({ classId: 'mage', seed: 'ley-94k' });
+  assert.equal(a.seedCode, 'LEY-94K');
+  assert.equal(b.seedCode, 'LEY-94K');
+  // Consume combat/spawn RNG in `a` only — draftRng must remain untouched!
+  for (let i = 0; i < 20; i++) a.rand();
+  steps(a, 5);
+  a.grantLevel();
+  b.grantLevel();
+  assert.deepEqual(
+    a.choices.map((c) => c.id),
+    b.choices.map((c) => c.id),
+  );
+});
+
+runTest('chunk1: banish removes ability from draft pool and pin holds Slot 1 across reroll', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 'PIN-77X', rerollTokens: 3 });
+  sim.grantLevel();
+  assert.equal(sim.state, 'levelup');
+  assert.equal(sim.banishesLeft, 2);
+
+  // Pin card at index 1 and reroll -> must appear at index 0
+  const pinnedId = sim.choices[1].id;
+  assert.equal(sim.togglePin(1), true);
+  assert.equal(sim.reroll(), true);
+  assert.equal(sim.choices[0].id, pinnedId);
+
+  // Banish card at index 1 -> consumes 1 charge and excludes it from future drafts
+  const banishedId = sim.choices[1].id;
+  assert.equal(sim.banish(1), true);
+  assert.equal(sim.banishesLeft, 1);
+  assert.ok(sim.banishedIds.has(banishedId));
+  assert.ok(!sim.choices.some((c) => c.id === banishedId));
+
+  // Choosing clears pin
+  sim.choose(0);
+  assert.equal(sim.pinnedChoice, null);
+});

@@ -47,7 +47,7 @@ export const SurvivorsHUD: React.FC<{
       classId: setup.classId,
       starters: setup.starters,
       specId: setup.specId,
-      seed: (Date.now() & 0xffff) + 1,
+      seed: setup.seed?.trim() || undefined,
       bonuses: setup.bonuses,
       enhancers: setup.enhancers,
       rerollTokens: setup.rerollTokens,
@@ -578,10 +578,18 @@ export const SurvivorsHUD: React.FC<{
           level={sim.level - sim.pendingLevels + 1}
           choices={choices}
           rerolls={sim.rerolls}
+          banishesLeft={sim.banishesLeft}
+          pinnedId={sim.pinnedChoice?.id ?? null}
           onPick={pick}
           onReroll={() => {
             sim.reroll();
             setChoices(sim.choices.slice());
+          }}
+          onBanish={(i) => {
+            if (sim.banish(i)) setChoices(sim.choices.slice());
+          }}
+          onPin={(i) => {
+            if (sim.togglePin(i)) setChoices(sim.choices.slice());
           }}
         />
       )}
@@ -613,6 +621,7 @@ export const SurvivorsHUD: React.FC<{
               <div><span>Crit</span><b>{Math.round(sim.critChance * 100)}%</b></div>
               <div><span>Damage</span><b>{Math.round(sim.damageMul * sim.base.damageMul * 100)}%</b></div>
               <div><span>Speed</span><b>{Math.round(sim.base.speed * sim.speedMul)}</b></div>
+              <div><span>Seed</span><b>{sim.seedCode}</b></div>
             </div>
 
             <div className="sv-build">
@@ -672,6 +681,7 @@ export const SurvivorsHUD: React.FC<{
           stats={sim.stats}
           rewards={rewards}
           synergies={[...sim.synergies].map((id) => SYNERGIES.find((x) => x.id === id)?.name ?? id)}
+          seedCode={sim.seedCode}
           onRestart={onRestart}
           onCampfire={onQuit}
         />

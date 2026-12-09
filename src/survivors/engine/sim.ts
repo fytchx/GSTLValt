@@ -12,6 +12,7 @@ import {
   ABILITY_LEVEL_EFFECTS,
   ACTS,
   AFFIXES,
+  BALANCE_CONFIG,
   ELITE_RULES,
   ELITE_KITS,
   WARDEN_PATTERNS,
@@ -51,6 +52,7 @@ import {
 } from '../data/index';
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
+import { createRunRng, type RunRngStreams } from './rng';
 
 export const STEP = 1 / 60;
 
@@ -303,7 +305,7 @@ export interface SimOptions {
   classId?: ClassId;
   /** Two of the class's three starters. Defaults to the first two. */
   starters?: string[];
-  seed?: number;
+  seed?: number | string;
   /** Gear + talent bonuses. */
   bonuses?: Partial<StatBonus>[];
   /** Active Legendary class enhancers (ids from data/gear.ts). */
@@ -320,16 +322,7 @@ export interface SimOptions {
   specId?: string;
 }
 
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+
 
 const CELL = 64;
 // Infinite map: the spatial grid is a 32x32 window that wraps (cell = floor
@@ -341,7 +334,6 @@ const GM = 31;
 /** Enemies farther than this from the player get moved back to the spawn ring. */
 const RECYCLE_DIST = 820;
 const RECYCLE_DIST2 = RECYCLE_DIST * RECYCLE_DIST;
-const GOLD_CHANCE: Partial<Record<EnemyKind, number>> = { thrall: 0.12, stalker: 0.2, hexer: 0.45 };
 
 /** Sound played when an auto-cast fires, by ability kind (none for trails). */
 const CAST_SFX: Partial<Record<string, SfxKind>> = {
@@ -357,6 +349,8 @@ export class SurvivorsSim {
   readonly cls: ClassDef;
   readonly move: MovementDef;
   readonly base: RunStats;
+  readonly rng: RunRngStreams;
+  readonly seedCode: string;
   readonly rand: () => number;
   readonly starters: string[];
   readonly unlockedSet: Set<string> | null;
@@ -399,6 +393,9 @@ export class SurvivorsSim {
   shoutBuff = 0;
   rerolls: number;
   rerollsUsed = 0;
+  banishesLeft: number = BALANCE_CONFIG.draft.banishCharges;
+  banishedIds = new Set<string>();
+  pinnedChoice: Choice | null = null;
   /** Seconds left on the player's attack pose (renderer only). */
   castFlash = 0;
   /** Sprite VFX cues for the renderer; it drains this every frame. */
@@ -500,12 +497,16 @@ export class SurvivorsSim {
 
   constructor(opts: SimOptions = {}) {
     this.cls = CLASSES[opts.classId ?? 'warrior'];
-    this.rand = rng(opts.seed ?? 1);
+    this.rng = createRunRng(opts.seed ?? 1);
+    this.seedCode = this.rng.code;
+    this.rand = this.rng.combatRng;
     this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
     this.move = MOVEMENT[this.spec?.dashId ?? this.cls.dash.id];
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
-    this.maxHp = this.base.maxHp;
+    const scalar = BALANCE_CONFIG.classScalars[this.cls.id];
+    this.maxHp = this.base.maxHp * scalar.hpMul;
     this.hp = this.maxHp;
+    this.damageMul = scalar.damageMul;
     this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
     this.enhancers = new Set(opts.enhancers ?? []);
     this.act = ACTS[opts.actId ?? 'prison'];
@@ -555,6 +556,7 @@ export class SurvivorsSim {
       if (e.pierce) pierce += e.pierce;
       if (e.rankBonus) rankBonus = true;
     }
+    cooldown *= BALANCE_CONFIG.classScalars[this.cls.id].cooldownMul;
     if (d.id === 'heroicStrike' && this.synergies.has('sweepingStrikes')) cooldown *= 0.75;
     a.damage = damage;
     a.cooldown = cooldown;
@@ -700,7 +702,7 @@ export class SurvivorsSim {
   }
 
   private rollStatRarity(): StatRollRarity {
-    const r = this.rand();
+    const r = this.rng.draftRng();
     if (r < 0.52) return 'common';
     if (r < 0.82) return 'rare';
     if (r < 0.95) return 'epic';
@@ -722,15 +724,24 @@ export class SurvivorsSim {
       { id: 'multicast', name: 'Multi-Cast', glyph: 'MC', vals: { common: 0.06, rare: 0.1, epic: 0.16, legendary: 0.24 }, fmt: (v) => `+${Math.round(v * 100)}% Multi-Cast chance` },
     ];
     for (let i = defs.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rand() * (i + 1));
+      const j = Math.floor(this.rng.draftRng() * (i + 1));
       const t = defs[i];
       defs[i] = defs[j];
       defs[j] = t;
     }
-    return defs.slice(0, 3).map((d) => {
+    const out: Choice[] = [];
+    const seen = new Set<string>();
+    if (this.pinnedChoice && this.pinnedChoice.type === 'stat') {
+      out.push(this.pinnedChoice);
+      seen.add(this.pinnedChoice.id);
+    }
+    for (const d of defs) {
+      if (out.length >= 3) break;
+      if (seen.has(d.id)) continue;
+      seen.add(d.id);
       const rarity = this.rollStatRarity();
       const value = d.vals[rarity];
-      return {
+      out.push({
         type: 'stat',
         id: d.id,
         name: d.name,
@@ -740,8 +751,9 @@ export class SurvivorsSim {
         rarity,
         value,
         text: d.fmt(value),
-      };
-    });
+      });
+    }
+    return out;
   }
 
   buildChoices(): Choice[] {
@@ -764,7 +776,7 @@ export class SurvivorsSim {
       return d.tags.some((t) => buildTags.has(t)) ? Math.round(base * TAG_DRAFT_WEIGHT) : base;
     };
     for (const a of this.abilities) {
-      if (a.level >= MAX_ABILITY_LEVEL) continue;
+      if (a.level >= MAX_ABILITY_LEVEL || this.banishedIds.has(a.def.id)) continue;
       const to = a.level + 1;
       const c: Choice = {
         type: 'upgrade', id: a.def.id, name: a.def.name, glyph: a.def.glyph, color: a.def.color, level: to,
@@ -776,7 +788,7 @@ export class SurvivorsSim {
     }
     if (this.abilities.length < MAX_ABILITIES) {
       for (const id of this.draftPool()) {
-        if (ownedIds.has(id)) continue;
+        if (ownedIds.has(id) || this.banishedIds.has(id)) continue;
         const d = ABILITIES[id];
         const c: Choice = { type: 'unlock', id, name: d.name, glyph: d.glyph, color: d.color, level: 1, text: d.description, synergyHint: this.hintFor(id) };
         pushWeighted(c, weightOf(d));
@@ -784,15 +796,21 @@ export class SurvivorsSim {
     }
     if (weighted.length === 0) return this.buildStatChoices();
     for (let i = weighted.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rand() * (i + 1));
+      const j = Math.floor(this.rng.draftRng() * (i + 1));
       const t = weighted[i];
       weighted[i] = weighted[j];
       weighted[j] = t;
     }
     const picked: Choice[] = [];
     const seen = new Set<string>();
-    const syn = weighted.find((c) => c.completesSynergy);
-    if (syn) {
+    if (this.pinnedChoice && !this.banishedIds.has(this.pinnedChoice.id)) {
+      const match = weighted.find((c) => c.id === this.pinnedChoice!.id && c.type === this.pinnedChoice!.type);
+      const pinCard = match ?? this.pinnedChoice;
+      picked.push(pinCard);
+      seen.add(pinCard.id);
+    }
+    const syn = weighted.find((c) => c.completesSynergy && !seen.has(c.id));
+    if (syn && picked.length < 3) {
       picked.push(syn);
       seen.add(syn.id);
     }
@@ -812,6 +830,31 @@ export class SurvivorsSim {
     this.rerolls--;
     this.rerollsUsed++;
     this.choices = this.buildChoices();
+    return true;
+  }
+
+  /** Permanently remove an offered ability from this run's draft pool and redraw. */
+  banish(index: number): boolean {
+    if (this.state !== 'levelup' || this.banishesLeft <= 0) return false;
+    const c = this.choices[index];
+    if (!c || (c.type !== 'unlock' && c.type !== 'upgrade')) return false;
+    this.banishesLeft--;
+    this.banishedIds.add(c.id);
+    if (this.pinnedChoice?.id === c.id) this.pinnedChoice = null;
+    this.choices = this.buildChoices();
+    return true;
+  }
+
+  /** Pin or unpin an offered card in Slot 1 across rerolls. */
+  togglePin(index: number): boolean {
+    if (this.state !== 'levelup') return false;
+    const c = this.choices[index];
+    if (!c) return false;
+    if (this.pinnedChoice && this.pinnedChoice.id === c.id && this.pinnedChoice.type === c.type) {
+      this.pinnedChoice = null;
+    } else {
+      this.pinnedChoice = c;
+    }
     return true;
   }
 
@@ -846,6 +889,7 @@ export class SurvivorsSim {
       } else if (c.id === 'damage') this.damageMul += v;
       else if (c.id === 'multicast') this.multicastBonus += v;
     } else if (c.type === 'heal') this.hp = Math.min(this.maxHp, this.hp + 40);
+    this.pinnedChoice = null;
     this.checkSynergies();
     this.pendingLevels--;
     if (this.pendingLevels > 0) this.choices = this.buildChoices();
@@ -1121,8 +1165,8 @@ export class SurvivorsSim {
       return;
     }
     this.dropGem(e.x, e.y, ENEMIES[e.kind].xp);
-    const gc = GOLD_CHANCE[e.kind] ?? 0;
-    if (this.rand() < gc) this.goldFound += 1 + (e.kind === 'hexer' ? 1 : 0);
+    const gc = BALANCE_CONFIG.dropWeights.goldChance[e.kind] ?? 0;
+    if (this.rng.lootRng() < gc) this.goldFound += 1 + (e.kind === 'hexer' ? 1 : 0);
     // Cinderheart: queue (never recurse into queries mid-iteration)
     if (e.burn > 0 && this.enhancers.has('cinderheart') && this.blasts.length < 30) this.blasts.push(e.x, e.y, e.maxHp * 0.35);
   }
@@ -1601,7 +1645,7 @@ export class SurvivorsSim {
     const mix = waveAt(this.act, this.time).mix;
     let total = 0;
     for (const k in mix) total += mix[k as EnemyKind] ?? 0;
-    let r = this.rand() * total;
+    let r = this.rng.spawnRng() * total;
     for (const k in mix) {
       r -= mix[k as EnemyKind] ?? 0;
       if (r < 0) return k as EnemyKind;
@@ -1697,7 +1741,7 @@ export class SurvivorsSim {
         this.banners.push({ text: ENEMIES[ev.boss].name.toUpperCase(), sub: 'The final guard awakens', color: '#eb5757' });
       } else if (ev.type === 'random') {
         const h = this.randomHandlers[ev.kind];
-        if (h && this.rand() < ev.chance) h(this, ev);
+        if (h && this.rng.eventRng() < ev.chance) h(this, ev);
       }
     }
   }
@@ -1705,7 +1749,7 @@ export class SurvivorsSim {
   /** Spawn a named Champion with one random affix from the act's pool. */
   spawnElite(def: EliteDef, affix?: AffixId, at?: [number, number], silentBanner = false): Enemy {
     const pool = this.act.affixPool;
-    const af = AFFIXES[affix ?? pool[(this.rand() * pool.length) | 0]];
+    const af = AFFIXES[affix ?? pool[(this.rng.eventRng() * pool.length) | 0]];
     const [x, y] = at ?? this.spawnPoint();
     const e = this.spawnEnemy(def.base, x, y);
     e.elite = true;
@@ -1759,14 +1803,14 @@ export class SurvivorsSim {
   }
 
   spawnMimicChest(): void {
-    const ang = this.rand() * Math.PI * 2;
+    const ang = this.rng.eventRng() * Math.PI * 2;
     const dist = 135;
     this.dropChest(this.px + Math.cos(ang) * dist, this.py + Math.sin(ang) * dist, true);
     this.banners.push({ text: 'STRANGE CHEST', sub: 'A gilded chest glints nearby', color: MIMIC_ELITE.color });
   }
 
   spawnDarkTrader(): void {
-    const ang = this.rand() * Math.PI * 2;
+    const ang = this.rng.eventRng() * Math.PI * 2;
     const dist = 155;
     this.trader = { x: this.px + Math.cos(ang) * dist, y: this.py + Math.sin(ang) * dist, alive: true };
     this.banners.push({ text: 'DARK TRADER', sub: 'A hooded merchant awaits nearby', color: '#9c7bff' });
@@ -1780,8 +1824,8 @@ export class SurvivorsSim {
     if (this.crateTimer <= 0) {
       this.crateTimer = R.every;
       if (this.crates.length < R.maxAlive) {
-        const a = this.rand() * Math.PI * 2;
-        const d = R.spawnMin + this.rand() * (R.spawnMax - R.spawnMin);
+        const a = this.rng.eventRng() * Math.PI * 2;
+        const d = R.spawnMin + this.rng.eventRng() * (R.spawnMax - R.spawnMin);
         this.crates.push({ x: this.px + Math.cos(a) * d, y: this.py + Math.sin(a) * d, alive: true });
       }
     }
@@ -1833,7 +1877,7 @@ export class SurvivorsSim {
     const defs = Object.values(POWER_UPS);
     let total = 0;
     for (const d of defs) total += d.weight;
-    let r = this.rand() * total;
+    let r = this.rng.lootRng() * total;
     let pick = defs[0];
     for (const d of defs) {
       r -= d.weight;
@@ -1855,7 +1899,7 @@ export class SurvivorsSim {
       for (const g of this.gems) if (g.alive) g.pulled = true;
     }
     else if (id === 'fervor') this.fervor = R.fervorSec;
-    else if (id === 'gold') this.goldFound += Math.round(R.goldMin + this.rand() * (R.goldMax - R.goldMin));
+    else if (id === 'gold') this.goldFound += Math.round(R.goldMin + this.rng.lootRng() * (R.goldMax - R.goldMin));
     else if (id === 'wrath') {
       const dmg = R.wrathBase + R.wrathPerMin * (this.time / 60);
       for (const e of this.queryCopy(this.px, this.py, R.wrathRadius)) {
@@ -1996,8 +2040,8 @@ export class SurvivorsSim {
   }
 
   private spawnPoint(): [number, number] {
-    const ang = this.rand() * Math.PI * 2;
-    const dist = 330 + this.rand() * 120;
+    const ang = this.rng.spawnRng() * Math.PI * 2;
+    const dist = 330 + this.rng.spawnRng() * 120;
     return [this.px + Math.cos(ang) * dist, this.py + Math.sin(ang) * dist];
   }
 

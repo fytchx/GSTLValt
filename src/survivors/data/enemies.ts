@@ -1,3 +1,5 @@
+import { spawnRateBalanced, xpToNextBalanced } from './balanceConfig';
+
 // Prison enemies and the 10-minute run arc.
 
 export type EnemyKind = 'thrall' | 'stalker' | 'hexer' | 'warden';
@@ -46,11 +48,10 @@ export const RUN = {
 
 /** XP required to go from `level` to `level+1`. */
 export function xpToNext(level: number): number {
-  return 3 + (level - 1) * 3 + Math.floor((level - 1) * (level - 1) * 0.35);
+  return xpToNextBalanced(level);
 }
 
 /** Enemies spawned per second at a given run time. */
 export function spawnRate(time: number): number {
-  const m = time / 60;
-  return 0.6 + m * 0.45 + m * m * 0.04;
+  return spawnRateBalanced(time);
 }

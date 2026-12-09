@@ -27,6 +27,8 @@ export interface RunPick {
   starters: string[];
   /** Chosen specialization (`spec_*`), or none. */
   specId?: string;
+  /** Optional manual seed code (e.g. LEY-94K). */
+  seed?: string;
 }
 
 /** Everything a run needs: the pick plus gear/talent bonuses from the save. */
@@ -370,6 +372,28 @@ export const CampfireHub: React.FC<HubProps> = ({
 
             {/* Launch Dock */}
             <div className="sv-launch-dock">
+              <div className="sv-seed-row">
+                <label className="sv-seed-label" htmlFor="sv-seed-input">Seed</label>
+                <input
+                  id="sv-seed-input"
+                  className="sv-seed-input"
+                  type="text"
+                  maxLength={16}
+                  placeholder="Random (e.g. LEY-94K)"
+                  value={setup.seed ?? ''}
+                  onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+                />
+                {setup.seed && (
+                  <button
+                    type="button"
+                    className="sv-seed-clear"
+                    onClick={() => setSetup({ ...setup, seed: undefined })}
+                    title="Clear custom seed"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
               <div className="sv-launch-meta">
                 <span>
                   {save.record.runs > 0

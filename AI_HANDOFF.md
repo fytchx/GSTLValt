@@ -15,6 +15,14 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 > Read docs/GUARDRAILS.md before changing anything.
 
+## Latest (2026-12-08 — Seeded Runs Spec, Chunk 1 Complete)
+- **Chunk 1 (`docs/SEEDED_RUNS_TACTICAL_AI_SPEC.md`):**
+  - **Deterministic Seeded PRNG (`src/survivors/engine/rng.ts`):** Mulberry32 split into 5 independent sub-streams (`spawnRng`, `eventRng`, `lootRng`, `draftRng`, `combatRng`) + readable 6-char seed codes (e.g. `LEY-94K`).
+  - **Centralized Balance Config (`src/survivors/data/balanceConfig.ts`):** Extracted `xpToNextBalanced` (`Base + (L-1)*Step + floor((L-1)^1.15)`), `spawnRateBalanced`, class scalars, and drop weights.
+  - **Draft Controls (`sim.ts`, `LevelUpModal.tsx`):** Added `Banish` (2 charges per run, permanently excludes an ability from `draftRng` for the run) and `Pin` (1 active slot, freezes an offered card in Slot 1 across rerolls).
+  - **Seed UI (`CampfireHub.tsx`, `SurvivorsHUD.tsx`, `RunEndModal.tsx`):** Optional manual seed input on the Descent setup screen + subtle `Seed: <CODE>` readout on Pause and Run-End screens.
+  - **NEXT:** Wait for Android Chrome test feedback on Chunk 1 before implementing **Chunk 2** (Clever, Telegraphed Enemy AI Steering & Formation Waves).
+
 ## Latest (2026-12-08 late night)
 - **Spec-Tied Movement/Utility Abilities, Weapon Overlays & Floor/Trail Polish:**
   - `sim.ts` (`stepAbilities`): Trail spells (`kind === 'trail'`, `hallowedGround`, `pyreTrail`) no longer trigger `castFlash`, stopping the pouncing/bobbing animation while walking.
