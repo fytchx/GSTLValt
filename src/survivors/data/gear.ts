@@ -1,11 +1,12 @@
-// Gear: 4 slots, shared stats, strict rarity stat counts, Legendary class
+// Gear: 8 slots, shared stats, strict rarity stat counts, Legendary class
 // enhancers, enhancement costs. Pure data; rolling lives in engine/lootAndCraft.ts.
 
 import type { ClassId } from './classes';
 
-export type GearSlot = 'weapon' | 'helm' | 'armor' | 'boots' | 'relic' | 'ring';
-export const GEAR_SLOTS: GearSlot[] = ['weapon', 'helm', 'armor', 'boots', 'relic', 'ring'];
-export const SLOT_NAMES: Record<GearSlot, string> = { weapon: 'Weapon', helm: 'Helm', armor: 'Armor', boots: 'Boots', relic: 'Relic', ring: 'Ring' };
+export type GearSlot = 'weapon' | 'offhand' | 'helm' | 'armor' | 'gloves' | 'boots' | 'ring' | 'relic';
+/** 8 slots (DECISIONS 12-09). Paper doll: first 4 left column, last 4 right. */
+export const GEAR_SLOTS: GearSlot[] = ['weapon', 'helm', 'armor', 'gloves', 'offhand', 'boots', 'ring', 'relic'];
+export const SLOT_NAMES: Record<GearSlot, string> = { weapon: 'Weapon', offhand: 'Offhand', helm: 'Helm', armor: 'Armor', gloves: 'Gloves', boots: 'Boots', ring: 'Ring', relic: 'Relic' };
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -66,6 +67,8 @@ export const SLOT_THEME: Record<GearSlot, GearStat[]> = {
   helm: ['defense', 'haste', 'maxHp'],
   armor: ['defense', 'maxHp'],
   boots: ['moveSpeed', 'attackSpeed', 'haste'],
+  gloves: ['attackSpeed', 'crit', 'multicast'],
+  offhand: ['defense', 'mastery', 'maxHp'],
   relic: ['mastery', 'haste', 'multicast'],
   ring: ['haste', 'crit', 'multicast'],
 };
@@ -74,6 +77,8 @@ export const SLOT_ITEM_NAMES: Record<GearSlot, string[]> = {
   weapon: ['Warden-Breaker', 'Chainsplitter', 'Ley-Edge', 'Cell Cleaver', 'Ashen Rod', 'Ember Staff'],
   helm: ['Iron Visor', 'Cage Bascinet', 'Ash Cowl', 'Ley-Crown', 'Gaoler Greathelm'],
   armor: ['Gaoler Plate', 'Ironbound Hauberk', 'Vaultweave Robe', 'Ashcloth Mantle', 'Thrall-Hide Vest'],
+  gloves: ['Gaoler Gauntlets', 'Chain-Wrapped Grips', 'Ley-Touched Handwraps', 'Cinder Fists', 'Turnkey Gloves'],
+  offhand: ['Cell-Door Buckler', 'Ward Tome', 'Ley Censer', 'Ironbound Grimoire', 'Ashen Aegis'],
   boots: ['Shackle Greaves', 'Pit-Runner Boots', 'Ley-Striders', 'Iron Sabatons', 'Cinder Treads'],
   relic: ['Ley Shard', 'Shackle Idol', 'Dread Lantern', 'Vault Sigil', 'Ember Phylactery'],
   ring: ['Band of the Pit', 'Turnkey Loop', 'Ley-Ring', 'Ember Signet', 'Frostbound Ring'],

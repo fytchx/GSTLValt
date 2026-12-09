@@ -38,3 +38,12 @@ Lore, secrets, class progression, random events, loot, and items feed each other
 - The reforge currency's name and icon.
 - Daily quest list and reset time.
 - Endless mode is still deferred (ROADMAP). Its milestones are the hook for it.
+
+## 2026-12-09 — Built: Campfire stations, 8 slots, Ley Embers
+- Campfire nav is now Armory (Gear | Forge), Altar (Talents | Seals | Ascendance), Merchant. Settings is the gear icon in the top bar.
+- Gear tab = paper doll (8 slots: weapon, helm, armor, gloves | offhand, boots, ring, relic) + equip. Forge tab = enhance, reforge, salvage.
+- Merchant = Armory Cache, Reroll Tokens (moved out of the hero drawer), Daily Quests placeholder.
+- SAVE_VERSION 2. v1 saves migrate (new slots empty, Embers 0); covered by a test.
+- Ley Embers (placeholder name) are the only reforge cost: 1 per line. Sources in data/currencies.ts LEY_EMBER_SOURCES: Act clear 3, Altar discovery 2 (first guesses). Dailies and Endless sources are wired as numbers only until those systems exist.
+- Gloves and offhand use one pack icon each until gear-px variants are drawn.
+- Still open: currency name, daily quest list and reset time, Endless.

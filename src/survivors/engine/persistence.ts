@@ -1,6 +1,7 @@
 // Versioned localStorage save. Everything persistent lives in SaveData;
 // in-run state (Essence, levels, drafted abilities) never touches it.
 
+import { LEY_EMBER_SOURCES } from '../data/currencies';
 import { CLASSES, type ClassId } from '../data/classes';
 import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, type AltarSeal } from '../data/altar';
@@ -10,7 +11,8 @@ import type { GearItem } from './lootAndCraft';
 import type { Equipped } from './statCalc';
 
 export const SAVE_KEY = 'dreadspire.survivors.save';
-export const SAVE_VERSION = 1;
+/** 2: 8 gear slots (+gloves, offhand) and Ley Embers (12-09). */
+export const SAVE_VERSION = 2;
 
 export interface SoulEchoSnapshot {
   classId: ClassId;
@@ -33,6 +35,8 @@ export interface SaveData {
   gold: number;
   talentEssence: number;
   scrap: number;
+  /** Reforge currency (placeholder name). */
+  leyEmbers: number;
   rerollTokens: number;
   inventory: GearItem[];
   equipped: Record<ClassId, Equipped>;
@@ -52,7 +56,7 @@ export interface SaveData {
 }
 
 function emptyEquipped(): Equipped {
-  return { weapon: null, helm: null, armor: null, boots: null, relic: null, ring: null };
+  return { weapon: null, offhand: null, helm: null, armor: null, gloves: null, boots: null, ring: null, relic: null };
 }
 
 export function newSave(): SaveData {
@@ -62,6 +66,7 @@ export function newSave(): SaveData {
     gold: 0,
     talentEssence: 0,
     scrap: 0,
+    leyEmbers: 0,
     rerollTokens: 0,
     inventory: [],
     equipped: Object.fromEntries(classes.map((c) => [c, emptyEquipped()])) as Record<ClassId, Equipped>,
@@ -90,6 +95,7 @@ export function migrate(raw: unknown): SaveData {
     gold: num(r.gold, 0),
     talentEssence: num(r.talentEssence, 0),
     scrap: num(r.scrap, 0),
+    leyEmbers: num(r.leyEmbers, 0),
     rerollTokens: Math.min(SHOP.maxRerollTokens, num(r.rerollTokens, 0)),
     inventory: Array.isArray(r.inventory) ? r.inventory.filter((i) => i && typeof i.id === 'string' && Array.isArray(i.stats)) : [],
     nextItemId: num(r.nextItemId, 1),
@@ -199,6 +205,7 @@ export function checkAltarDiscoveries(save: SaveData): AltarSeal[] {
     if (save.awakenedSeals.includes(seal.id)) continue;
     if (seal.secretCheck(ctx)) {
       applyAltarSeal(save, seal);
+      save.leyEmbers += LEY_EMBER_SOURCES.altarDiscovery;
       found.push(seal);
     }
   }

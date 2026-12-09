@@ -81,11 +81,13 @@ export const GearIcon: React.FC<{
   size?: number;
   className?: string;
 }> = ({ slot, seedKey, size = 24, className = '' }) => {
+  // gloves / offhand have one pack icon each until their gear-px sets exist
+  const packIcon = slot === 'gloves' ? iconFor('slotGloves') : slot === 'offhand' ? iconFor('slotOffhand') : null;
   const count = GEAR_COUNTS[slot] ?? 4;
   const idx = hashStr(seedKey) % count;
   return (
     <img
-      src={`/assets/gear-px/${slot}_${idx}.png`}
+      src={packIcon ?? `/assets/gear-px/${slot}_${idx}.png`}
       alt=""
       aria-hidden="true"
       width={size}

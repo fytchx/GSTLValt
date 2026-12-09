@@ -26,6 +26,7 @@ const ALIAS: Record<string, string> = {
   heal: 'potion',
   // currencies
   rerollTokens: 'rerollToken',
+  leyEmbers: 'leyEmber',
   // older UiGlyph names (public/assets/ui-icons, removed)
   heart_plus: 'maxHp',
   armor_shield: 'defense',

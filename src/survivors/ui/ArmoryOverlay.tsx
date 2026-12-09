@@ -1,6 +1,7 @@
 // Armory: 6 equipped slots for the chosen class, inventory, compare deltas,
 // Equip / Enhance (Gold + Scrap) / Reforge / Salvage (-> Scrap), and Armory Caches.
 
+import { iconFor } from './icons';
 import React, { useMemo, useState } from 'react';
 import {
   CLASSES,
@@ -45,12 +46,15 @@ export interface ArmoryActions {
 
 const SLOT_SIL: Record<GearSlot, string> = {
   weapon: 'sil_weapon',
+  offhand: 'slotOffhand',
   helm: 'sil_helm',
   armor: 'sil_armor',
+  gloves: 'slotGloves',
   boots: 'sil_boots',
-  relic: 'sil_relic',
   ring: 'sil_ring',
+  relic: 'sil_relic',
 };
+const silhouette = (slot: GearSlot) => kit(SLOT_SIL[slot]) ?? iconFor(SLOT_SIL[slot]) ?? undefined;
 
 function totals(item: GearItem | null | undefined): Partial<Record<GearStat, number>> {
   const out: Partial<Record<GearStat, number>> = {};
@@ -69,7 +73,7 @@ const ItemSquare: React.FC<{
 }> = ({ item, slot, kind, selected, equipped, onClick }) => (
   <UiSlot
     frame={{ type: 'rarity', rarity: item?.rarity ?? null }}
-    size={kind === 'slot' ? 52 : 48}
+    size={kind === 'slot' ? 46 : 48}
     badge={equipped ? 'check' : null}
     className={`${selected ? 'ui-slot-active' : ''}`}
     title={item ? `${item.name}${item.plus > 0 ? ` +${item.plus}` : ''}` : slot ? `${SLOT_NAMES[slot]} (empty)` : 'Empty'}
@@ -78,8 +82,8 @@ const ItemSquare: React.FC<{
   >
     {item ? (
       <GearIcon slot={item.slot} seedKey={item.name + item.rarity} size={kind === 'slot' ? 30 : 28} />
-    ) : slot && kit(SLOT_SIL[slot]) ? (
-      <img src={kit(SLOT_SIL[slot])} alt="" draggable={false} style={{ opacity: 0.4 }} />
+    ) : slot && silhouette(slot) ? (
+      <img src={silhouette(slot)} alt="" draggable={false} style={{ opacity: 0.4 }} />
     ) : null}
     {item && item.plus > 0 && <span className="ui-sq-plus">+{item.plus}</span>}
   </UiSlot>
@@ -94,7 +98,10 @@ export const ArmoryOverlay: React.FC<{
   onSelectClass?: (classId: ClassId) => void;
   onClose?: () => void;
   embedded?: boolean;
-}> = ({ save, classId, actions, onSelectClass, onClose, embedded = false }) => {
+  /** gear: paper doll + equip. forge: enhance, reforge (Ley Embers), salvage. */
+  mode?: 'gear' | 'forge';
+}> = ({ save, classId, actions, onSelectClass, onClose, embedded = false, mode = 'gear' }) => {
+  const forge = mode === 'forge';
   const [selId, setSelId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const eq = save.equipped[classId];
@@ -123,20 +130,23 @@ export const ArmoryOverlay: React.FC<{
   const content = (
     <UiWindow variant="default" corners="ornateGoldGem" className="ui-subscreen-win">
       <div className="ui-subscreen-head">
-        <UiHeader variant="bronze" className="ui-subscreen-banner">Armory · {CLASSES[classId].name}</UiHeader>
+        <UiHeader variant="bronze" className="ui-subscreen-banner">{forge ? 'Forge' : `Gear · ${CLASSES[classId].name}`}</UiHeader>
         {!embedded && onClose && <UiButton variant="close" onClick={onClose} aria-label="Close Armory" />}
       </div>
       <div className="ui-subscreen-sub">
-        Bag {save.inventory.length}/{SHOP.inventoryCap} · Each + adds 10% to all stats
+        {forge
+          ? `Pick an item below · Each + adds 10% to all stats · Reforge costs ${REFORGE_COST.leyEmbers} Ley Ember`
+          : `Bag ${save.inventory.length}/${SHOP.inventoryCap} · Gear is shared by every hero`}
       </div>
 
-      {onSelectClass && <ClassCrests classId={classId} onSelect={onSelectClass} />}
+      {!forge && onSelectClass && <ClassCrests classId={classId} onSelect={onSelectClass} />}
 
-      {/* 6-Slot Paper Doll */}
+      {/* 8-Slot Paper Doll */}
+      {!forge && (
       <UiPanel variant="square" className="ui-armory-doll-panel">
         <div className="ui-armory-doll-grid">
           <div className="ui-armory-col">
-            {GEAR_SLOTS.slice(0, 3).map((slot) => {
+            {GEAR_SLOTS.slice(0, 4).map((slot) => {
               const it = save.inventory.find((x) => x.id === eq[slot]);
               return (
                 <div key={slot} className="ui-armory-slot-wrap">
@@ -150,7 +160,7 @@ export const ArmoryOverlay: React.FC<{
             <SpritePreview sheet={classId} size={116} glowColor={CLASSES[classId].color} />
           </div>
           <div className="ui-armory-col">
-            {GEAR_SLOTS.slice(3, 6).map((slot) => {
+            {GEAR_SLOTS.slice(4, 8).map((slot) => {
               const it = save.inventory.find((x) => x.id === eq[slot]);
               return (
                 <div key={slot} className="ui-armory-slot-wrap">
@@ -162,8 +172,10 @@ export const ArmoryOverlay: React.FC<{
           </div>
         </div>
       </UiPanel>
+      )}
 
       {/* Total Gear Bonuses */}
+      {!forge && (
       <UiPanel variant="dark" className="ui-armory-stats-panel">
         {(() => {
           const sum: Partial<Record<GearStat, number>> = {};
@@ -184,6 +196,7 @@ export const ArmoryOverlay: React.FC<{
           );
         })()}
       </UiPanel>
+      )}
 
       {/* Selected Item Detail */}
       {sel && (
@@ -205,21 +218,25 @@ export const ArmoryOverlay: React.FC<{
 
           <div className="sv-detail-stats">
             {sel.stats.map((st, idx) => {
-              const canReforge = !!actions.reforge && save.gold >= REFORGE_COST.gold && save.scrap >= REFORGE_COST.scrap;
+              const canReforge = !!actions.reforge && save.leyEmbers >= REFORGE_COST.leyEmbers;
               return (
                 <div key={st.stat + idx} className="sv-detail-stat sv-stat-row">
                   <span>
                     <UiGlyph name={st.stat} size={15} /> {fmtStat(st.stat, enhancedValue(st.value, sel.plus))}
                   </span>
-                  {actions.reforge && (
+                  {forge && actions.reforge && (
                     <UiButton
                       variant="dark"
                       className="ui-reforge-btn"
-                      title={`Reforge (${REFORGE_COST.gold}G + ${REFORGE_COST.scrap} Scrap)`}
+                      title={`Reforge this line (${REFORGE_COST.leyEmbers} Ley Ember)`}
                       disabled={!canReforge}
                       onClick={() => actions.reforge!(sel, idx)}
                     >
-                      ↻ {REFORGE_COST.gold}G/{REFORGE_COST.scrap}S
+                      <span className="sv-btn-inline">
+                        <span>↻</span>
+                        <img src={CURRENCY_ICONS.leyEmbers.src} alt="" width={10} height={13} className="ui-px" />
+                        <span>{REFORGE_COST.leyEmbers}</span>
+                      </span>
                     </UiButton>
                   )}
                 </div>
@@ -246,7 +263,7 @@ export const ArmoryOverlay: React.FC<{
           )}
 
           <div className="ui-armory-btn-row">
-            {isEquipped ? (
+            {!forge && (isEquipped ? (
               <UiButton variant="dark" onClick={() => actions.unequip(classId, sel)}>
                 Unequip
               </UiButton>
@@ -254,7 +271,8 @@ export const ArmoryOverlay: React.FC<{
               <UiButton variant="gold" onClick={() => actions.equip(classId, sel)}>
                 Equip
               </UiButton>
-            )}
+            ))}
+            {forge && (
             <UiButton variant="dark" disabled={!canEnhance} onClick={() => actions.enhance(sel)}>
               {cost ? (
                 <span className="sv-btn-inline">
@@ -268,6 +286,8 @@ export const ArmoryOverlay: React.FC<{
                 `Max +${MAX_PLUS}`
               )}
             </UiButton>
+            )}
+            {forge && (
             <UiButton
               variant="red"
               disabled={isEquipped || usedElsewhere(sel)}
@@ -278,29 +298,10 @@ export const ArmoryOverlay: React.FC<{
             >
               Salvage
             </UiButton>
+            )}
           </div>
         </UiCard>
       )}
-
-      {/* Armory Cache Forge */}
-      <div className="ui-cache-bar">
-        <UiButton
-          variant="gold"
-          disabled={save.gold < SHOP.cacheCost || save.inventory.length >= SHOP.inventoryCap}
-          onClick={() => {
-            const it = actions.buyCache(classId);
-            if (it) {
-              setSelId(it.id);
-              setNote(`Forged: ${RARITY[it.rarity].name} ${it.name}`);
-            }
-          }}
-        >
-          <span>Forge Armory Cache</span>
-          <img src={CURRENCY_ICONS.gold.src} alt="" width={14} height={14} className="ui-px" />
-          <span>{SHOP.cacheCost}</span>
-        </UiButton>
-        {note && <span className="sv-cache-note">{note}</span>}
-      </div>
 
       <UiDivider variant="ornateScroll" />
 
@@ -312,7 +313,7 @@ export const ArmoryOverlay: React.FC<{
       </div>
       {inv.length === 0 && (
         <UiPanel variant="dark" className="ui-qs-empty">
-          No gear yet. Survive at least 1:00 in a run for a drop, or forge an Armory Cache above.
+          No gear yet. Survive at least 1:00 in a run for a drop, or buy an Armory Cache from the Merchant.
         </UiPanel>
       )}
       <UiPanel variant="dark" className="ui-armory-bag-panel">

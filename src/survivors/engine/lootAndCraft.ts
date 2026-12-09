@@ -2,6 +2,7 @@
 // Caches and end-of-run rewards. Pure functions over an injected rng so they
 // are deterministic in tests.
 
+import { LEY_EMBER_SOURCES } from '../data/currencies';
 import type { ClassId } from '../data/classes';
 import {
   CORE_STATS,
@@ -103,12 +104,13 @@ export function enhance(item: GearItem, wallet: Wallet): Wallet | null {
 }
 
 
-export const REFORGE_COST = { gold: 60, scrap: 15 };
+/** Reforge is infinite but costs Ley Embers only (DECISIONS 12-09). */
+export const REFORGE_COST = { leyEmbers: 1 };
 
-/** Reroll one stat line on an item into a distinct stat from its rarity pool. */
-export function reforgeStat(item: GearItem, statIndex: number, wallet: Wallet, rand: Rng): Wallet | null {
+/** Reroll one stat line on an item into a distinct stat from its rarity pool. Returns Embers left, or null. */
+export function reforgeStat(item: GearItem, statIndex: number, leyEmbers: number, rand: Rng): number | null {
   if (statIndex < 0 || statIndex >= item.stats.length) return null;
-  if (wallet.gold < REFORGE_COST.gold || wallet.scrap < REFORGE_COST.scrap) return null;
+  if (leyEmbers < REFORGE_COST.leyEmbers) return null;
   const pool: GearStat[] = [...CORE_STATS, ...(RARITIES.indexOf(item.rarity) >= 2 ? SECONDARY_STATS : [])];
   const used = new Set(item.stats.map((x) => x.stat));
   const candidates = pool.filter((st) => !used.has(st));
@@ -117,12 +119,14 @@ export function reforgeStat(item: GearItem, statIndex: number, wallet: Wallet, r
   const d = GEAR_STATS[stat];
   const rd = RARITY[item.rarity];
   item.stats[statIndex] = { stat, value: roundStat(stat, (d.min + rand() * (d.max - d.min)) * rd.power) };
-  return { gold: wallet.gold - REFORGE_COST.gold, scrap: wallet.scrap - REFORGE_COST.scrap };
+  return leyEmbers - REFORGE_COST.leyEmbers;
 }
 
 export interface RunRewards {
   gold: number;
   talentEssence: number;
+  /** Ley Embers: Act clear only (see LEY_EMBER_SOURCES). */
+  leyEmbers: number;
   items: GearItem[];
 }
 
@@ -158,5 +162,5 @@ export function runRewards(
     if (RARITIES.indexOf(rarity) < 1) rarity = RARITIES[1];
     items.push(generateGear(nextId(), rand, { rarity, classId: r.classId }));
   }
-  return { gold, talentEssence, items };
+  return { gold, talentEssence, leyEmbers: r.won ? LEY_EMBER_SOURCES.actClear : 0, items };
 }

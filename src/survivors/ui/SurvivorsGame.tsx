@@ -76,7 +76,7 @@ export const SurvivorsGame: React.FC = () => {
 
   const finish = useCallback(
     (sim: SurvivorsSim): RunRewards => {
-      let rewards: RunRewards = { gold: 0, talentEssence: 0, items: [] };
+      let rewards: RunRewards = { gold: 0, talentEssence: 0, leyEmbers: 0, items: [] };
       update((s) => {
         rewards = runRewards(
           {
@@ -94,6 +94,7 @@ export const SurvivorsGame: React.FC = () => {
         );
         s.gold += rewards.gold;
         s.talentEssence += rewards.talentEssence;
+        s.leyEmbers += rewards.leyEmbers;
         // free keystone rerolls are spent first, then bought tokens
         s.rerollTokens = Math.max(0, s.rerollTokens - Math.max(0, sim.rerollsUsed - sim.base.rerolls));
         // full inventory: salvage overflow automatically
@@ -147,11 +148,8 @@ export const SurvivorsGame: React.FC = () => {
       update((s) => {
         const it = s.inventory.find((i) => i.id === item.id);
         if (!it) return;
-        const w = reforgeStat(it, statIndex, { gold: s.gold, scrap: s.scrap }, Math.random);
-        if (w) {
-          s.gold = w.gold;
-          s.scrap = w.scrap;
-        }
+        const left = reforgeStat(it, statIndex, s.leyEmbers, Math.random);
+        if (left !== null) s.leyEmbers = left;
       }),
     salvage: (item) =>
       update((s) => {

@@ -677,7 +677,7 @@
 
 .ui-drawer-gear-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
   justify-items: center;
 }
@@ -1521,3 +1521,25 @@
 .sv-card-tags { display: flex; gap: 4px; margin-top: 3px; }
 .sv-card-tags img { width: 14px; height: 18px; object-fit: contain; image-rendering: pixelated; }
 .ui-altar-shrine { display: flex; justify-content: center; margin: -4px 0 2px; }
+
+/* ===== Campfire stations: sub-tabs, settings gear, Merchant, Ascendance ===== */
+.ui-subtabs { display: flex; gap: 6px; justify-content: center; margin: 2px 8px 6px; }
+.ui-subtab { flex: 1; max-width: 140px; padding: 6px 8px !important; font-size: 12px !important; }
+.ui-topbar-gear { background: transparent; border: 0; padding: 2px; width: 30px; height: 30px; display: grid; place-items: center; cursor: pointer; opacity: 0.85; }
+.ui-topbar-gear img { width: 22px; height: 22px; image-rendering: pixelated; }
+.ui-topbar-gear.on { opacity: 1; filter: drop-shadow(0 0 4px #ffd27a); }
+.ui-merchant-hero { display: flex; align-items: center; gap: 10px; justify-content: center; }
+.ui-merchant-icon { width: 40px; height: auto; image-rendering: pixelated; }
+.ui-merchant-card, .ui-merchant-dailies { margin-top: 8px; }
+.ui-merchant-row { display: flex; align-items: center; gap: 10px; }
+.ui-merchant-item { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.ui-merchant-ember { width: 18px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+.ui-merchant-copy { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #cbb994; min-width: 0; }
+.ui-merchant-copy b { font-family: 'Cinzel', serif; color: #f2e8d4; font-size: 14px; }
+.ui-merchant-note { color: #7fe0a0; }
+.ui-asc-card { margin-top: 8px; }
+.ui-asc-card.locked { opacity: 0.55; }
+.ui-asc-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #cbb994; }
+.ui-asc-head b { font-family: 'Cinzel', serif; color: #ffd27a; font-size: 14px; }
+.ui-asc-desc { font-size: 12px; color: #e8dcc4; margin-top: 3px; }
+.ui-asc-meta { font-size: 11px; color: #9a8f7c; margin-top: 3px; }

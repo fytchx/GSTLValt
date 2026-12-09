@@ -142,24 +142,25 @@ export const UI_PACK = {
   },
 } as const;
 
-export type CurrencyKey = 'gold' | 'talentEssence' | 'scrap' | 'rerollTokens' | 'bossSkulls';
+export type CurrencyKey = 'gold' | 'talentEssence' | 'scrap' | 'leyEmbers' | 'rerollTokens' | 'bossSkulls';
 
 /** Single centralized mapping for currency icons so placeholder swaps take 1 line. */
 export const CURRENCY_ICONS: Record<CurrencyKey, { src: string; label: string }> = {
   gold: { src: UI_PACK.icons.items.goldPouch, label: 'Gold' },
   talentEssence: { src: UI_PACK.icons.items.crystalCluster, label: 'Talent Essence' },
   scrap: { src: UI_PACK.icons.items.scrapMetal, label: 'Scrap' },
+  leyEmbers: { src: iconFor('leyEmber') ?? UI_PACK.icons.items.crystalCluster, label: 'Ley Embers' },
   rerollTokens: { src: UI_PACK.icons.items.keyOrnate, label: 'Reroll Tokens' },
   bossSkulls: { src: UI_PACK.icons.items.skullCrowned, label: 'Warden Trophies' },
 };
 
-export type SubNavKey = 'armory' | 'altar' | 'talents' | 'settings';
+export type SubNavKey = 'armory' | 'altar' | 'merchant';
 
+/** Campfire stations (DECISIONS 12-09). Settings lives on the top-bar gear. */
 export const SUB_NAV_ITEMS: readonly { id: SubNavKey; label: string; icon: string }[] = [
   { id: 'armory', label: 'Armory', icon: iconFor('stationAnvil') ?? UI_PACK.icons.nav.forge },
-  { id: 'altar', label: 'Altar', icon: UI_PACK.icons.nav.quests },
-  { id: 'talents', label: 'Talents', icon: UI_PACK.icons.nav.skillTree },
-  { id: 'settings', label: 'Settings', icon: UI_PACK.icons.nav.settings },
+  { id: 'altar', label: 'Altar', icon: UI_PACK.icons.nav.skillTree },
+  { id: 'merchant', label: 'Merchant', icon: iconFor('stationMerchant') ?? UI_PACK.icons.nav.shop },
 ];
 
 export function rarityFrame(rarity?: Rarity | null): string {

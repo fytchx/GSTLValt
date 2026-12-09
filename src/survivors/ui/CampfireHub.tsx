@@ -6,6 +6,7 @@ import {
   MOVEMENT,
   RARITY,
   SHOP,
+  SLOT_NAMES,
   synergyForPair,
   type ClassId,
   type GearSlot,
@@ -44,7 +45,8 @@ import {
   UiTopBar,
   UiWindow,
 } from './UiPrimitives';
-import { CURRENCY_ICONS, SUB_NAV_ITEMS } from './uiTheme';
+import { CURRENCY_ICONS, SUB_NAV_ITEMS, UI_PACK } from './uiTheme';
+import { MerchantTab } from './MerchantTab';
 
 export interface RunPick {
   classId: ClassId;
@@ -69,7 +71,24 @@ export interface RunSetup extends RunPick {
   lastEcho?: SoulEchoSnapshot;
 }
 
-export type HubTab = 'hero' | 'armory' | 'altar' | 'talents' | 'settings';
+export type HubTab = 'hero' | 'armory' | 'altar' | 'merchant' | 'settings';
+type ArmorySub = 'gear' | 'forge';
+type AltarSub = 'talents' | 'seals' | 'ascendance';
+
+/** Small segmented switch for a tab's sub-screens. */
+function SubTabs<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="ui-subtabs" role="tablist">
+      {options.map(([id, label]) => (
+        <UiButton key={id} variant={id === value ? 'gold' : 'dark'} className="ui-subtab" aria-selected={id === value} onClick={() => onChange(id)}>
+          {label}
+        </UiButton>
+      ))}
+    </div>
+  );
+}
+
+const TAB_TITLE: Record<HubTab, string> = { hero: 'Campfire', armory: 'Armory', altar: 'Altar', merchant: 'Merchant', settings: 'Settings' };
 
 const SAVE_KEY = 'dreadspire.survivors.lastSetup.v1';
 const LAST_CLASS_KEY = 'dreadspire.survivors.lastClassId.v1';
@@ -130,14 +149,7 @@ const MOVE_INFO: Record<string, { kind: string; desc: string }> = {
   inquisitionBlind: { kind: 'Utility', desc: 'Radiant burst that damages and blinds nearby foes for 1.0s.' },
 };
 
-const SLOT_LABELS: Record<GearSlot, string> = {
-  helm: 'Helm',
-  armor: 'Armor',
-  boots: 'Boots',
-  weapon: 'Weapon',
-  ring: 'Ring',
-  relic: 'Relic',
-};
+const SLOT_LABELS: Record<GearSlot, string> = SLOT_NAMES;
 
 interface HubProps {
   save: SaveData;
@@ -166,6 +178,8 @@ export const CampfireHub: React.FC<HubProps> = ({
 }) => {
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const [tab, setTab] = useState<HubTab>(initialTab);
+  const [armorySub, setArmorySub] = useState<ArmorySub>('gear');
+  const [altarSub, setAltarSub] = useState<AltarSub>('talents');
   const [lockedIn, setLockedIn] = useState<boolean>(false);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [quickSlot, setQuickSlot] = useState<GearSlot | null>(null);
@@ -318,21 +332,31 @@ export const CampfireHub: React.FC<HubProps> = ({
     <div className="sv-screen sv-hub">
       {/* Persistent Top Bar on ALL Screens */}
       <UiTopBar
-        title={tab === 'hero' ? (lockedIn ? cls.name : 'Campfire') : tab.toUpperCase()}
+        title={tab === 'hero' ? (lockedIn ? cls.name : 'Campfire') : TAB_TITLE[tab]}
         onBack={handleBack}
         backLabel={tab === 'hero' ? (lockedIn ? 'Change Hero at Campfire' : 'Return to Title') : 'Return to Campfire'}
         currencies={{
           gold: save.gold,
           talentEssence: save.talentEssence,
           scrap: save.scrap,
-          rerollTokens: save.rerollTokens,
+          leyEmbers: save.leyEmbers,
         }}
         rightSlot={
-          onDev ? (
-            <button className="sv-dev-chip sv-dev-chip-inline" onClick={onDev}>
-              DEV
+          <>
+            <button
+              type="button"
+              className={`ui-topbar-gear${tab === 'settings' ? ' on' : ''}`}
+              aria-label="Settings"
+              onClick={() => setTab(tab === 'settings' ? 'hero' : 'settings')}
+            >
+              <img src={UI_PACK.icons.nav.settings} alt="" />
             </button>
-          ) : undefined
+            {onDev && (
+              <button className="sv-dev-chip sv-dev-chip-inline" onClick={onDev}>
+                DEV
+              </button>
+            )}
+          </>
         }
       />
 
@@ -389,7 +413,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                     </div>
                   </div>
 
-                  {/* 6 Equipment Slots (Tap to Quick-Swap Top 3 Stash Items) */}
+                  {/* 8 Equipment Slots (Tap to Quick-Swap Top 3 Stash Items) */}
                   <div className="ui-drawer-gear-row">
                     {GEAR_SLOTS.map((slot, i) => {
                       const it = effective.items[i];
@@ -398,13 +422,13 @@ export const CampfireHub: React.FC<HubProps> = ({
                         <UiSlot
                           key={slot}
                           frame={{ type: 'rarity', rarity: it?.rarity ?? null }}
-                          size={44}
+                          size={36}
                           className={active ? 'ui-slot-active' : ''}
                           title={it ? `${it.name} (${SLOT_LABELS[slot]}) — Tap to Quick-Swap` : `Empty ${SLOT_LABELS[slot]} — Tap to Equip`}
                           onClick={() => setQuickSlot(active ? null : slot)}
                         >
                           {it ? (
-                            <GearIcon slot={slot} seedKey={it.name} size={28} />
+                            <GearIcon slot={slot} seedKey={it.name} size={22} />
                           ) : (
                             <span className="ui-slot-empty-lbl">{SLOT_LABELS[slot][0]}</span>
                           )}
@@ -536,19 +560,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                       value={setup.seed ?? ''}
                       onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
                     />
-                    <UiButton
-                      variant="dark"
-                      className="ui-reroll-buy"
-                      disabled={save.gold < SHOP.rerollTokenCost || save.rerollTokens >= SHOP.maxRerollTokens}
-                      onClick={onBuyToken}
-                    >
-                      <img src={CURRENCY_ICONS.rerollTokens.src} alt="" width={14} height={14} className="ui-px" />
-                      <span>
-                        {save.rerollTokens >= SHOP.maxRerollTokens
-                          ? `Max (${save.rerollTokens})`
-                          : `+1 (${SHOP.rerollTokenCost}g)`}
-                      </span>
-                    </UiButton>
+
                   </div>
                 </UiWindow>
 
@@ -784,8 +796,10 @@ export const CampfireHub: React.FC<HubProps> = ({
 
         {tab === 'armory' && (
           <div className="sv-hub-view sv-enter-anim" key="tab-armory">
+            <SubTabs value={armorySub} options={[['gear', 'Gear'], ['forge', 'Forge']]} onChange={setArmorySub} />
             <ArmoryOverlay
               embedded
+              mode={armorySub}
               save={save}
               classId={setup.classId}
               onSelectClass={pickClass}
@@ -796,20 +810,45 @@ export const CampfireHub: React.FC<HubProps> = ({
 
         {tab === 'altar' && (
           <div className="sv-hub-view sv-enter-anim" key="tab-altar">
-            <AltarTab save={save} onOffer={onOfferAltar} />
+            <SubTabs value={altarSub} options={[['talents', 'Talents'], ['seals', 'Seals'], ['ascendance', 'Ascendance']]} onChange={setAltarSub} />
+            {altarSub === 'talents' && (
+              <SkillTreeModal
+                embedded
+                save={save}
+                classId={setup.classId}
+                onSelectClass={pickClass}
+                onRank={(n) => onRankTalent(setup.classId, n)}
+                onReset={() => onRefundTalents(setup.classId)}
+              />
+            )}
+            {altarSub === 'seals' && <AltarTab save={save} onOffer={onOfferAltar} />}
+            {altarSub === 'ascendance' && (
+              <UiWindow variant="default" corners="ornateGoldGem" className="ui-subscreen-win">
+                <UiHeader variant="bronze" className="ui-subscreen-banner">Ascendance · {cls.name}</UiHeader>
+                <div className="ui-subscreen-sub">Each specialization charges its own Ascendance from kills during a run.</div>
+                {cls.specs.map((sp) => {
+                  const ok = save.unlockedSpecs[setup.classId].includes(sp.id);
+                  return (
+                    <UiCard key={sp.id} variant="medium" className={`ui-asc-card${ok ? '' : ' locked'}`}>
+                      <div className="ui-asc-head">
+                        <b>{sp.ascendance.name}</b>
+                        <span>{sp.name}{ok ? '' : ' · Locked'}</span>
+                      </div>
+                      <div className="ui-asc-desc">{sp.ascendance.description}</div>
+                      <div className="ui-asc-meta">
+                        {sp.ascendance.duration}s · charges from {sp.ascendance.charge.amount} {sp.ascendance.charge.source}
+                      </div>
+                    </UiCard>
+                  );
+                })}
+              </UiWindow>
+            )}
           </div>
         )}
 
-        {tab === 'talents' && (
-          <div className="sv-hub-view sv-enter-anim" key="tab-talents">
-            <SkillTreeModal
-              embedded
-              save={save}
-              classId={setup.classId}
-              onSelectClass={pickClass}
-              onRank={(n) => onRankTalent(setup.classId, n)}
-              onReset={() => onRefundTalents(setup.classId)}
-            />
+        {tab === 'merchant' && (
+          <div className="sv-hub-view sv-enter-anim" key="tab-merchant">
+            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} />
           </div>
         )}
 

@@ -14,7 +14,7 @@ import {
   type GearStat,
 } from '../src/survivors/data/index';
 import { enhance, enhanceCost, generateGear, REFORGE_COST, reforgeStat, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
-import { canRankUp, checkAltarDiscoveries, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, type KV } from '../src/survivors/engine/persistence';
+import { canRankUp, checkAltarDiscoveries, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 
@@ -256,8 +256,35 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   assert.equal(loadSave(store).gold, 0);
   assert.equal(migrate({ gold: -5, rerollTokens: 99 }).gold, 0);
   assert.equal(migrate({ rerollTokens: 99 }).rerollTokens, 5);
-  assert.equal(loadSave(null).version, 1);
+  assert.equal(loadSave(null).version, SAVE_VERSION);
   void STEP;
+});
+
+runTest('save v2: v1 saves migrate to 8 slots and Ley Embers', () => {
+  const v1 = {
+    version: 1,
+    gold: 50,
+    inventory: [{ id: 'a', slot: 'ring', rarity: 'rare', name: 'Ley-Ring', stats: [{ stat: 'crit', value: 0.02 }], plus: 0 }],
+    equipped: { mage: { weapon: null, helm: null, armor: null, boots: null, relic: null, ring: 'a' } },
+  };
+  const s = migrate(v1);
+  assert.equal(s.version, SAVE_VERSION);
+  assert.equal(s.leyEmbers, 0);
+  assert.equal(s.equipped.mage.ring, 'a');
+  assert.equal(s.equipped.mage.gloves, null);
+  assert.equal(s.equipped.mage.offhand, null);
+  assert.equal(GEAR_SLOTS.length, 8);
+  assert.equal(migrate({ leyEmbers: 7 }).leyEmbers, 7);
+  // Embers only from Act clears (not from plain runs)
+  let n = 0;
+  const next = () => `x${n++}`;
+  assert.equal(runRewards({ time: 300, level: 10, kills: 200, won: false, goldFound: 0, classId: 'mage' }, seeded(2), next).leyEmbers, 0);
+  assert.ok(runRewards({ time: 600, level: 25, kills: 900, won: true, goldFound: 0, classId: 'mage' }, seeded(2), next).leyEmbers > 0);
+  // Altar discoveries grant Embers
+  const d = newSave();
+  d.milestones.mimicSlain = true;
+  const found = checkAltarDiscoveries(d);
+  assert.ok(found.length > 0 && d.leyEmbers > 0);
 });
 
 runTest('variable frame steps (90/120 Hz) keep time exact and state sane', () => {
@@ -297,10 +324,9 @@ runTest('chunk 8: progressive unlocks, Blood Altar offerings & hidden discoverie
 runTest('chunk 8: Gear Reforge rerolls one stat line into a distinct stat', () => {
   const item = generateGear('g1', () => 0.1, { rarity: 'rare', classId: 'warrior' });
   const before = item.stats[0].stat;
-  const w = reforgeStat(item, 0, { gold: REFORGE_COST.gold, scrap: REFORGE_COST.scrap }, () => 0.9);
-  assert.ok(w);
-  assert.equal(w!.gold, 0);
-  assert.equal(w!.scrap, 0);
+  assert.equal(reforgeStat(item, 0, 0, () => 0.9), null); // no Embers, no reforge
+  const w = reforgeStat(item, 0, REFORGE_COST.leyEmbers, () => 0.9);
+  assert.equal(w, 0);
   assert.notEqual(item.stats[0].stat, before);
   assert.equal(new Set(item.stats.map((x) => x.stat)).size, item.stats.length);
 });
