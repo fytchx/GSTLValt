@@ -2,7 +2,7 @@
 // during a run; any area attack (or walking into one) smashes it and it drops
 // a power-up that lies on the floor until grabbed. All tuning lives here.
 
-export type PowerUpId = 'heal' | 'lure' | 'fervor' | 'wrath' | 'gold';
+export type PowerUpId = 'heal' | 'lure' | 'fervor' | 'wrath' | 'gold' | 'leyGemShard' | 'magnetOrb' | 'frenzyTonic';
 
 export interface PowerUpDef {
   id: PowerUpId;
@@ -21,6 +21,10 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
   fervor: { id: 'fervor', name: 'Fervor', text: '+40% Attack Speed and Haste for 10s', color: '#ffb347', icon: 'procStar', weight: 2 },
   wrath: { id: 'wrath', name: 'Wrath Sigil', text: 'Smites every foe nearby', color: '#fff2c2', icon: 'procSkull', weight: 1.4 },
   gold: { id: 'gold', name: 'Gold Cache', text: '+Gold', color: '#ffd147', icon: 'gold', weight: 3 },
+  // Progression v3 (section 8)
+  leyGemShard: { id: 'leyGemShard', name: 'Ley Gem Shard', text: '+1 Ley Gem at run end', color: '#6fe3ff', icon: 'leyEmber', weight: 0.6 },
+  magnetOrb: { id: 'magnetOrb', name: 'Magnet Orb', text: 'Pulls in every shard and widens pickup for 20s', color: '#b48cff', icon: 'procHand', weight: 1.5 },
+  frenzyTonic: { id: 'frenzyTonic', name: 'Frenzy Tonic', text: '+30% damage and a burst of speed for 8s', color: '#ff6a4a', icon: 'procVial', weight: 1.5 },
 };
 
 export const CRATE_RULES = {

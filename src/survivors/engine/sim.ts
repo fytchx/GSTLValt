@@ -522,6 +522,9 @@ export class SurvivorsSim {
   private crateTimer = CRATE_RULES.first;
   /** Seconds of Fervor left (power-up). */
   fervor = 0;
+  magnetTime = 0;
+  frenzyTime = 0;
+  private inCorpseBurst = false;
   /** Gear Chests picked up this run (opened at run end). */
   chestsFound = 0;
   /** Chunk 6: active Dark Trader NPC in the world. */
@@ -1013,7 +1016,7 @@ export class SurvivorsSim {
     let scale = def.boss ? 1 : 1 + RUN.hpScalePerMinute * (this.time / 60);
     if (this.endless && !def.boss && this.time > this.act.duration) scale *= 1 + ENDLESS.hpPerMinute * ((this.time - this.act.duration) / 60);
     e.id = this.nextId++; e.kind = kind; e.boss = !!def.boss; e.x = x; e.y = y; e.kx = 0; e.ky = 0;
-    e.maxHp = def.hp * scale; e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed * (this.mutator?.enemySpeedMul ?? 1);
+    e.maxHp = def.hp * scale * (def.boss ? 1 : this.mutator?.enemyHpMul ?? 1); e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed * (this.mutator?.enemySpeedMul ?? 1);
     e.contactCd = 0; e.shotCd = (def.shotCooldown ?? 0) * (0.5 + this.rand());
     e.chill = 0; e.freeze = 0; e.stun = 0; e.armorBreak = 0;
     e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.dotTick = 0.5;
@@ -1146,6 +1149,7 @@ export class SurvivorsSim {
       if (ph.statusDamage && e[ph.statusDamage.status] > 0) amount *= 1 + ph.statusDamage.bonus;
     }
     amount *= 1 + this.burstStat('damage');
+    if (this.frenzyTime > 0) amount *= 1.3;
     const en = this.enhancers;
     if (en.size) {
       if (en.has('sanguineEdge') && e.bleedStacks > 0) amount *= 1.2;
@@ -1215,6 +1219,12 @@ export class SurvivorsSim {
     this.stats.kills++;
     const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
+    const burst = this.mutator?.corpseBurst;
+    if (burst && !e.boss && !this.inCorpseBurst) {
+      this.inCorpseBurst = true;
+      for (const o of this.queryCopy(e.x, e.y, 55)) if (o !== e) this.hurtEnemy(o, burst, false, false, false);
+      this.inCorpseBurst = false;
+    }
     if (this.enhancers.has('beaconOfZeal') && this.hp > 0 && this.rng.eventRng() < 0.08) {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.03 * this.base.healMul);
     }
@@ -1916,6 +1926,8 @@ export class SurvivorsSim {
   private stepCrates(dt: number): void {
     const R = CRATE_RULES;
     if (this.fervor > 0) this.fervor = Math.max(0, this.fervor - dt);
+    if (this.magnetTime > 0) this.magnetTime = Math.max(0, this.magnetTime - dt);
+    if (this.frenzyTime > 0) this.frenzyTime = Math.max(0, this.frenzyTime - dt);
     // spawn
     this.crateTimer -= dt;
     if (this.crateTimer <= 0) {
@@ -1996,6 +2008,14 @@ export class SurvivorsSim {
       for (const g of this.gems) if (g.alive) g.pulled = true;
     }
     else if (id === 'fervor') this.fervor = R.fervorSec;
+    else if (id === 'leyGemShard') this.leyGemsFound++;
+    else if (id === 'magnetOrb') {
+      for (const g of this.gems) if (g.alive) g.pulled = true;
+      this.magnetTime = 20;
+    } else if (id === 'frenzyTonic') {
+      this.frenzyTime = 8;
+      this.sprintTime = Math.max(this.sprintTime, 3);
+    }
     else if (id === 'gold') this.goldFound += Math.round(R.goldMin + this.rng.lootRng() * (R.goldMax - R.goldMin));
     else if (id === 'wrath') {
       const dmg = R.wrathBase + R.wrathPerMin * (this.time / 60);
@@ -2336,7 +2356,7 @@ export class SurvivorsSim {
         this.sfxQueue.push('boss');
       }
     }
-    this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul;
+    this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul * (this.mutator?.spawnMul ?? 1);
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
       if (this.enemies.length >= RUN.maxEnemies) {
@@ -3087,7 +3107,7 @@ export class SurvivorsSim {
   }
 
   private stepGems(dt: number): void {
-    const magnet = RUN.baseMagnet * this.magnetMul * this.base.pullMul;
+    const magnet = RUN.baseMagnet * this.magnetMul * this.base.pullMul * (this.magnetTime > 0 ? 2 : 1);
     for (const g of this.gems) {
       if (!g.alive) continue;
       const dx = this.px - g.x;

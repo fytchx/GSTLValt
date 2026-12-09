@@ -1,6 +1,6 @@
 // Chunk 3: Seeded Floor Mutators, Interactive Arena Landmarks & Reliquary Chest Choices.
 
-export type FloorMutatorId = 'surchargedLeyVeins' | 'ironTithe' | 'bloodHaze';
+export type FloorMutatorId = 'surchargedLeyVeins' | 'ironTithe' | 'bloodHaze' | 'volatileCorpses' | 'swarmingTide' | 'gildedVaults';
 
 export interface FloorMutatorDef {
   id: FloorMutatorId;
@@ -15,6 +15,10 @@ export interface FloorMutatorDef {
   goldMul?: number;
   enemySpeedMul?: number;
   enemyDmgMul?: number;
+  enemyHpMul?: number;
+  spawnMul?: number;
+  /** Non-boss corpses burst for this much damage to nearby foes. */
+  corpseBurst?: number;
 }
 
 export const FLOOR_MUTATORS: Record<FloorMutatorId, FloorMutatorDef> = {
@@ -43,6 +47,30 @@ export const FLOOR_MUTATORS: Record<FloorMutatorId, FloorMutatorDef> = {
     damageBonus: 0.25,
     critBonus: 0.15,
     enemyDmgMul: 1.2,
+  },
+  volatileCorpses: {
+    id: 'volatileCorpses',
+    name: 'Volatile Corpses',
+    desc: 'Corpses burst and hurt nearby foes · Enemies +15% HP',
+    color: '#ff8a3d',
+    corpseBurst: 18,
+    enemyHpMul: 1.15,
+  },
+  swarmingTide: {
+    id: 'swarmingTide',
+    name: 'Swarming Tide',
+    desc: '+30% enemies · +30% Gold',
+    color: '#9be36b',
+    spawnMul: 1.3,
+    goldMul: 1.3,
+  },
+  gildedVaults: {
+    id: 'gildedVaults',
+    name: 'Gilded Vaults',
+    desc: '+60% Gold · Enemies +20% HP',
+    color: '#ffd147',
+    goldMul: 1.6,
+    enemyHpMul: 1.2,
   },
 };
 
