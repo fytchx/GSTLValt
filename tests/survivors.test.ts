@@ -393,3 +393,36 @@ runTest('chunk1: banish removes ability from draft pool and pin holds Slot 1 acr
   sim.choose(0);
   assert.equal(sim.pinnedChoice, null);
 });
+
+runTest('chunk2: stalker telegraphs 0.45s claw-line before lunging', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 'STK-200' });
+  sim.devGod = true;
+  const st = sim.spawnEnemy('stalker', sim.px + 120, sim.py);
+  st.aiCd = 0;
+  sim.step(1 / 60);
+  assert.ok(st.aiTele > 0.4, 'stalker entered 0.45s telegraph');
+  assert.ok(sim.fx.some((f) => f.kind === 'line'), 'crimson line telegraph emitted');
+  steps(sim, 0.5);
+  assert.ok(st.aiTime > 0, 'stalker lunged after telegraph');
+});
+
+runTest('chunk2: hexer backpedals under 120px and channels 0.85s purple rune', () => {
+  const sim = new SurvivorsSim({ classId: 'mage', seed: 'HEX-240' });
+  sim.devGod = true;
+  const hx = sim.spawnEnemy('hexer', sim.px + 80, sim.py);
+  hx.shotCd = 0.01;
+  const startDist = Math.hypot(hx.x - sim.px, hx.y - sim.py);
+  steps(sim, 0.2);
+  const endDist = Math.hypot(hx.x - sim.px, hx.y - sim.py);
+  assert.ok(hx.aiTele > 0, 'hexer channeling purple rune telegraph');
+  assert.ok(sim.fx.some((f) => f.kind === 'slam' && f.color === '#a676e0'), 'purple slam rune emitted');
+  assert.ok(endDist > startDist, 'hexer backpedaled when under 120px');
+});
+
+runTest('chunk2: seeded formation wave fires at 75s', () => {
+  const sim = new SurvivorsSim({ classId: 'paladin', seed: 'FRM-075' });
+  sim.devGod = true;
+  sim.devJumpTo(74.9);
+  steps(sim, 0.25);
+  assert.ok(sim.lastFormationKind === 'breachRing' || sim.lastFormationKind === 'stalkerPhalanx', 'formation spawned at 75s');
+});

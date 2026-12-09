@@ -1110,9 +1110,9 @@ export class SurvivorsRenderer {
     const still = e.freeze > 0 || e.stun > 0;
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
-    if (atk && (e.kitMode === 1 || (sheet === 'warden' && e.kitTele > 0.28) || (sheet === 'hexer' && e.shotCd > 2.45))) {
+    if (atk && (e.kitMode === 1 || e.aiTime > 0 || (sheet === 'warden' && e.kitTele > 0.28) || (sheet === 'hexer' && e.shotCd > 2.45))) {
       fr = atk[0];
-    } else if (wind && (e.telegraph > 0 || e.kitTele > 0 || (sheet === 'hexer' && e.shotCd < 0.45))) {
+    } else if (wind && (e.telegraph > 0 || e.kitTele > 0 || e.aiTele > 0 || (sheet === 'hexer' && e.shotCd < 0.45))) {
       fr = wind[0];
     } else if (!still) {
       fr = walk[((sim.time * (sheet === 'stalker' ? 10 : 6) + e.id * 0.37) | 0) % walk.length];

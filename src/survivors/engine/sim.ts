@@ -91,6 +91,12 @@ export interface Enemy {
   kitMode: number;
   kitX: number;
   kitY: number;
+  /** Chunk 2: per-archetype AI state (Stalker lunge, Hexer rune trap). */
+  aiCd: number;
+  aiTele: number;
+  aiTime: number;
+  aiX: number;
+  aiY: number;
   /** Named Champion (see data/acts.ts). */
   elite: boolean;
   eliteId: string;
@@ -164,6 +170,7 @@ function newEnemy(): Enemy {
     contactCd: 0.5, shotCd: 0.5, chill: 0.5, freeze: 0.5, stun: 0.5, armorBreak: 0.5, burnDps: 0.5, burn: 0.5,
     bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
     kitCd: 0.5, kitTele: 0.5, kitMode: 0, kitX: 0.5, kitY: 0.5,
+    aiCd: 0.5, aiTele: 0.5, aiTime: 0.5, aiX: 0.5, aiY: 0.5,
     elite: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
   };
 }
@@ -364,6 +371,8 @@ export class SurvivorsSim {
   // player
   px = RUN.arenaW / 2;
   py = RUN.arenaH / 2;
+  pvx = 0;
+  pvy = 0;
   faceX = 1;
   faceY = 0;
   hp: number;
@@ -460,6 +469,8 @@ export class SurvivorsSim {
 
   private spawnAcc = 0;
   private nextId = 1;
+  private nextFormationTime = 75;
+  lastFormationKind: 'breachRing' | 'stalkerPhalanx' | null = null;
   wardenSpawned = false;
   warden: Enemy | null = null;
   // act timeline
@@ -983,6 +994,8 @@ export class SurvivorsSim {
     e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.dotTick = 0.5;
     e.flash = 0; e.attackCd = 3; e.telegraph = 0; e.tx = 0; e.ty = 0;
     e.kitCd = 2.2; e.kitTele = 0; e.kitMode = 0; e.kitX = 0; e.kitY = 0;
+    e.aiCd = kind === 'stalker' ? 1.2 + this.rng.spawnRng() * 0.8 : 0;
+    e.aiTele = 0; e.aiTime = 0; e.aiX = 0; e.aiY = 0;
     e.elite = false; e.eliteId = ''; e.affix = ''; e.dmgMul = 1;
     e.stunMul = def.boss ? 0.3 : 1; e.slowMul = def.boss ? 0.5 : 1; e.kbMul = def.boss ? 0 : 1; e.alive = true;
     this.enemies.push(e);
@@ -2045,9 +2058,52 @@ export class SurvivorsSim {
     return [this.px + Math.cos(ang) * dist, this.py + Math.sin(ang) * dist];
   }
 
+  private spawnFormation(kind: 'breachRing' | 'stalkerPhalanx'): void {
+    this.lastFormationKind = kind;
+    this.sfxQueue.push('telegraph');
+    if (kind === 'breachRing') {
+      const gapAng = this.rng.spawnRng() * Math.PI * 2;
+      const gapRad = (70 * Math.PI) / 180;
+      const arcSpan = Math.PI * 2 - gapRad;
+      const count = 14;
+      for (let i = 0; i < count; i++) {
+        if (this.enemies.length >= RUN.maxEnemies) break;
+        const a = gapAng + gapRad * 0.5 + ((i + 0.5) / count) * arcSpan;
+        this.spawnEnemy('thrall', this.px + Math.cos(a) * 260, this.py + Math.sin(a) * 260);
+      }
+      this.pushFx(
+        'line',
+        this.px + Math.cos(gapAng) * 44,
+        this.py + Math.sin(gapAng) * 44,
+        0,
+        0,
+        24,
+        '#5cd675',
+        1.6,
+        this.px + Math.cos(gapAng) * 270,
+        this.py + Math.sin(gapAng) * 270,
+      );
+      this.banners.push({ text: 'BREACH RING', sub: 'Escape through the illuminated 70° gap', color: '#e6b84c' });
+    } else {
+      const baseAng = this.rng.spawnRng() * Math.PI * 2;
+      for (let offset = -2; offset <= 2; offset++) {
+        if (this.enemies.length >= RUN.maxEnemies) break;
+        const a = baseAng + offset * 0.22;
+        const d = 285 + Math.abs(offset) * 24;
+        this.spawnEnemy('stalker', this.px + Math.cos(a) * d, this.py + Math.sin(a) * d);
+      }
+      this.banners.push({ text: 'STALKER PHALANX', sub: 'Flankers closing in', color: '#eb5757' });
+    }
+  }
+
   private stepSpawning(dt: number): void {
     this.stepTimeline();
     if (this.wardenSpawned) return;
+    if (this.time >= this.nextFormationTime) {
+      this.nextFormationTime += 75;
+      const kind = this.rng.spawnRng() < 0.5 ? 'breachRing' : 'stalkerPhalanx';
+      this.spawnFormation(kind);
+    }
     this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul;
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
@@ -2096,6 +2152,8 @@ export class SurvivorsSim {
     }
 
     // --- player movement
+    const prevPx = this.px;
+    const prevPy = this.py;
     if (this.rootTime > 0) {
       // rooted (Ice Block)
     } else if (this.dashTime > 0) {
@@ -2119,6 +2177,8 @@ export class SurvivorsSim {
       this.px = this.clampX(this.px + mx * sp * dt);
       this.py = this.clampY(this.py + my * sp * dt);
     }
+    this.pvx = dt > 0 ? (this.px - prevPx) / dt : 0;
+    this.pvy = dt > 0 ? (this.py - prevPy) / dt : 0;
 
     this.stepSpawning(dt);
     this.rebuildGrid();
@@ -2233,18 +2293,91 @@ export class SurvivorsSim {
       const dx = this.px - e.x;
       const dy = this.py - e.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const nx = dx / dist;
-      const ny = dy / dist;
+      let nx = dx / dist;
+      let ny = dy / dist;
       let speed = e.speed * (e.chill > 0 ? 0.5 : 1);
       let dir = 1;
+      let strafe = 0;
 
-      if (e.kind === 'hexer') {
-        if (dist < (def.keepMin ?? 0)) dir = -1;
-        else if (dist < (def.keepMax ?? 0)) dir = 0;
+      if (e.kind === 'stalker' && !e.elite) {
+        if (e.aiCd > 0) e.aiCd -= dt;
+        if (e.aiTime > 0) {
+          e.aiTime -= dt;
+          e.x += e.aiX * speed * 3.1 * dt;
+          e.y += e.aiY * speed * 3.1 * dt;
+          const ox = e.x - this.px;
+          const oy = e.y - this.py;
+          const min = e.radius + 12;
+          const d2 = ox * ox + oy * oy;
+          if (d2 < min * min) {
+            const d = Math.sqrt(d2) || 1;
+            e.x = this.px + (ox / d) * min;
+            e.y = this.py + (oy / d) * min;
+            if (e.contactCd <= 0) {
+              e.contactCd = 0.45;
+              this.hurtPlayer(def.contactDamage * e.dmgMul * 1.25);
+            }
+          }
+          continue;
+        } else if (e.aiTele > 0) {
+          e.aiTele -= dt;
+          speed = 0;
+          if (e.aiTele <= 0) {
+            e.aiTime = 0.22;
+            e.aiCd = 3.2;
+          }
+        } else if (e.aiCd <= 0 && dist <= 180) {
+          e.aiX = nx;
+          e.aiY = ny;
+          e.aiTele = 0.45;
+          speed = 0;
+          this.sfxQueue.push('telegraph');
+          this.pushFx('line', e.x, e.y, 0, 0, 16, '#eb5757', 0.45, e.x + nx * 195, e.y + ny * 195);
+        } else {
+          // Predictive intercept toward player + 0.45s velocity lead
+          const tx = this.px + this.pvx * 0.45;
+          const ty = this.py + this.pvy * 0.45;
+          const tdx = tx - e.x;
+          const tdy = ty - e.y;
+          const td = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+          nx = tdx / td;
+          ny = tdy / td;
+        }
+      } else if (e.kind === 'hexer') {
+        if (e.aiTele > 0 && !e.elite) {
+          e.aiTele -= dt;
+          speed *= 0.25;
+          if (e.aiTele <= 0) {
+            const rdx = this.px - e.aiX;
+            const rdy = this.py - e.aiY;
+            if (rdx * rdx + rdy * rdy <= 54 * 54) {
+              this.hurtPlayer((def.shotDamage ?? 10) * e.dmgMul);
+            }
+            this.pushFx('nova', e.aiX, e.aiY, 0, 0, 54, '#a676e0', 0.32);
+          }
+        }
+        if (dist < 120) {
+          dir = -1;
+          strafe = 0.35;
+        } else if (dist <= 265) {
+          dir = 0;
+          strafe = 0.72;
+        } else {
+          dir = 1;
+          strafe = 0.25;
+        }
         e.shotCd -= dt;
-        if (e.shotCd <= 0 && dist < 420) {
-          e.shotCd = def.shotCooldown ?? 3;
-          this.fireShot('hex', e.x, e.y, nx, ny, 190, (def.shotDamage ?? 8) * e.dmgMul, 3, 0, false, 0.55);
+        if (e.shotCd <= 0 && dist < 420 && e.aiTele <= 0) {
+          e.shotCd = def.shotCooldown ?? 2.8;
+          if (!e.elite && dist <= 300) {
+            e.aiX = this.px;
+            e.aiY = this.py;
+            e.aiTele = 0.85;
+            this.sfxQueue.push('telegraph');
+            this.pushFx('slam', e.aiX, e.aiY, 0, 0, 54, '#a676e0', 0.85);
+          } else {
+            this.fireShot('hex', e.x, e.y, nx, ny, 190, (def.shotDamage ?? 10) * e.dmgMul, 3, 0, false, 0.55);
+          }
         }
       } else if (e.kind === 'warden') {
         speed = this.stepWarden(e, dt, speed);
@@ -2277,18 +2410,26 @@ export class SurvivorsSim {
               const oy = ey - o.y;
               const d2 = ox * ox + oy * oy;
               const min = e.radius + o.radius;
-              if (d2 > 0.0001 && d2 < min * min) {
-                const d = Math.sqrt(d2);
-                const push = (min - d) / min;
-                sx += (ox / d) * push;
-                sy += (oy / d) * push;
+              if (d2 > 0.0001) {
+                if (d2 < min * min) {
+                  const d = Math.sqrt(d2);
+                  const push = (min - d) / min;
+                  sx += (ox / d) * push;
+                  sy += (oy / d) * push;
+                } else if (e.kind === 'thrall' && d2 < 2116) {
+                  // Soft Boids separation so Thrall swarms fan into crescents
+                  const f = Math.min(0.45, 14 / d2);
+                  sx += ox * f;
+                  sy += oy * f;
+                }
               }
             }
           }
         }
       }
-      const wantX = nx * dir * speed + sx * 60;
-      const wantY = ny * dir * speed + sy * 60;
+      const orbitSign = (e.id & 1) === 1 ? 1 : -1;
+      const wantX = (nx * dir - ny * orbitSign * strafe) * speed + sx * 60;
+      const wantY = (ny * dir + nx * orbitSign * strafe) * speed + sy * 60;
       e.x += wantX * dt;
       e.y += wantY * dt;
       // infinite map: stragglers left far behind come back in on the ring

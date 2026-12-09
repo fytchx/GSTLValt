@@ -15,6 +15,14 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 > Read docs/GUARDRAILS.md before changing anything.
 
+## Latest (2026-12-08 — Seeded Runs Spec, Chunk 2 Complete)
+- **Chunk 2 (`docs/SEEDED_RUNS_TACTICAL_AI_SPEC.md`):**
+  - **Wretched Thrall (`sim.ts`):** Added soft Boids inverse-square separation inside the inline spatial grid walk so swarms fan into navigable crescents instead of stacking tightly.
+  - **Vault Stalker (`sim.ts`, `renderer.ts`):** Added player velocity tracking (`pvx`, `pvy`), predictive intercept (`player + v * 0.45s`), and a `0.45s` crimson claw-line telegraph (`telegraph` SFX + `'line'` FX) before a high-speed lunge (`aiTime`).
+  - **Concordat Hexer (`sim.ts`, `renderer.ts`):** Added `240px` lateral orbit ring, `< 120px` backpedal, and a `0.85s` purple floor rune telegraph (`'slam'` FX + `telegraph` SFX) at the player's position when within `300px`.
+  - **Seeded Formation Waves (`sim.ts`):** Every `75s` (while Warden is not spawned), `spawnRng` triggers either a **Breach Ring** (14 Thralls with an illuminated `70°` escape gap) or a **Stalker Phalanx** (5-Stalker V-wedge).
+  - **NEXT:** Wait for Android Chrome test feedback on Chunk 2 before implementing **Chunk 3** (Floor Mutators, Interactive Landmarks, Choice-Based Mini-Boss Chests, Iron Mimics, and Soul-Echoes).
+
 ## Latest (2026-12-08 — Seeded Runs Spec, Chunk 1 Complete)
 - **Chunk 1 (`docs/SEEDED_RUNS_TACTICAL_AI_SPEC.md`):**
   - **Deterministic Seeded PRNG (`src/survivors/engine/rng.ts`):** Mulberry32 split into 5 independent sub-streams (`spawnRng`, `eventRng`, `lootRng`, `draftRng`, `combatRng`) + readable 6-char seed codes (e.g. `LEY-94K`).

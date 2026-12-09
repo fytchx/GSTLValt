@@ -2,29 +2,29 @@
   "warrior/1": {
     "state": "playing",
     "time": 90,
-    "hp": 240,
+    "hp": 226.238,
     "maxHp": 240,
     "px": 768,
     "py": 768,
-    "kills": 79,
-    "damageDealt": 4032,
+    "kills": 94,
+    "damageDealt": 4758,
     "abilities": [
       "heroicStrike:2",
       "cleave:1",
       "ironAegis:1"
     ],
     "synergies": [],
-    "enemies": 8
+    "enemies": 7
   },
   "warrior/7": {
     "state": "playing",
     "time": 90,
-    "hp": 255,
+    "hp": 246.102,
     "maxHp": 255,
     "px": 768,
     "py": 768,
-    "kills": 79,
-    "damageDealt": 3900,
+    "kills": 93,
+    "damageDealt": 4862,
     "abilities": [
       "heroicStrike:1",
       "cleave:1",
@@ -37,12 +37,12 @@
   "warrior/42": {
     "state": "playing",
     "time": 90,
-    "hp": 265,
+    "hp": 259.109,
     "maxHp": 265,
     "px": 768,
     "py": 768,
-    "kills": 81,
-    "damageDealt": 4088,
+    "kills": 85,
+    "damageDealt": 4180,
     "abilities": [
       "heroicStrike:1",
       "cleave:1",
@@ -50,19 +50,19 @@
       "throwingAxe:1"
     ],
     "synergies": [],
-    "enemies": 6
+    "enemies": 7
   },
   "mage/1": {
     "state": "playing",
     "time": 90,
-    "hp": 150.777,
+    "hp": 119.742,
     "maxHp": 180,
     "px": 768,
     "py": 768,
-    "kills": 78,
-    "damageDealt": 3144,
+    "kills": 92,
+    "damageDealt": 4021,
     "abilities": [
-      "fireball:1",
+      "fireball:2",
       "frostNova:1",
       "ironAegis:1"
     ],
@@ -72,12 +72,12 @@
   "mage/7": {
     "state": "playing",
     "time": 90,
-    "hp": 180,
+    "hp": 154.959,
     "maxHp": 180,
     "px": 768,
     "py": 768,
-    "kills": 79,
-    "damageDealt": 3209,
+    "kills": 93,
+    "damageDealt": 3856,
     "abilities": [
       "fireball:1",
       "frostNova:1",
@@ -89,46 +89,46 @@
   "mage/42": {
     "state": "playing",
     "time": 90,
-    "hp": 165.858,
+    "hp": 147.948,
     "maxHp": 180,
     "px": 768,
     "py": 768,
-    "kills": 79,
-    "damageDealt": 3152,
+    "kills": 85,
+    "damageDealt": 3309,
     "abilities": [
       "fireball:1",
       "frostNova:1",
       "arcaneOrb:1"
     ],
     "synergies": [],
-    "enemies": 8
+    "enemies": 7
   },
   "paladin/1": {
     "state": "playing",
     "time": 90,
-    "hp": 278.35,
+    "hp": 256.954,
     "maxHp": 285,
     "px": 768,
     "py": 768,
-    "kills": 78,
-    "damageDealt": 4045,
+    "kills": 94,
+    "damageDealt": 4884,
     "abilities": [
       "zealotStrike:1",
       "purgingFlame:1",
       "blessedBanner:2"
     ],
     "synergies": [],
-    "enemies": 9
+    "enemies": 7
   },
   "paladin/7": {
     "state": "playing",
     "time": 90,
-    "hp": 260,
+    "hp": 251.82,
     "maxHp": 260,
     "px": 768,
     "py": 768,
-    "kills": 80,
-    "damageDealt": 3778,
+    "kills": 94,
+    "damageDealt": 4515,
     "abilities": [
       "zealotStrike:1",
       "purgingFlame:1",
@@ -141,12 +141,12 @@
   "paladin/42": {
     "state": "playing",
     "time": 90,
-    "hp": 260,
+    "hp": 259.258,
     "maxHp": 260,
     "px": 768,
     "py": 768,
-    "kills": 80,
-    "damageDealt": 3755,
+    "kills": 85,
+    "damageDealt": 3730,
     "abilities": [
       "zealotStrike:1",
       "purgingFlame:1",
