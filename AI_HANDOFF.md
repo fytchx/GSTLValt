@@ -13,6 +13,10 @@ Source of truth for design: `docs/CLASS_ITEM_ECONOMY_SPEC.md` (owner-adopted
 structure for classes, abilities, procs and gear; see "Spec build" below for
 where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF.md`.
 
+## Latest (2026-12-08 night, Hark)
+- Sprite VFX on every spell + Charge/Blink: PVFX Foundry pack (CC0, art/vfx/ keeps only used sheets + LICENSE) -> `scripts/art/pack_vfx.py /path/to/pvfx` -> canvas/art/vfx.png + vfxData.ts. Mapping per ability in `data/vfx.ts` (cast/flight/hit/end, fit/scale/speed/rot/add). Sim tags casts + shots with `curSrc` and queues `vfxEvents`; `canvas/vfx.ts` VfxPlayer plays them. Old shape FX still draw underneath.
+- NEXT: docs/TARGETING_AGITATION_SPEC.md (owner's spec: utility targeting by targetIntent + hidden Ley-Agitation director), then spec Chunks 5-7.
+
 ## Run / test
 ```
 npm install
