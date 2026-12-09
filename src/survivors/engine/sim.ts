@@ -414,6 +414,9 @@ export class SurvivorsSim {
   rootTime = 0;
   enrageTime = 0;
   shieldWallTime = 0;
+  /** Chunk 4: micro hit-stop timer & 0.4s cooldown. */
+  hitStop = 0;
+  hitStopCd = 0;
   invuln = 0;
   dashDx = 0;
   dashDy = 0;
@@ -1133,6 +1136,13 @@ export class SurvivorsSim {
    * Deal damage. `synergy` applies Mastery and synergy bonuses; `forceCrit`
    * always crits (Ice Lance vs chilled).
    */
+  /** Trigger a brief 25-35ms micro hit-stop (0.4s cooldown so swarm AoEs never stutter). */
+  triggerHitStop(sec = 0.03): void {
+    if (this.hitStopCd > 0) return;
+    this.hitStop = Math.max(this.hitStop, sec);
+    this.hitStopCd = 0.4;
+  }
+
   hurtEnemy(e: Enemy, dmg: number, synergy = false, forceCrit = false, showText = true): void {
     if (!e.alive) return;
     const cc = this.critChance;
@@ -1154,6 +1164,7 @@ export class SurvivorsSim {
     this.stats.damageDealt += amount;
     this.sfxQueue.push(crit ? 'crit' : 'hit');
     if (showText) this.pushText(e.x, e.y - e.radius, amount, crit);
+    if ((crit && amount >= 90) || (synergy && crit)) this.triggerHitStop(0.028);
     if (crit && ph?.onCritAbilityId && !this.inProc && this.critProcCd <= 0) {
       this.critProcCd = ph.onCritIcd ?? 0.5;
       this.castProxy(ph.onCritAbilityId, ph.onCritScale ?? 1);
@@ -1209,6 +1220,7 @@ export class SurvivorsSim {
       return;
     }
     if (e.isEcho) {
+      this.triggerHitStop(0.035);
       this.dropGem(e.x, e.y, 40);
       this.chestsFound++;
       this.talentFound += 2;
@@ -1219,6 +1231,7 @@ export class SurvivorsSim {
       return;
     }
     if (e.elite) {
+      this.triggerHitStop(0.035);
       this.killElite(e);
       return;
     }
@@ -2307,6 +2320,7 @@ export class SurvivorsSim {
       if (this.state === 'playing') this.tryDash();
     }
     if (this.state !== 'playing') return;
+    this.hitStopCd = Math.max(0, this.hitStopCd - dt);
     this.time += dt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);

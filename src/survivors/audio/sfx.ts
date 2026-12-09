@@ -56,7 +56,8 @@ const MIN_INTERVAL_MS: Record<SfxKind, number> = {
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
 const lastPlayed = new Map<SfxKind, number>();
-let xpPitchStep = 0;
+let lastXpTime = 0;
+let xpRamp = 0;
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -122,14 +123,15 @@ function loadSamples(ac: AudioContext): void {
 }
 
 /** Plays a sample for this sound; false if none is loaded yet (caller falls back to synth). */
-function playSample(ac: AudioContext, kind: SfxKind, vol: number): boolean {
+function playSample(ac: AudioContext, kind: SfxKind, vol: number, pitchOffset = 0): boolean {
   const def = SAMPLE_MAP[kind];
+  if (def.files.length === 0) return false;
   const pick = def.files[(Math.random() * def.files.length) | 0];
   const buf = buffers.get(pick);
   if (!buf) return false;
   const src = ac.createBufferSource();
   src.buffer = buf;
-  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * def.jitter;
+  src.playbackRate.value = Math.max(0.5, 1 + pitchOffset + (Math.random() * 2 - 1) * def.jitter);
   const g = ac.createGain();
   g.gain.value = vol * def.gain;
   src.connect(g);
@@ -212,8 +214,15 @@ export function playSfx(kind: SfxKind): void {
   if (now - prev < MIN_INTERVAL_MS[kind]) return;
   lastPlayed.set(kind, now);
 
+  let xpOffset = 0;
+  if (kind === 'xp') {
+    xpRamp = now - lastXpTime <= 1000 ? Math.min(0.4, xpRamp + 0.02) : 0;
+    lastXpTime = now;
+    xpOffset = xpRamp;
+  }
+
   loadSamples(ac);
-  if (playSample(ac, kind, Math.min(1, Math.max(0, s.sfxVolume)))) return;
+  if (playSample(ac, kind, Math.min(1, Math.max(0, s.sfxVolume)), xpOffset)) return;
 
   const v = Math.min(1, Math.max(0, s.sfxVolume)) * 0.28;
 
@@ -235,8 +244,7 @@ export function playSfx(kind: SfxKind): void {
       noiseBurst(ac, 'lowpass', 480, 120, 0.12, v * 0.7);
       break;
     case 'xp': {
-      const f = 660 + (xpPitchStep % 6) * 45;
-      xpPitchStep++;
+      const f = 660 * (1 + xpRamp);
       tone(ac, 'sine', f, f * 1.18, 0.045, v * 0.38);
       break;
     }

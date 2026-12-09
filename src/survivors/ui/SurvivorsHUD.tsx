@@ -177,7 +177,11 @@ export const SurvivorsHUD: React.FC<{
       if (!pausedRef.current) {
         const n = Math.max(1, Math.ceil(dt / STEP - 1e-6));
         const sub = dt / n;
-        for (let i = 0; i < n; i++) sim.step(sub);
+        if (sim.hitStop > 0) {
+          sim.hitStop = Math.max(0, sim.hitStop - dt);
+        } else {
+          for (let i = 0; i < n; i++) sim.step(sub);
+        }
       }
       if (sim.sfxQueue.length > 0) {
         for (const sfx of sim.sfxQueue) playSfx(sfx);
