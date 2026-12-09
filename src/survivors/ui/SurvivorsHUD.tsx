@@ -102,6 +102,7 @@ export const SurvivorsHUD: React.FC<{
       const st = getSettings();
       renderer.showDamage = st.damageNumbers;
       renderer.reducedFx = st.effects === 'reduced';
+      renderer.lighting = st.quality !== 'low';
       renderer.shake = st.screenShake;
     };
     const resize = () => {

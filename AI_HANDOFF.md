@@ -186,8 +186,13 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - `audio/sfx.ts`: `SAMPLE_MAP` picks a random file per sound with per-sound gain and pitch jitter; samples load on first unlock; the old synth plays only until a sample has decoded. New kind `ui`: a dull click on every button / card / tab / nav (document pointerdown listener in `SurvivorsGame`).
 - Music: owner is choosing tracks. No music player yet.
 
+### Lighting + particles (DONE, 2026-12-08)
+- `canvas/lighting.ts` (`Lighting`): screen-space darkness sprite with a clear pool around the hero; additive glows for braziers (flicker; positions recorded in `FLOOR_LIGHTS` when `buildFloor` places prop index `BRAZIER_PROP = 8`, repeated with the floor), the hero's faint warm light and every projectile (`SHOT_GLOW` colours in renderer.ts); one pooled typed-array particle system: brazier embers, drifting dust, hit sparks (enemy `flash` just set), death embers (`sim.killPos`, x/y pairs the renderer drains each frame, capped at 60 kills).
+- Drawn before nameplates / health bars / damage numbers so those stay readable. Off on Quality = Low; Effects = Reduced keeps a lighter darkness and drops particles.
+- Tuning: darkness strength in `darkSprite(0.8)`, clear radius in its colour stops, brazier glow radius 120.
+
 ## NEXT (in order)
-0. Lighting + particles chunk: dark vignette with a light radius around the hero, glowing braziers (prop index 8), ember/dust particles, additive glow on hits. Then: death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
+0. Death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
 2. Merge the three UI passes in `survivors.css` into one set of rules per selector and drop the `!important`s (needs visual checks on device).
 3. Split `engine/sim.ts` (2,100+ lines): move random events (Mimic, Trader), elite kits and Warden patterns into `engine/events.ts`, `engine/elites.ts`, `engine/warden.ts`. Pure move, tests must stay green.

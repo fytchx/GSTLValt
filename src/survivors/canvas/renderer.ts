@@ -4,6 +4,7 @@
 // few numbers.
 
 import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
+import { Lighting } from './lighting';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
 
@@ -26,6 +27,11 @@ function lcg(seed: number): () => number {
 }
 
 const DRAW_ROOM_WALLS = false;
+
+/** Fire props (braziers) placed on the floor tile, for the lighting pass. */
+export const FLOOR_LIGHTS: { x: number; y: number }[] = [];
+/** Index of the brazier in the props sheet (art/v2 props). */
+const BRAZIER_PROP = 8;
 
 export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   const W = RUN.arenaW;
@@ -68,12 +74,15 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
     // scattered props (bones, skulls, grates, rubble, braziers, cages).
     // Kept clear of the tile's wrap edge so the repeat has no cut props.
     const props = atlas.props;
+    FLOOR_LIGHTS.length = 0;
     if (props.length) {
       const count = Math.round((W * H) / 52000);
       for (let i = 0; i < count; i++) {
-        const p = props[Math.floor(r() * props.length)];
+        const pi = Math.floor(r() * props.length);
+        const p = props[pi];
         const px = 40 + r() * (W - 80 - p[2]);
         const py = 40 + r() * (H - 80 - p[3]);
+        if (pi === BRAZIER_PROP) FLOOR_LIGHTS.push({ x: Math.round(px) + p[2] / 2, y: Math.round(py) + p[3] * 0.25 });
         g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), p[2], p[3]);
       }
     }
@@ -320,6 +329,11 @@ function gemSprite(color: string, size: number): Sprite {
   return c;
 }
 
+/** Glow colour per projectile kind (additive). */
+const SHOT_GLOW: Record<string, string> = {
+  axe: '#ffb060', fireball: '#ff7a2a', orb: '#a070ff', lance: '#9fdcff', bone: '#d8cfb8', hex: '#c040ff',
+};
+
 export class SurvivorsRenderer {
   private floor: HTMLCanvasElement;
   private enemySprites: Record<string, Sprite> = {};
@@ -336,6 +350,9 @@ export class SurvivorsRenderer {
   reducedFx = false;
   shake = true;
   private digits: Sprite;
+  private light = new Lighting();
+  /** Darkness + light pass (settings: quality). */
+  lighting = true;
   camX = 0;
   camY = 0;
   /** World units visible across the narrow screen axis. */
@@ -388,6 +405,9 @@ export class SurvivorsRenderer {
     if (art && !this.floorIsArt) {
       this.floor = buildFloor(this.atlas);
       this.floorIsArt = true;
+      this.light.lights = FLOOR_LIGHTS.slice();
+      this.light.floorW = this.floor.width;
+      this.light.floorH = this.floor.height;
     }
 
     // floor: the baked 1536 px tile repeats forever; blit only the visible
@@ -819,6 +839,24 @@ export class SurvivorsRenderer {
       }
     }
     ctx.globalAlpha = 1;
+
+    // ---- lighting: darkness around the hero, then additive lights + particles ----
+    if (this.lighting) {
+      const L = this.light;
+      L.update(Math.min(0.1, frameDt), cx, cy, viewW, viewH, this.reducedFx);
+      if (!this.reducedFx) {
+        for (const e of sim.enemies) {
+          if (e.alive && e.flash > 0.088 && e.x > left && e.x < right && e.y > top && e.y < bottom) L.sparks(e.x, e.y - 6, 2);
+        }
+        const kp = sim.killPos;
+        for (let i = 0; i + 1 < kp.length; i += 2) L.deathEmbers(kp[i], kp[i + 1], 5);
+      }
+      sim.killPos.length = 0;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      L.drawDarkness(ctx, (sim.px - cx) * this.zoom, (sim.py - cy) * this.zoom, cssW, cssH, dpr, this.reducedFx);
+      ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+      L.drawLights(ctx, sim.time, sim.px, sim.py, cx, cy, viewW, viewH, sim.shots, SHOT_GLOW);
+    }
 
     // elite nameplates + health bars (at most a few on screen)
     for (const e of sim.elitesAlive) {

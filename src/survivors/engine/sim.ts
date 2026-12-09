@@ -303,6 +303,8 @@ const RECYCLE_DIST2 = RECYCLE_DIST * RECYCLE_DIST;
 const GOLD_CHANCE: Partial<Record<EnemyKind, number>> = { thrall: 0.12, stalker: 0.2, hexer: 0.45 };
 
 export class SurvivorsSim {
+  /** Kill positions (x, y pairs) since the renderer last read them; the renderer clears it. */
+  killPos: number[] = [];
   readonly cls: ClassDef;
   readonly move: MovementDef;
   readonly base: RunStats;
@@ -901,6 +903,7 @@ export class SurvivorsSim {
 
   private killEnemy(e: Enemy): void {
     e.alive = false;
+    if (this.killPos.length < 120) this.killPos.push(e.x, e.y);
     this.stats.kills++;
     if (e.kind === 'warden') {
       this.state = 'won';
