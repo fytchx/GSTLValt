@@ -16,6 +16,14 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 > Read docs/GUARDRAILS.md before changing anything.
 
 ## Latest (2026-12-08 late night)
+- **Spec-Tied Movement/Utility Abilities, Weapon Overlays & Floor/Trail Polish:**
+  - `sim.ts` (`stepAbilities`): Trail spells (`kind === 'trail'`, `hallowedGround`, `pyreTrail`) no longer trigger `castFlash`, stopping the pouncing/bobbing animation while walking.
+  - `renderer.ts` (`buildFloor`, `WEAPON_HOLDERS`, `setWeapon`): Shrunk oversized skull floor prop (`prop_1`) to `0.38x`; added weapon overlay hand anchors for `paladin` and `mage` with class defaults (`w6` hammer / `w1` mace / `w2` axe).
+  - `data/abilities.ts` + `data/classes.ts` + `data/vfx.ts` + `engine/sim.ts` + `ui/icons.ts` + `ui/SurvivorsHUD.tsx`: Added 9 spec-tied movement/utility abilities (`sim.move` resolves `spec.dashId` when a spec is picked, parity-safe when none):
+    - Paladin: `vindicationSprint` (+65% Move Speed 2s), `sentinelBarrier` (1-hit absorb + `onBlock`), `inquisitionBlind` (150px AoE 1s stun on non-bosses).
+    - Mage: `pyromancyToggle` (toggleable +45% Move Speed, drains 3.5% max HP/s down to 1 HP), `arcanistBlink` (190px teleport + 1.5s invuln), `cryomancyIceBlock` (3s invuln + root).
+    - Warrior: `armsCharge` (230px dash + 1s stun), `furyEnrage` (4s +45% AS / +25% dmg / +20% MS / +25% dmg taken), `protectionBulwark` (Shield Wall: 4s +50% Defense + knockback pulse).
+
 - **VFX & Spell Polish + Class-Colored Character Outline:**
   - `canvas/atlas.ts` + `canvas/renderer.ts`: Added cached solid-color silhouette tinting (`Atlas.drawOutline`) and a super-thin (`0.8` world px) class-colored outline (`sim.cls.color`) behind the active player sprite.
   - `engine/sim.ts` + `canvas/renderer.ts` + `data/vfx.ts` + `canvas/lighting.ts`:

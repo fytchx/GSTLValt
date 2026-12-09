@@ -384,6 +384,13 @@ export class SurvivorsSim {
   hurtFlash = 0;
   dashCd = 0;
   dashTime = 0;
+  sprintTime = 0;
+  barrier = 0;
+  barrierTime = 0;
+  pyroRush = false;
+  rootTime = 0;
+  enrageTime = 0;
+  shieldWallTime = 0;
   invuln = 0;
   dashDx = 0;
   dashDy = 0;
@@ -493,9 +500,9 @@ export class SurvivorsSim {
 
   constructor(opts: SimOptions = {}) {
     this.cls = CLASSES[opts.classId ?? 'warrior'];
-    this.move = MOVEMENT[this.cls.dash.id];
     this.rand = rng(opts.seed ?? 1);
     this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
+    this.move = MOVEMENT[this.spec?.dashId ?? this.cls.dash.id];
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
     this.maxHp = this.base.maxHp;
     this.hp = this.maxHp;
@@ -570,6 +577,14 @@ export class SurvivorsSim {
     let v = 0;
     if (this.burstTime > 0) v += this.cls.resource?.burst.statBonuses?.[key] ?? 0;
     if (this.ascTime > 0) v += this.spec?.ascendance.statBonuses?.[key] ?? 0;
+    if (this.sprintTime > 0 && key === 'moveSpeed') v += 0.65;
+    if (this.pyroRush && key === 'moveSpeed') v += 0.45;
+    if (this.enrageTime > 0) {
+      if (key === 'attackSpeed') v += 0.45;
+      else if (key === 'damage') v += 0.25;
+      else if (key === 'moveSpeed') v += 0.2;
+    }
+    if (this.shieldWallTime > 0 && key === 'defense') v += 0.5;
     return v;
   }
 
@@ -1114,6 +1129,16 @@ export class SurvivorsSim {
 
   private hurtPlayer(dmg: number): void {
     if (this.invuln > 0 || this.devGod || this.state !== 'playing') return;
+    if (this.barrier > 0) {
+      this.barrier = 0;
+      this.barrierTime = 0;
+      this.invuln = Math.max(this.invuln, 0.25);
+      this.onBlock();
+      this.sfxQueue.push('dash');
+      this.pushFx('nova', this.px, this.py, 0, 0, 56, '#fff2c2', 0.28);
+      return;
+    }
+    if (this.enrageTime > 0) dmg *= 1.25;
     this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + this.burstStat('defense')));
     this.hurtFlash = 0.18;
     this.sfxQueue.push('hurt');
@@ -1423,7 +1448,7 @@ export class SurvivorsSim {
   }
 
   private tryDash(): void {
-    if (this.dashCd > 0 || this.dashTime > 0) return;
+    if (this.dashCd > 0 || this.dashTime > 0 || this.rootTime > 0) return;
     let dx = this.input.mx;
     let dy = this.input.my;
     const len = Math.sqrt(dx * dx + dy * dy);
@@ -1437,23 +1462,23 @@ export class SurvivorsSim {
     const m = this.move;
     this.dashCd = m.cooldown * this.base.dashCdMul;
     this.sfxQueue.push('dash');
-    this.invuln = m.invuln;
+    this.invuln = Math.max(this.invuln, m.invuln);
     this.faceX = dx;
     this.faceY = dy;
-    if (m.id === 'blink') {
+
+    if (m.id === 'blink' || m.id === 'arcanistBlink') {
       const ox = this.px;
       const oy = this.py;
       const dist = m.distance * this.base.dashRangeMul;
       this.px = this.clampX(this.px + dx * dist);
       this.py = this.clampY(this.py + dy * dist);
-      // frost afterimage at the origin
       this.rebuildGrid();
       const hits = this.queryCopy(ox, oy, m.width);
       for (const e of hits) {
         this.chillEnemy(e, m.control);
         this.hurtEnemy(e, m.damage);
       }
-      this.curSrc = 'blink';
+      this.curSrc = m.id;
       this.pushFx('blink', ox, oy, 0, 0, m.width, m.color, 0.5, this.px, this.py);
       this.curSrc = '';
       if (this.enhancers.has('rimeblink')) {
@@ -1466,11 +1491,95 @@ export class SurvivorsSim {
       }
       return;
     }
+
+    if (m.id === 'vindicationSprint') {
+      this.sprintTime = m.duration;
+      this.curSrc = m.id;
+      this.pushFx('nova', this.px, this.py, 0, 0, 56, m.color, 0.3);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'sentinelBarrier') {
+      this.barrier = 1;
+      this.barrierTime = m.duration;
+      this.curSrc = m.id;
+      this.pushFx('nova', this.px, this.py, 0, 0, 56, m.color, 0.32);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'inquisitionBlind') {
+      this.rebuildGrid();
+      const hits = this.queryCopy(this.px, this.py, m.width);
+      for (const e of hits) {
+        if (!e.boss) this.stunEnemy(e, m.control);
+        if (m.damage > 0) this.hurtEnemy(e, m.damage);
+      }
+      this.curSrc = m.id;
+      this.pushFx('nova', this.px, this.py, 0, 0, m.width, m.color, 0.35);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'pyromancyToggle') {
+      this.pyroRush = !this.pyroRush;
+      if (this.pyroRush) {
+        this.curSrc = m.id;
+        this.pushFx('nova', this.px, this.py, 0, 0, 52, m.color, 0.28);
+        this.curSrc = '';
+      }
+      return;
+    }
+
+    if (m.id === 'cryomancyIceBlock') {
+      this.rootTime = m.duration;
+      this.rebuildGrid();
+      const hits = this.queryCopy(this.px, this.py, m.width);
+      for (const e of hits) {
+        this.chillEnemy(e, m.control);
+        this.hurtEnemy(e, m.damage);
+      }
+      this.curSrc = m.id;
+      this.pushFx('nova', this.px, this.py, 0, 0, m.width, m.color, 0.4);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'furyEnrage') {
+      this.enrageTime = m.duration;
+      this.curSrc = m.id;
+      this.pushFx('shout', this.px, this.py, 0, 0, 88, m.color, 0.4);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'protectionBulwark') {
+      this.shieldWallTime = m.duration;
+      this.rebuildGrid();
+      const hits = this.queryCopy(this.px, this.py, m.width);
+      for (const e of hits) {
+        if (e.kbMul > 0) {
+          const ex = e.x - this.px;
+          const ey = e.y - this.py;
+          const el = Math.sqrt(ex * ex + ey * ey) || 1;
+          e.kx += (ex / el) * 210 * e.kbMul;
+          e.ky += (ey / el) * 210 * e.kbMul;
+        }
+        this.hurtEnemy(e, m.damage);
+      }
+      this.curSrc = m.id;
+      this.pushFx('nova', this.px, this.py, 0, 0, m.width, m.color, 0.35);
+      this.curSrc = '';
+      return;
+    }
+
+    // charge / armsCharge
     this.dashDx = dx;
     this.dashDy = dy;
     this.dashTime = m.duration;
     this.dashHit.clear();
-    this.curSrc = 'charge';
+    this.curSrc = m.id;
     this.pushFx('dash', this.px, this.py, Math.atan2(dy, dx), 0, m.distance, this.cls.id === 'paladin' ? '#ffd27a' : m.color, m.duration + 0.15);
     this.curSrc = '';
   }
@@ -1924,10 +2033,28 @@ export class SurvivorsSim {
     this.stepAscendance(dt);
     this.ironCd = Math.max(0, this.ironCd - dt);
     this.castFlash = Math.max(0, this.castFlash - dt);
+    this.sprintTime = Math.max(0, this.sprintTime - dt);
+    if (this.barrierTime > 0) {
+      this.barrierTime -= dt;
+      if (this.barrierTime <= 0) this.barrier = 0;
+    }
+    this.rootTime = Math.max(0, this.rootTime - dt);
+    this.enrageTime = Math.max(0, this.enrageTime - dt);
+    this.shieldWallTime = Math.max(0, this.shieldWallTime - dt);
     this.hp = Math.min(this.maxHp, this.hp + RUN.regenPerSecond * dt);
+    if (this.pyroRush) {
+      const drain = Math.max(4, this.maxHp * 0.035) * dt;
+      this.hp -= drain;
+      if (this.hp <= 1) {
+        this.hp = 1;
+        this.pyroRush = false;
+      }
+    }
 
     // --- player movement
-    if (this.dashTime > 0) {
+    if (this.rootTime > 0) {
+      // rooted (Ice Block)
+    } else if (this.dashTime > 0) {
       const v = this.move.distance / this.move.duration;
       this.px = this.clampX(this.px + this.dashDx * v * dt);
       this.py = this.clampY(this.py + this.dashDy * v * dt);
@@ -1978,7 +2105,7 @@ export class SurvivorsSim {
       if (a.cd <= 0) {
         if (this.cast(a)) {
           a.cd = a.cooldown;
-          this.castFlash = 0.18;
+          if (a.def.kind !== 'trail') this.castFlash = 0.18;
           const snd = CAST_SFX[a.def.kind];
           if (snd) this.sfxQueue.push(snd);
           this.applyNextCast(a);

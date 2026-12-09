@@ -100,7 +100,7 @@ export const SurvivorsHUD: React.FC<{
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext('2d', { alpha: false })!;
     const renderer = new SurvivorsRenderer();
-    renderer.setWeapon(setup.weaponName);
+    renderer.setWeapon(setup.weaponName, sim.cls.id);
     let cssW = 0;
     let cssH = 0;
     let dpr = 1;
@@ -516,7 +516,7 @@ export const SurvivorsHUD: React.FC<{
 
       {/* Manual Charge / Blink button */}
       <button
-        className={`sv-charge${settings.leftHanded ? ' sv-left' : ''}`}
+        className={`sv-charge${settings.leftHanded ? ' sv-left' : ''}${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
         onPointerDown={(e) => {
           e.stopPropagation();
           sim.input.dash = true;

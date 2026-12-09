@@ -232,7 +232,18 @@ export const ABILITY_LEVEL_EFFECTS: Record<string, LevelEffect[]> = {
   leySnare: [{ radius: 1.25 }, { duration: 1.4 }, { damage: 1.35 }, { cooldown: 0.8 }],
 };
 
-export type MovementKind = 'charge' | 'blink';
+export type MovementKind =
+  | 'charge'
+  | 'blink'
+  | 'vindicationSprint'
+  | 'sentinelBarrier'
+  | 'inquisitionBlind'
+  | 'pyromancyToggle'
+  | 'arcanistBlink'
+  | 'cryomancyIceBlock'
+  | 'armsCharge'
+  | 'furyEnrage'
+  | 'protectionBulwark';
 
 export interface MovementDef {
   id: MovementKind;
@@ -253,4 +264,14 @@ export interface MovementDef {
 export const MOVEMENT: Record<MovementKind, MovementDef> = {
   charge: { id: 'charge', name: 'Charge', cooldown: 5, distance: 230, duration: 0.18, invuln: 0.18, damage: 24, control: 0.6, width: 34, color: '#ffd147' },
   blink: { id: 'blink', name: 'Blink', cooldown: 4.5, distance: 190, duration: 0, invuln: 0.35, damage: 20, control: 2, width: 64, color: '#9fdcff' },
+  // Spec-tied movement / utility abilities
+  vindicationSprint: { id: 'vindicationSprint', name: 'Sprint', cooldown: 4.5, distance: 0, duration: 2.0, invuln: 0, damage: 0, control: 0.65, width: 0, color: '#ffd27a' },
+  sentinelBarrier: { id: 'sentinelBarrier', name: 'Barrier', cooldown: 6.0, distance: 0, duration: 6.0, invuln: 0, damage: 0, control: 0, width: 0, color: '#fff2c2' },
+  inquisitionBlind: { id: 'inquisitionBlind', name: 'Blind', cooldown: 6.0, distance: 0, duration: 0, invuln: 0, damage: 18, control: 1.0, width: 150, color: '#ffe6a8' },
+  pyromancyToggle: { id: 'pyromancyToggle', name: 'Cinder', cooldown: 0.4, distance: 0, duration: 0, invuln: 0, damage: 0, control: 0.45, width: 0, color: '#ff6a2e' },
+  arcanistBlink: { id: 'arcanistBlink', name: 'Blink', cooldown: 5.0, distance: 190, duration: 0, invuln: 1.5, damage: 20, control: 2.0, width: 64, color: '#b37dff' },
+  cryomancyIceBlock: { id: 'cryomancyIceBlock', name: 'Ice Block', cooldown: 9.0, distance: 0, duration: 3.0, invuln: 3.0, damage: 15, control: 2.0, width: 95, color: '#9fdcff' },
+  armsCharge: { id: 'armsCharge', name: 'Charge', cooldown: 5.0, distance: 230, duration: 0.18, invuln: 0.18, damage: 28, control: 1.0, width: 36, color: '#ffd147' },
+  furyEnrage: { id: 'furyEnrage', name: 'Enrage', cooldown: 8.0, distance: 0, duration: 4.0, invuln: 0, damage: 0, control: 0, width: 0, color: '#e04848' },
+  protectionBulwark: { id: 'protectionBulwark', name: 'Shield Wall', cooldown: 8.0, distance: 0, duration: 4.0, invuln: 0, damage: 20, control: 0, width: 110, color: '#a8b5c8' },
 };

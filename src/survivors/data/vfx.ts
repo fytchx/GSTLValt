@@ -55,6 +55,16 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
   ironAegis: { cast: { clip: 'impacts/block-guard', fit: 2, speed: 1.4, add: false } },
   bloodLeech: { cast: { clip: 'shadow/soul-drain', scale: 0.6, speed: 1.5 } },
   leySnare: { cast: { clip: 'arcane/rune-trap', fit: 2.2, speed: 1.3 } },
+  // Spec movement / utility
+  vindicationSprint: { cast: { clip: 'movement/air-dash-burst', scale: 0.9, rot: true, speed: 1.4 } },
+  sentinelBarrier: { cast: { clip: 'impacts/block-guard', scale: 1.1, speed: 1.2 } },
+  inquisitionBlind: { cast: { clip: 'holy/holy-nova', fit: 2.0, speed: 1.5 } },
+  pyromancyToggle: { cast: { clip: 'fire/fireball-impact', scale: 0.85, speed: 1.5 } },
+  arcanistBlink: { cast: { clip: 'arcane/blink-out', scale: 0.8, speed: 1.6 }, end: { clip: 'arcane/teleport-in', scale: 0.9, speed: 1.6 } },
+  cryomancyIceBlock: { cast: { clip: 'ice/frost-nova', fit: 2.0, speed: 1.3 } },
+  armsCharge: { cast: { clip: 'movement/air-dash-burst', scale: 0.9, rot: true, speed: 1.3, add: false } },
+  furyEnrage: { cast: { clip: 'impacts/shockwave-ring', fit: 1.8, speed: 1.5 } },
+  protectionBulwark: { cast: { clip: 'impacts/block-guard', fit: 2.0, speed: 1.3 } },
 };
 
 /** Minimum seconds between two cast clips of one ability (trails, chains, multi-hits). */

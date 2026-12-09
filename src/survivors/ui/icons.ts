@@ -49,6 +49,16 @@ const ALIAS: Record<string, string> = {
   slot_trinket: 'slot_relic',
   winged_boot: 'slot_boots',
   gear: 'chest',
+  // spec movement / utility
+  vindicationSprint: 'moveSpeed',
+  sentinelBarrier: 'ironAegis',
+  inquisitionBlind: 'blessedBanner',
+  pyromancyToggle: 'pyreTrail',
+  arcanistBlink: 'blink',
+  cryomancyIceBlock: 'frostNova',
+  armsCharge: 'charge',
+  furyEnrage: 'battleShout',
+  protectionBulwark: 'defense',
 };
 
 /** URL of the icon for an id (ability, stat, currency, slot, menu), or null to fall back to a glyph. */

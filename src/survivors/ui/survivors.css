@@ -2519,3 +2519,5 @@ input:focus-visible {
 /* Icons are drawn smaller than their source (64/96 px), so smooth downscale beats nearest-neighbour. */
 .sv-ui-glyph, .sv-chip img, .sv-card-glyph img, .sv-ability-icon img, .sv-charge-icon { image-rendering: auto; }
 .sv-card-glyph img, .sv-ability-icon img { object-fit: cover; }
+
+.sv-charge.sv-charge-on { box-shadow: 0 0 14px currentColor, inset 0 0 10px rgba(255, 255, 255, 0.18) !important; transform: scale(1.04); }

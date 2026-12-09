@@ -90,7 +90,8 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
         const px = 40 + r() * (W - 80 - p[2]);
         const py = 40 + r() * (H - 80 - p[3]);
         if (pi === BRAZIER_PROP) FLOOR_LIGHTS.push({ x: Math.round(px) + p[2] / 2, y: Math.round(py) + p[3] * 0.25 });
-        g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), p[2], p[3]);
+        const propScale = pi === 1 ? 0.38 : 1; // shrink oversized skull prop
+        g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), Math.round(p[2] * propScale), Math.round(p[3] * propScale));
       }
     }
     // dungeon gloom: darken the stone so characters and spells pop
@@ -1252,14 +1253,49 @@ export class SurvivorsRenderer {
       a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, true, sheet);
       ctx.globalAlpha = 1;
     }
+    if (!dead) {
+      if (sim.rootTime > 0) {
+        ctx.fillStyle = 'rgba(140, 220, 255, 0.28)';
+        ctx.strokeStyle = '#bfefff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sim.px, sim.py - 2, 18, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (sim.barrier > 0) {
+        ctx.strokeStyle = '#fff2c2';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.65 + 0.2 * Math.sin(sim.time * 7);
+        ctx.beginPath();
+        ctx.ellipse(sim.px, sim.py - 1, 19, 23, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (sim.enrageTime > 0 || sim.pyroRush) {
+        ctx.strokeStyle = sim.enrageTime > 0 ? '#ff4d4d' : '#ff7a2e';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.55 + 0.25 * Math.sin(sim.time * 12);
+        ctx.beginPath();
+        ctx.ellipse(sim.px, foot - 4, 18, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (sim.shieldWallTime > 0 || sim.sprintTime > 0) {
+        ctx.strokeStyle = sim.shieldWallTime > 0 ? '#a8b5c8' : '#ffd27a';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath();
+        ctx.ellipse(sim.px, foot - 4, 18, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
     return true;
   }
 
   /** Weapon overlay frame id ('w0'..'w7'), picked from the equipped weapon at run start. */
   weapon = 'w2';
-  setWeapon(name: string | undefined): void {
+  setWeapon(name: string | undefined, classId?: ClassId): void {
     if (!name) {
-      this.weapon = 'w2';
+      this.weapon = classId === 'paladin' ? 'w6' : classId === 'mage' ? 'w1' : 'w2';
       return;
     }
     let h = 0;
@@ -1286,6 +1322,8 @@ export class SurvivorsRenderer {
  */
 const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> = {
   warrior: { hand: [11, 26], grip: 0.8 },
+  paladin: { hand: [12, 25], grip: 0.8 },
+  mage: { hand: [12, 24], grip: 0.8 },
 };
 const ATLAS_REF: Record<string, number> = { warrior: 56, mage: 56, paladin: 60 };
 
