@@ -16,6 +16,7 @@ import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { fmtTime } from './format';
 import { iconFor, isMedallionIcon } from './icons';
 import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
+import { UiTopBar } from './UiPrimitives';
 import { SettingsModal } from './SettingsModal';
 import { ClassCrests, SkillTreeModal } from './SkillTreeModal';
 import { kitBg } from './screenArt';
@@ -169,37 +170,24 @@ export const CampfireHub: React.FC<HubProps> = ({
   return (
     <div className="sv-screen sv-hub">
       {/* Persistent Top Header & Wallet */}
-      <header className="sv-hub-top">
-        <button className="sv-hub-brand" onClick={onBackTitle} title="Return to Title Screen">
-          <span className="sv-hub-brand-back" aria-hidden="true">‹</span>
-          <span>Dreadspire</span>
-        </button>
-
-        <div className="sv-wallet-bar" aria-label="Currencies">
-          <span className="sv-wallet-item sv-cur-gold" title="Gold">
-            <CurrencyIcon kind="gold" size={14} />
-            <span>{save.gold.toLocaleString()}</span>
-          </span>
-          <span className="sv-wallet-item sv-cur-te" title="Talent Essence">
-            <CurrencyIcon kind="talentEssence" size={14} />
-            <span>{save.talentEssence}</span>
-          </span>
-          <span className="sv-wallet-item sv-cur-scrap" title="Scrap">
-            <CurrencyIcon kind="scrap" size={14} />
-            <span>{save.scrap.toLocaleString()}</span>
-          </span>
-          <span className="sv-wallet-item sv-cur-tok" title="Reroll Tokens">
-            <CurrencyIcon kind="rerollTokens" size={14} />
-            <span>{save.rerollTokens}</span>
-          </span>
-        </div>
-
-        {onDev && (
-          <button className="sv-dev-chip sv-dev-chip-inline" onClick={onDev}>
-            DEV
-          </button>
-        )}
-      </header>
+      <UiTopBar
+        title="Dreadspire"
+        onBack={tab === 'hero' ? onBackTitle : () => setTab('hero')}
+        backLabel={tab === 'hero' ? 'Return to Title Screen' : 'Return to Campfire'}
+        currencies={{
+          gold: save.gold,
+          talentEssence: save.talentEssence,
+          scrap: save.scrap,
+          rerollTokens: save.rerollTokens,
+        }}
+        rightSlot={
+          onDev ? (
+            <button className="sv-dev-chip sv-dev-chip-inline" onClick={onDev}>
+              DEV
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* Scrollable Active Tab Content */}
       <main className="sv-hub-body">

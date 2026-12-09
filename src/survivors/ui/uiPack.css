@@ -1,0 +1,370 @@
+/* Modular Pixel-Art UI Pack Primitives (public/assets/ui-pack) */
+
+.ui-px {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ---------- Persistent Top Bar ---------- */
+.ui-topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, rgba(16, 15, 22, 0.98) 0%, rgba(10, 10, 15, 0.95) 100%);
+  border-bottom: 2px solid #2b2733;
+  z-index: 30;
+}
+
+.ui-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ui-icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 110ms ease, filter 110ms ease;
+}
+.ui-icon-btn:active {
+  transform: scale(0.92);
+}
+.ui-icon-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.ui-topbar-title {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #e6c687;
+  text-shadow: 0 2px 3px #000;
+  white-space: nowrap;
+}
+
+.ui-currencies {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.ui-currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_dark.png);
+  border-image-slice: 18 fill;
+  border-image-width: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0e6d2;
+  line-height: 1;
+}
+.ui-currency-pill img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* ---------- UiWindow & UiPanel (9-slice pixel frames) ---------- */
+.ui-window {
+  position: relative;
+  background-color: rgba(15, 14, 20, 0.96);
+  border-style: solid;
+  border-width: 16px;
+  border-image-source: url(/assets/ui-pack/frames/panels/panel_frame_tall_gem.png);
+  border-image-slice: 46;
+  border-image-width: 16px;
+  border-image-repeat: stretch;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85);
+}
+
+.ui-window-ornate {
+  border-width: 18px;
+  border-image-source: url(/assets/ui-pack/frames/cards/card_frame_ornate.png);
+  border-image-slice: 56;
+  border-image-width: 18px;
+}
+
+.ui-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 3;
+}
+.ui-corner.tl { top: -8px; left: -8px; }
+.ui-corner.tr { top: -8px; right: -8px; transform: scaleX(-1); }
+.ui-corner.bl { bottom: -8px; left: -8px; transform: scaleY(-1); }
+.ui-corner.br { bottom: -8px; right: -8px; transform: scale(-1, -1); }
+
+.ui-panel {
+  position: relative;
+  padding: 10px 12px;
+  border-style: solid;
+  border-width: 10px;
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_dark.png);
+  border-image-slice: 24 fill;
+  border-image-width: 10px;
+  color: #e6dcc8;
+}
+.ui-panel-square {
+  background-color: rgba(15, 14, 20, 0.94);
+  border-width: 14px;
+  border-image-source: url(/assets/ui-pack/frames/panels/panel_frame_small_square.png);
+  border-image-slice: 42;
+  border-image-width: 14px;
+}
+.ui-panel-nameplate {
+  background-color: rgba(16, 15, 22, 0.95);
+  border-width: 12px;
+  border-image-source: url(/assets/ui-pack/frames/panels/panel_frame_wide_nameplate.png);
+  border-image-slice: 48 64;
+  border-image-width: 12px 16px;
+}
+
+/* ---------- UiCard ---------- */
+.ui-card {
+  position: relative;
+  background-color: rgba(17, 16, 23, 0.95);
+  border-style: solid;
+  border-width: 14px;
+  border-image-source: url(/assets/ui-pack/frames/cards/card_frame_medium.png);
+  border-image-slice: 44;
+  border-image-width: 14px;
+  padding: 8px 10px;
+}
+.ui-card-thin {
+  border-width: 10px;
+  border-image-source: url(/assets/ui-pack/frames/cards/card_frame_thin.png);
+  border-image-slice: 36;
+  border-image-width: 10px;
+}
+.ui-card-ornate {
+  border-width: 18px;
+  border-image-source: url(/assets/ui-pack/frames/cards/card_frame_ornate.png);
+  border-image-slice: 56;
+  border-image-width: 18px;
+}
+
+/* ---------- UiHeader ---------- */
+.ui-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 24px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  font-family: 'Cinzel', serif;
+  font-weight: 800;
+  color: #f6e7c8;
+  text-shadow: 0 2px 4px #000;
+  letter-spacing: 0.08em;
+}
+
+/* ---------- UiButton ---------- */
+.ui-btn {
+  position: relative;
+  border-style: solid;
+  border-width: 10px;
+  border-image-slice: 24 fill;
+  border-image-width: 10px;
+  background: transparent;
+  color: #f2e8d4;
+  font-family: 'Cinzel', serif;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 14px;
+  text-shadow: 0 1px 3px #000;
+  transition: transform 100ms ease, filter 120ms ease;
+}
+.ui-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ui-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+.ui-btn-gold {
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_gold.png);
+  color: #fff4d6;
+}
+.ui-btn-dark {
+  border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_dark.png);
+}
+.ui-btn-red {
+  border-width: 0;
+  padding: 12px 20px;
+  background: url(/assets/ui-pack/frames/headers/header_frame_red_gem.png) center / 100% 100% no-repeat;
+  color: #fff3d6;
+}
+
+/* ---------- UiSlot ---------- */
+.ui-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 10, 15, 0.9);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.ui-slot-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 2;
+}
+.ui-slot-inner {
+  position: relative;
+  z-index: 1;
+  width: 72%;
+  height: 72%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ui-slot-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ui-slot-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  z-index: 4;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+/* ---------- UiDivider ---------- */
+.ui-divider {
+  width: 100%;
+  height: 16px;
+  object-fit: contain;
+  display: block;
+  margin: 4px 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* ---------- UiControls ---------- */
+.ui-toggle-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.ui-toggle-btn img {
+  height: 26px;
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.ui-checkbox-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+}
+.ui-checkbox-btn img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.ui-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-style: solid;
+  border-width: 8px 10px;
+  border-image-source: url(/assets/ui-pack/ui/controls/input_field.png);
+  border-image-slice: 24 28 fill;
+  border-image-width: 8px 10px;
+  background-color: rgba(12, 11, 16, 0.92);
+}
+.ui-input-wrap input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #f2e8d4;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.ui-slider {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+.ui-slider-track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: url(/assets/ui-pack/frames/hud_bars/bar_frame_01.png) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  overflow: hidden;
+  padding: 2px 6px;
+}
+.ui-slider-fill {
+  height: 100%;
+  background: url(/assets/ui-pack/frames/hud_bars/bar_fill_gold.png) left center / cover no-repeat;
+  image-rendering: pixelated;
+}
+.ui-slider-handle {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  image-rendering: pixelated;
+}
