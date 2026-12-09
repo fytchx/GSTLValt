@@ -28,6 +28,8 @@ export interface EliteDef {
   xp: number;
   /** Aura / nameplate colour. */
   color: string;
+  /** Atlas sheet with this elite's own body (else the base enemy's, scaled by radiusMul). */
+  sprite?: string;
 }
 
 export interface AffixDef {
@@ -100,6 +102,7 @@ export const MIMIC_ELITE: EliteDef = {
   radiusMul: 1.45,
   xp: 30,
   color: '#d48cff',
+  sprite: 'mimic',
 };
 
 /** Chunk 6: Dark Trader NPC (spawns mid-run, offers 3 deals for run Gold). */
@@ -147,9 +150,9 @@ export const ACTS: Record<ActId, ActDefinition> = {
       { at: 600, type: 'boss', boss: 'warden' },
     ],
     elites: {
-      jailerKrag: { id: 'jailerKrag', name: 'Jailer Krag', base: 'thrall', hpMul: 22, speedMul: 1.1, damageMul: 2, radiusMul: 1.5, xp: 20, color: '#e0a040' },
-      vexIronBound: { id: 'vexIronBound', name: 'Vex the Iron-Bound', base: 'stalker', hpMul: 40, speedMul: 0.85, damageMul: 2.4, radiusMul: 1.7, xp: 35, color: '#7fb3d5' },
-      pyreKeeperVane: { id: 'pyreKeeperVane', name: 'Pyre-Keeper Vane', base: 'hexer', hpMul: 45, speedMul: 1, damageMul: 2, radiusMul: 1.6, xp: 50, color: '#ff7a2e' },
+      jailerKrag: { id: 'jailerKrag', name: 'Jailer Krag', base: 'thrall', hpMul: 22, speedMul: 1.1, damageMul: 2, radiusMul: 1.5, xp: 20, color: '#e0a040', sprite: 'krag' },
+      vexIronBound: { id: 'vexIronBound', name: 'Vex the Iron-Bound', base: 'stalker', hpMul: 40, speedMul: 0.85, damageMul: 2.4, radiusMul: 1.7, xp: 35, color: '#7fb3d5', sprite: 'vex' },
+      pyreKeeperVane: { id: 'pyreKeeperVane', name: 'Pyre-Keeper Vane', base: 'hexer', hpMul: 45, speedMul: 1, damageMul: 2, radiusMul: 1.6, xp: 50, color: '#ff7a2e', sprite: 'vane' },
     },
     affixPool: ['hasted', 'molten', 'juggernaut', 'vampiric'],
   },

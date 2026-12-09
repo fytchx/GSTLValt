@@ -34,10 +34,10 @@ const DRAW_ROOM_WALLS = false;
 
 /** Fire props (braziers) placed on the floor tile, for the lighting pass. */
 export const FLOOR_LIGHTS: { x: number; y: number }[] = [];
-/** Index of the brazier in the props sheet (art/v2 props). */
-const BRAZIER_PROP = 8;
-/** The crate/cage prop: used for breakable crates, never baked into the floor. */
-const CRATE_PROP = 12;
+/** Index of the brazier in the props list (art/pack prison props: bones, brazier, cell bars, chains, crate). */
+const BRAZIER_PROP = 1;
+/** The crate prop: used for breakable crates, never baked into the floor. */
+const CRATE_PROP = 4;
 
 export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   const W = RUN.arenaW;
@@ -56,6 +56,8 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
     const img = atlas.image;
     const n = tiles.length;
     const pick = (): number => {
+      // master pack: 3 plain slabs + a drain grate kept rare
+      if (n === 4) return r() < 0.9 ? Math.floor(r() * 3) : 3;
       if (n < 12) return Math.floor(r() * n);
       const v = r();
       if (v < 0.74) return Math.floor(r() * 4);
@@ -90,8 +92,7 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
         const px = 40 + r() * (W - 80 - p[2]);
         const py = 40 + r() * (H - 80 - p[3]);
         if (pi === BRAZIER_PROP) FLOOR_LIGHTS.push({ x: Math.round(px) + p[2] / 2, y: Math.round(py) + p[3] * 0.25 });
-        const propScale = pi === 1 ? 0.38 : 1; // shrink oversized skull prop
-        g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), Math.round(p[2] * propScale), Math.round(p[3] * propScale));
+        g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), p[2], p[3]);
       }
     }
     // dungeon gloom: darken the stone so characters and spells pop
@@ -618,7 +619,10 @@ export class SurvivorsRenderer {
         if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
         ctx.drawImage(this.shadow, c.x - 13, c.y + 7, 26, 8);
         if (cr && this.atlas.image) {
-          ctx.drawImage(this.atlas.image, cr[0], cr[1], cr[2], cr[3], Math.round(c.x - cr[2] / 2), Math.round(c.y + 11 - cr[3]), cr[2], cr[3]);
+          // the prop is stored at floor scale (2x); a crate reads best at half that
+          const cw = cr[2] / 2;
+          const ch = cr[3] / 2;
+          ctx.drawImage(this.atlas.image, cr[0], cr[1], cr[2], cr[3], Math.round(c.x - cw / 2), Math.round(c.y + 11 - ch), cw, ch);
         } else {
           ctx.fillStyle = '#5a3e26';
           ctx.fillRect(c.x - 10, c.y - 10, 20, 20);
@@ -659,6 +663,11 @@ export class SurvivorsRenderer {
         ctx.stroke();
         ctx.globalAlpha = 1;
 
+        const tf = art ? this.atlas.frames('trader', 'idle') : undefined;
+        if (tf) {
+          ctx.drawImage(this.shadow, tr.x - 14, tr.y + 6, 28, 8);
+          this.atlas.draw(ctx, tf[((sim.time * 5) | 0) % tf.length], tr.x, tr.y + 11, ART_HEIGHT.trader, sim.px < tr.x, false, 'trader');
+        } else {
         // cloak & hood
         ctx.fillStyle = '#1b1628';
         ctx.beginPath();
@@ -679,14 +688,16 @@ export class SurvivorsRenderer {
         ctx.beginPath();
         ctx.arc(tr.x + 10, tr.y + 2 + bob, 3.2, 0, Math.PI * 2);
         ctx.fill();
+        }
 
         ctx.font = '700 9px Cinzel, serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#000';
-        ctx.strokeText('DARK TRADER', tr.x, tr.y - 22);
+        const ny = tf ? tr.y + 11 - ART_HEIGHT.trader - 6 : tr.y - 22;
+        ctx.strokeText('DARK TRADER', tr.x, ny);
         ctx.fillStyle = '#d8c4ff';
-        ctx.fillText('DARK TRADER', tr.x, tr.y - 22);
+        ctx.fillText('DARK TRADER', tr.x, ny);
       }
     }
 
@@ -963,7 +974,7 @@ export class SurvivorsRenderer {
     for (const e of sim.elitesAlive) {
       if (!e.alive || e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
       const def = sim.eliteDef(e);
-      const h = (ART_HEIGHT[e.kind] ?? e.radius * 2.6) * (def?.radiusMul ?? 1);
+      const h = def?.sprite && ART_HEIGHT[def.sprite] ? ART_HEIGHT[def.sprite] : (ART_HEIGHT[e.kind] ?? e.radius * 2.6) * (def?.radiusMul ?? 1);
       const by = e.y + e.radius * 0.9 - h - 8;
       ctx.fillStyle = '#000';
       ctx.fillRect(e.x - 30, by, 60, 6);
@@ -1125,25 +1136,34 @@ export class SurvivorsRenderer {
     return false;
   }
 
-  /** Atlas enemy: 2-frame walk, windup during telegraphs, attack on strike. */
+  /** Atlas enemy: walk cycle, windup during telegraphs, attack strip on strike, hit pose on flash. */
   private drawEnemyArt(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, e: SurvivorsSim['enemies'][number]): boolean {
     const a = this.atlas;
-    const sheet = e.kind;
+    const edef = e.eliteId ? sim.eliteDef(e) : undefined;
+    const own = edef?.sprite && a.frames(edef.sprite, 'walk') ? edef.sprite : undefined;
+    const sheet = own ?? e.kind;
     const walk = a.frames(sheet, 'walk');
     if (!walk) return false;
-    const h = (ART_HEIGHT[sheet] ?? e.radius * 2.6) * (sim.eliteDef(e)?.radiusMul ?? 1);
+    const h = own ? (ART_HEIGHT[own] ?? 48) : (ART_HEIGHT[sheet] ?? e.radius * 2.6) * (edef?.radiusMul ?? 1);
     const foot = e.y + e.radius * 0.9;
     ctx.drawImage(this.shadow, e.x - e.radius * 1.1, foot - e.radius * 0.38, e.radius * 2.2, e.radius * 0.76);
     let fr = walk[0];
     const still = e.freeze > 0 || e.stun > 0;
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
-    if (atk && (e.kitMode === 1 || e.aiTime > 0 || (sheet === 'warden' && e.kitTele > 0.28) || (sheet === 'hexer' && e.shotCd > 2.45))) {
-      fr = atk[0];
-    } else if (wind && (e.telegraph > 0 || e.kitTele > 0 || e.aiTele > 0 || (sheet === 'hexer' && e.shotCd < 0.45))) {
-      fr = wind[0];
+    const hit = a.frames(sheet, 'hit');
+    const base = e.kind;
+    const atkPhase = ((sim.time * 10 + e.id * 0.37) | 0);
+    if (atk && (e.kitMode === 1 || e.aiTime > 0 || (base === 'warden' && e.kitTele > 0.28) || (base === 'hexer' && e.shotCd > 2.45))) {
+      // play the strike through once, then hold its last frame
+      fr = atk[Math.min(atk.length - 1, atkPhase % (atk.length + 2))];
+    } else if (e.telegraph > 0 || e.kitTele > 0 || e.aiTele > 0 || (base === 'hexer' && e.shotCd < 0.45)) {
+      // windup: its own strip when there is one, else the strike's first frame
+      fr = wind ? wind[Math.min(wind.length - 1, atkPhase % (wind.length + 2))] : (atk ? atk[0] : walk[0]);
+    } else if (hit && e.flash > 0.04) {
+      fr = hit[e.flash > 0.08 ? 0 : hit.length - 1];
     } else if (!still) {
-      fr = walk[((sim.time * (sheet === 'stalker' ? 10 : 6) + e.id * 0.37) | 0) % walk.length];
+      fr = walk[((sim.time * (base === 'stalker' ? 12 : 9) + e.id * 0.37) | 0) % walk.length];
     }
     if (e.isEcho) {
       ctx.save();
@@ -1182,6 +1202,9 @@ export class SurvivorsRenderer {
     this.puIcons.set(id, im);
     return null;
   }
+
+  /** Seconds since the hero fell (drives the death strip). */
+  private deathT = 0;
 
   // corpse pool (death frames left on the floor for a moment)
   private cX = new Float32Array(80);
@@ -1233,7 +1256,8 @@ export class SurvivorsRenderer {
       const kind = this.cKind[i];
       const fr = this.atlas.frames(kind, 'death')!;
       const t = this.cT[i];
-      const f = fr.length > 1 && t > 0.22 ? fr[fr.length - 1] : fr[0];
+      // play the death strip (~11 fps), then the body lies on its last frame
+      const f = fr[Math.min(fr.length - 1, (t / 0.09) | 0)];
       ctx.globalAlpha = t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.6) : 1;
       // death frames are drawn at the walk scale (atlas ref), so a fallen body is short and wide
       this.atlas.draw(ctx, f, x, y, ART_HEIGHT[kind] ?? 36, this.cFlip[i] === 1, false, kind);
@@ -1251,15 +1275,20 @@ export class SurvivorsRenderer {
     ctx.drawImage(this.shadow, sim.px - 15, foot - 5, 30, 10);
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
+    const idle = a.frames(sheet, 'idle');
     const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
     const charge = a.frames(sheet, 'charge');
-    let fr = walk[0];
+    let fr = idle ? idle[((sim.time * 5) | 0) % idle.length] : walk[0];
     const death = a.frames(sheet, 'death');
-    if (death && sim.state === 'dead') fr = death[death.length - 1];
-    else if (charge && sim.dashTime > 0) fr = charge[0];
-    else if (wind && sim.castFlash > 0.11) fr = wind[0];
-    else if (atk && sim.castFlash > 0) fr = atk[0];
-    else if (moving) fr = walk[((sim.time * 7) | 0) % walk.length];
+    if (sim.state === 'dead') this.deathT += 1 / 60;
+    else this.deathT = 0;
+    if (death && sim.state === 'dead') fr = death[Math.min(death.length - 1, (this.deathT / 0.12) | 0)];
+    else if (charge && sim.dashTime > 0) fr = charge[((sim.time * 14) | 0) % charge.length];
+    else if (atk && sim.castFlash > 0) {
+      // the strip plays across the cast flash (0.18 s); old 2-pose sheets still get windup -> attack
+      const t = 1 - sim.castFlash / 0.18;
+      fr = atk.length > 2 ? atk[Math.min(atk.length - 1, (t * atk.length) | 0)] : (wind && sim.castFlash > 0.11 ? wind[0] : atk[0]);
+    } else if (moving) fr = walk[((sim.time * 9) | 0) % walk.length];
     const flip = sim.faceX < 0;
     const hold = WEAPON_HOLDERS[sheet];
     const dead = sim.state === 'dead';
@@ -1360,15 +1389,17 @@ export class SurvivorsRenderer {
  * grip = where along the weapon (0 top .. 1 bottom) the hand holds it.
  * Tune live with ?debug.
  */
-const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> = {
-  warrior: { hand: [11, 26], grip: 0.8 },
-  paladin: { hand: [12, 25], grip: 0.8 },
-  mage: { hand: [12, 24], grip: 0.8 },
-};
+// Retired for the three heroes: the master pack bakes their weapons into every frame.
+// A future empty-handed sheet can opt back in here.
+const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> = {};
 const ATLAS_REF: Record<string, number> = { warrior: 56, mage: 56, paladin: 60 };
 
 /** On-screen height (world px) of each sheet's frames. */
-const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, paladin: 47, thrall: 36, stalker: 24, hexer: 36, warden: 84 };
+const ART_HEIGHT: Record<string, number> = {
+  warrior: 44, mage: 44, paladin: 47, thrall: 36, stalker: 30, hexer: 36, warden: 84,
+  // elites with their own bodies (about their old scaled-base size), the Mimic and the Dark Trader
+  krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44,
+};
 
 const DECOR_FX = new Set(['arc', 'crescent', 'nova', 'synergy', 'shout']);
 const NO_TEXTS: never[] = [];

@@ -1,0 +1,488 @@
+{
+ "anims": {
+  "paladin": {
+   "idle": [
+    "paladin_idle_0.png"
+   ],
+   "walk": [
+    "paladin_walk_0.png",
+    "paladin_walk_1.png",
+    "paladin_walk_2.png",
+    "paladin_walk_3.png",
+    "paladin_walk_4.png",
+    "paladin_walk_5.png"
+   ],
+   "attack": [
+    "paladin_attack_0.png",
+    "paladin_attack_1.png",
+    "paladin_attack_2.png",
+    "paladin_attack_3.png",
+    "paladin_attack_4.png",
+    "paladin_attack_5.png"
+   ],
+   "slam": [
+    "paladin_slam_0.png",
+    "paladin_slam_1.png",
+    "paladin_slam_2.png",
+    "paladin_slam_3.png",
+    "paladin_slam_4.png",
+    "paladin_slam_5.png"
+   ],
+   "overhead": [
+    "paladin_overhead_0.png",
+    "paladin_overhead_1.png",
+    "paladin_overhead_2.png",
+    "paladin_overhead_3.png"
+   ],
+   "cast": [
+    "paladin_cast_0.png",
+    "paladin_cast_1.png",
+    "paladin_cast_2.png",
+    "paladin_cast_3.png"
+   ],
+   "charge": [
+    "paladin_charge_0.png",
+    "paladin_charge_1.png",
+    "paladin_charge_2.png",
+    "paladin_charge_3.png"
+   ],
+   "death": [
+    "paladin_death_0.png",
+    "paladin_death_1.png",
+    "paladin_death_2.png",
+    "paladin_death_3.png",
+    "paladin_death_4.png"
+   ],
+   "rest": [
+    "paladin_rest_0.png",
+    "paladin_rest_1.png",
+    "paladin_rest_2.png",
+    "paladin_rest_3.png"
+   ]
+  },
+  "warrior": {
+   "idle": [
+    "warrior_idle_0.png"
+   ],
+   "walk": [
+    "warrior_walk_0.png",
+    "warrior_walk_1.png",
+    "warrior_walk_2.png",
+    "warrior_walk_3.png",
+    "warrior_walk_4.png",
+    "warrior_walk_5.png"
+   ],
+   "attack": [
+    "warrior_attack_0.png",
+    "warrior_attack_1.png",
+    "warrior_attack_2.png",
+    "warrior_attack_3.png",
+    "warrior_attack_4.png",
+    "warrior_attack_5.png"
+   ],
+   "slam": [
+    "warrior_slam_0.png",
+    "warrior_slam_1.png",
+    "warrior_slam_2.png",
+    "warrior_slam_3.png"
+   ],
+   "whirl": [
+    "warrior_whirl_0.png",
+    "warrior_whirl_1.png",
+    "warrior_whirl_2.png",
+    "warrior_whirl_3.png",
+    "warrior_whirl_4.png",
+    "warrior_whirl_5.png"
+   ],
+   "cast": [
+    "warrior_cast_0.png",
+    "warrior_cast_1.png",
+    "warrior_cast_2.png",
+    "warrior_cast_3.png"
+   ],
+   "charge": [
+    "warrior_charge_0.png",
+    "warrior_charge_1.png",
+    "warrior_charge_2.png",
+    "warrior_charge_3.png"
+   ],
+   "dash": [
+    "warrior_dash_0.png",
+    "warrior_dash_1.png",
+    "warrior_dash_2.png",
+    "warrior_dash_3.png"
+   ],
+   "death": [
+    "warrior_death_0.png",
+    "warrior_death_1.png",
+    "warrior_death_2.png",
+    "warrior_death_3.png",
+    "warrior_death_4.png"
+   ],
+   "march": [
+    "warrior_march_0.png",
+    "warrior_march_1.png",
+    "warrior_march_2.png",
+    "warrior_march_3.png",
+    "warrior_march_4.png",
+    "warrior_march_5.png"
+   ]
+  },
+  "mage": {
+   "idle": [
+    "mage_idle_0.png",
+    "mage_idle_1.png",
+    "mage_idle_2.png",
+    "mage_idle_3.png"
+   ],
+   "walk": [
+    "mage_walk_0.png",
+    "mage_walk_1.png",
+    "mage_walk_2.png",
+    "mage_walk_3.png",
+    "mage_walk_4.png",
+    "mage_walk_5.png"
+   ],
+   "attack": [
+    "mage_attack_0.png",
+    "mage_attack_1.png",
+    "mage_attack_2.png",
+    "mage_attack_3.png",
+    "mage_attack_4.png",
+    "mage_attack_5.png"
+   ],
+   "orb": [
+    "mage_orb_0.png",
+    "mage_orb_1.png",
+    "mage_orb_2.png",
+    "mage_orb_3.png"
+   ],
+   "staff": [
+    "mage_staff_0.png",
+    "mage_staff_1.png",
+    "mage_staff_2.png",
+    "mage_staff_3.png"
+   ],
+   "cast": [
+    "mage_cast_0.png",
+    "mage_cast_1.png",
+    "mage_cast_2.png",
+    "mage_cast_3.png"
+   ],
+   "charge": [
+    "mage_charge_0.png",
+    "mage_charge_1.png",
+    "mage_charge_2.png",
+    "mage_charge_3.png"
+   ],
+   "death": [
+    "mage_death_0.png",
+    "mage_death_1.png",
+    "mage_death_2.png",
+    "mage_death_3.png",
+    "mage_death_4.png"
+   ],
+   "rest": [
+    "mage_rest_0.png",
+    "mage_rest_1.png",
+    "mage_rest_2.png",
+    "mage_rest_3.png",
+    "mage_rest_4.png",
+    "mage_rest_5.png"
+   ]
+  },
+  "thrall": {
+   "walk": [
+    "thrall_walk_0.png",
+    "thrall_walk_1.png",
+    "thrall_walk_2.png",
+    "thrall_walk_3.png",
+    "thrall_walk_4.png",
+    "thrall_walk_5.png"
+   ],
+   "attack": [
+    "thrall_attack_0.png",
+    "thrall_attack_1.png",
+    "thrall_attack_2.png",
+    "thrall_attack_3.png"
+   ],
+   "hit": [
+    "thrall_hit_0.png",
+    "thrall_hit_1.png"
+   ],
+   "death": [
+    "thrall_death_0.png",
+    "thrall_death_1.png",
+    "thrall_death_2.png",
+    "thrall_death_3.png",
+    "thrall_death_4.png"
+   ]
+  },
+  "stalker": {
+   "walk": [
+    "stalker_walk_0.png",
+    "stalker_walk_1.png",
+    "stalker_walk_2.png",
+    "stalker_walk_3.png",
+    "stalker_walk_4.png",
+    "stalker_walk_5.png"
+   ],
+   "attack": [
+    "stalker_attack_0.png",
+    "stalker_attack_1.png",
+    "stalker_attack_2.png",
+    "stalker_attack_3.png"
+   ],
+   "hit": [
+    "stalker_hit_0.png",
+    "stalker_hit_1.png"
+   ],
+   "death": [
+    "stalker_death_0.png",
+    "stalker_death_1.png",
+    "stalker_death_2.png",
+    "stalker_death_3.png",
+    "stalker_death_4.png"
+   ]
+  },
+  "hexer": {
+   "walk": [
+    "hexer_walk_0.png",
+    "hexer_walk_1.png",
+    "hexer_walk_2.png",
+    "hexer_walk_3.png",
+    "hexer_walk_4.png",
+    "hexer_walk_5.png"
+   ],
+   "attack": [
+    "hexer_attack_0.png",
+    "hexer_attack_1.png",
+    "hexer_attack_2.png",
+    "hexer_attack_3.png"
+   ],
+   "hit": [
+    "hexer_hit_0.png",
+    "hexer_hit_1.png"
+   ],
+   "death": [
+    "hexer_death_0.png",
+    "hexer_death_1.png",
+    "hexer_death_2.png",
+    "hexer_death_3.png",
+    "hexer_death_4.png"
+   ]
+  },
+  "warden": {
+   "walk": [
+    "warden_walk_0.png",
+    "warden_walk_1.png",
+    "warden_walk_2.png",
+    "warden_walk_3.png",
+    "warden_walk_4.png",
+    "warden_walk_5.png"
+   ],
+   "windup": [
+    "warden_windup_0.png",
+    "warden_windup_1.png",
+    "warden_windup_2.png",
+    "warden_windup_3.png"
+   ],
+   "attack": [
+    "warden_attack_0.png",
+    "warden_attack_1.png",
+    "warden_attack_2.png",
+    "warden_attack_3.png"
+   ],
+   "roar": [
+    "warden_roar_0.png",
+    "warden_roar_1.png",
+    "warden_roar_2.png",
+    "warden_roar_3.png"
+   ],
+   "hit": [
+    "warden_hit_0.png",
+    "warden_hit_1.png"
+   ],
+   "death": [
+    "warden_death_0.png",
+    "warden_death_1.png",
+    "warden_death_2.png",
+    "warden_death_3.png",
+    "warden_death_4.png",
+    "warden_death_5.png"
+   ]
+  },
+  "krag": {
+   "walk": [
+    "krag_walk_0.png",
+    "krag_walk_1.png",
+    "krag_walk_2.png",
+    "krag_walk_3.png",
+    "krag_walk_4.png",
+    "krag_walk_5.png"
+   ],
+   "attack": [
+    "krag_attack_0.png",
+    "krag_attack_1.png",
+    "krag_attack_2.png",
+    "krag_attack_3.png",
+    "krag_attack_4.png"
+   ],
+   "death": [
+    "krag_death_0.png",
+    "krag_death_1.png",
+    "krag_death_2.png",
+    "krag_death_3.png",
+    "krag_death_4.png"
+   ]
+  },
+  "vex": {
+   "walk": [
+    "vex_walk_0.png",
+    "vex_walk_1.png",
+    "vex_walk_2.png",
+    "vex_walk_3.png",
+    "vex_walk_4.png",
+    "vex_walk_5.png"
+   ],
+   "attack": [
+    "vex_attack_0.png",
+    "vex_attack_1.png",
+    "vex_attack_2.png",
+    "vex_attack_3.png",
+    "vex_attack_4.png"
+   ],
+   "death": [
+    "vex_death_0.png",
+    "vex_death_1.png",
+    "vex_death_2.png",
+    "vex_death_3.png",
+    "vex_death_4.png"
+   ]
+  },
+  "vane": {
+   "walk": [
+    "vane_walk_0.png",
+    "vane_walk_1.png",
+    "vane_walk_2.png",
+    "vane_walk_3.png"
+   ],
+   "attack": [
+    "vane_attack_0.png",
+    "vane_attack_1.png",
+    "vane_attack_2.png",
+    "vane_attack_3.png",
+    "vane_attack_4.png"
+   ],
+   "death": [
+    "vane_death_0.png",
+    "vane_death_1.png",
+    "vane_death_2.png",
+    "vane_death_3.png",
+    "vane_death_4.png"
+   ]
+  },
+  "mimic": {
+   "walk": [
+    "mimic_walk_0.png",
+    "mimic_walk_1.png",
+    "mimic_walk_2.png",
+    "mimic_walk_3.png",
+    "mimic_walk_4.png",
+    "mimic_walk_5.png"
+   ],
+   "attack": [
+    "mimic_attack_0.png",
+    "mimic_attack_1.png",
+    "mimic_attack_2.png",
+    "mimic_attack_3.png"
+   ],
+   "hit": [
+    "mimic_hit_0.png",
+    "mimic_hit_1.png"
+   ],
+   "death": [
+    "mimic_death_0.png",
+    "mimic_death_1.png",
+    "mimic_death_2.png",
+    "mimic_death_3.png",
+    "mimic_death_4.png"
+   ]
+  },
+  "trader": {
+   "idle": [
+    "trader_idle_0.png",
+    "trader_idle_1.png",
+    "trader_idle_2.png",
+    "trader_idle_3.png"
+   ],
+   "vanish": [
+    "trader_vanish_0.png",
+    "trader_vanish_1.png",
+    "trader_vanish_2.png",
+    "trader_vanish_3.png"
+   ]
+  },
+  "altar": {
+   "idle": [
+    "altar_idle_0.png",
+    "altar_idle_1.png",
+    "altar_idle_2.png",
+    "altar_idle_3.png"
+   ],
+   "awake": [
+    "altar_awake_0.png",
+    "altar_awake_1.png",
+    "altar_awake_2.png",
+    "altar_awake_3.png"
+   ]
+  },
+  "portal": {
+   "idle": [
+    "portal_idle_0.png",
+    "portal_idle_1.png",
+    "portal_idle_2.png",
+    "portal_idle_3.png",
+    "portal_idle_4.png",
+    "portal_idle_5.png"
+   ]
+  }
+ },
+ "ref": {
+  "paladin": 61,
+  "warrior": 57,
+  "mage": 63,
+  "thrall": 60,
+  "stalker": 62,
+  "hexer": 61,
+  "warden": 120,
+  "krag": 63,
+  "vex": 61,
+  "vane": 63,
+  "mimic": 61,
+  "trader": 63,
+  "altar": 94,
+  "portal": 94
+ },
+ "floor": [
+  "floor_0.png",
+  "floor_1.png",
+  "floor_2.png",
+  "floor_3.png"
+ ],
+ "props": [
+  "prop_0.png",
+  "prop_1.png",
+  "prop_2.png",
+  "prop_3.png",
+  "prop_4.png"
+ ],
+ "pickups": {
+  "chest": "pickup_chest.png",
+  "chestOpen": "pickup_chestOpen.png",
+  "ember": "pickup_ember.png",
+  "skull": "pickup_skull.png",
+  "potion": "pickup_potion.png",
+  "essence": "pickup_essence.png"
+ }
+}

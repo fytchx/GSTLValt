@@ -1209,7 +1209,8 @@ export class SurvivorsSim {
     e.alive = false;
     if (this.killPos.length < 180) {
       this.killPos.push(e.x, e.y + e.radius * 0.9, this.px < e.x ? 1 : 0);
-      this.killKind.push(e.kind);
+      // render-only: which atlas sheet the corpse uses (elites have their own bodies)
+      this.killKind.push((e.eliteId && this.eliteDef(e)?.sprite) || e.kind);
     }
     this.stats.kills++;
     this.chargeAscendance('kills', 1);

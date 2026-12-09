@@ -17,6 +17,14 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 **Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
 
+## Latest (2026-12-09 — Master asset pack in-run, Hark)
+- Owner's master pack lives in `art/pack/` (keyed RGBA strips + `manifest.json`; heroes, enemies, Warden 2x, elites, Dark Trader, Vault Mimic, altar shrine, portal, prison tiles/props, pickups, UI icons, title VFX).
+- `scripts/art/extract_pack.py` cuts strips by manifest cells, puts weapon heads that spilled into the next cell back (STRAY_FIX), drops broken frames (DROP), re-centres frames on the legs, writes `art/frames2/` + `pack.json`. Then `scripts/art/pack.py` builds the atlas. Rebuild: `pip install numpy pillow scipy && python3 scripts/art/extract_pack.py && python3 scripts/art/pack.py`.
+- Renderer: heroes play idle / 6-frame walk / attack strip across the cast flash / charge / death strip; weapon overlays retired (WEAPON_HOLDERS empty). Enemies: 6-frame walk, windup, attack strip, hit pose on flash, animated death corpses. Elites draw their own bodies via `EliteDef.sprite` (krag, vex, vane, mimic). Dark Trader is a sprite. Floor = 4 pack tiles (grate rare), props = 5 pack props, crates use the pack crate, gear chest uses the pack chest.
+- Old `art/v2`, `extract_v2.py` and their frames are deleted; notes below about them are history.
+- Not wired yet: extra strips (paladin slam/overhead/shield cast/rest, warrior whirl/slam/guard/dash/march, mage orb/staff/surge/rest, warden roar, trader vanish, altar, portal, new pickups). They're in the atlas for per-ability poses and the hub.
+- Known art issues: paladin and warrior idle are one frame (the other cells were broken); Vane walks on 4 frames; the paladin shield still shows a cross instead of the spire.
+
 ## Latest (2026-12-09 — One UI skin + audit, Hark)
 - `public/assets/ui-pack` is now the ONLY UI skin. Old kit frames (`ui/kit/*.png`), `public/assets/ui-gothic`, `cut_ui.py`, and `hollow_frames.py` were removed. kit.css and survivors.css sv-* rules now point at ui-pack.
 - `scripts/art/defringe_pack.py` cleans the magenta halo from pack cutouts; run it on every new pack drop. Icons are downscaled to 128 px.

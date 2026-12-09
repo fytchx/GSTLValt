@@ -12,12 +12,15 @@ FR = os.path.join(ROOT, 'art', 'frames')
 OUT = os.path.join(ROOT, 'src', 'survivors', 'canvas', 'art')
 
 # animation names -> frame indices in each sheet (reading order)
-# Characters, floor and props come from art v2 (scripts/art/extract_v2.py ->
+# (Old art v2 / extract_v2.py retired 2026-12-09.)
 # art/frames/v2.json). Pickups still come from the v1 sheet.
 ANIMS = {
-    'pickups': {'gem': [0], 'gold': [1], 'scrap': [2], 'chest': [3]},
+    'pickups': {'gem': [0], 'gold': [1], 'scrap': [2]},
 }
-V2 = json.load(open(os.path.join(FR, 'v2.json')))
+# characters, floor, props and the new pickups: master asset pack
+# (scripts/art/extract_pack.py -> art/frames2/pack.json)
+FR2 = os.path.join(ROOT, 'art', 'frames2')
+V2 = json.load(open(os.path.join(FR2, 'pack.json')))
 # white effect shapes (tinted at runtime) go in their own small atlas
 FX = {'slash': [0, 1, 2], 'nova': [3, 4, 5], 'axe': [6, 7, 8], 'ball': [9], 'fireball': [10], 'ring': [11], 'arrow': [12], 'streak': [13], 'star': [14]}
 
@@ -53,7 +56,8 @@ def outline(im):
 
 
 def floor_tiles():
-    return [Image.open(os.path.join(FR, f)).convert('RGBA') for f in V2['floor']]
+    # pack tiles are 32 px; the floor draws 64 px cells, so double them (nearest)
+    return [Image.open(os.path.join(FR2, f)).convert('RGBA').resize((TILE, TILE), Image.NEAREST) for f in V2['floor']]
 
 
 def floor_tiles_v1():
@@ -94,9 +98,13 @@ def main():
     for char, anims in V2['anims'].items():
         for anim, files in anims.items():
             for k, f in enumerate(files):
-                items.append((f'{char}.{anim}.{k}', outline(Image.open(os.path.join(FR, f)).convert('RGBA'))))
+                items.append((f'{char}.{anim}.{k}', outline(Image.open(os.path.join(FR2, f)).convert('RGBA'))))
+    for name, f in V2['pickups'].items():
+        items.append((f'pickups.{name}.0', outline(Image.open(os.path.join(FR2, f)).convert('RGBA'))))
     for i, f in enumerate(V2['props']):
-        items.append((f'prop.{i}', Image.open(os.path.join(FR, f)).convert('RGBA')))
+        # props match the doubled floor tiles
+        im = Image.open(os.path.join(FR2, f)).convert('RGBA')
+        items.append((f'prop.{i}', im.resize((im.width * 2, im.height * 2), Image.NEAREST)))
     fx_items = []
     for anim, idxs in FX.items():
         for k, i in enumerate(idxs):
