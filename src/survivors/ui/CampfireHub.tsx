@@ -14,7 +14,7 @@ import { equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/p
 import { activeEnhancers, computeRunStats, gearBonus, talentBonus, type StatBonus } from '../engine/statCalc';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { fmtTime } from './format';
-import { iconFor } from './icons';
+import { iconFor, isMedallionIcon } from './icons';
 import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
 import { ClassCrests, SkillTreeModal } from './SkillTreeModal';
@@ -85,6 +85,20 @@ interface HubProps {
   onDev?: () => void;
 }
 
+const MOVE_INFO: Record<string, { kind: string; desc: string }> = {
+  charge: { kind: 'Manual Dash', desc: 'Invulnerable dash that slams and stuns every foe in your path.' },
+  blink: { kind: 'Manual Dash', desc: 'Instant arcane warp with brief invulnerability; chills nearby foes.' },
+  armsCharge: { kind: 'Manual Dash', desc: 'Invulnerable charge that slams and stuns foes for 1.0s.' },
+  furyEnrage: { kind: 'Utility', desc: 'Enrage for 4s: +35% Attack Speed and +20% Move Speed.' },
+  protectionBulwark: { kind: 'Defensive', desc: 'Shield Wall for 4s (+50% Defense) and knocks back nearby foes.' },
+  pyromancyToggle: { kind: 'Toggle', desc: 'Ignite Pyromancy Rush: +45% Move Speed, leaving Pyre flames behind.' },
+  arcanistBlink: { kind: 'Manual Dash', desc: 'Arcane warp with 1.5s invulnerability and chilling blast at arrival.' },
+  cryomancyIceBlock: { kind: 'Defensive', desc: 'Encase in ice for 3s: full invulnerability while freezing foes.' },
+  vindicationSprint: { kind: 'Utility', desc: 'Holy sprint for 2s: +65% Move Speed, phasing through swarms.' },
+  sentinelBarrier: { kind: 'Defensive', desc: 'Sanctuary dome that absorbs up to 30% Max HP for 6s.' },
+  inquisitionBlind: { kind: 'Utility', desc: 'Radiant burst that damages and blinds nearby foes for 1.0s.' },
+};
+
 export const CampfireHub: React.FC<HubProps> = ({
   save,
   initialTab = 'hero',
@@ -99,12 +113,15 @@ export const CampfireHub: React.FC<HubProps> = ({
 }) => {
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const [tab, setTab] = useState<HubTab>(initialTab);
-  const [showGuide, setShowGuide] = useState<boolean>(() => save.record.runs === 0);
+  const [showGuide, setShowGuide] = useState<boolean>(false);
   const [infoId, setInfoId] = useState<string | null>(null);
   const swipeX = useRef(0);
 
   const cls = CLASSES[setup.classId];
-  const move = MOVEMENT[cls.dash.id];
+  const spec = cls.specs.find((sp) => sp.id === setup.specId);
+  const activeMoveId = spec ? spec.dashId : cls.dash.id;
+  const move = MOVEMENT[activeMoveId];
+  const moveInfo = MOVE_INFO[activeMoveId] ?? MOVE_INFO[cls.dash.id];
 
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
@@ -116,8 +133,6 @@ export const CampfireHub: React.FC<HubProps> = ({
     pickClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
     setInfoId(null);
   };
-
-  const spec = cls.specs.find((sp) => sp.id === setup.specId);
   const pickSpec = (id: string) => {
     if (id === setup.specId) {
       setSetup({ ...setup, specId: undefined });
@@ -149,7 +164,7 @@ export const CampfireHub: React.FC<HubProps> = ({
     return { stats, enhancers };
   }, [save, setup.classId, cls]);
 
-  const moveIcon = iconFor(cls.dash.id);
+  const moveIcon = iconFor(activeMoveId);
 
   return (
     <div className="sv-screen sv-hub">
@@ -189,11 +204,9 @@ export const CampfireHub: React.FC<HubProps> = ({
       {/* Scrollable Active Tab Content */}
       <main className="sv-hub-body">
         {tab === 'hero' && (
-          <div className="sv-hub-view sv-enter-anim" key="tab-hero">
-            <ClassCrests classId={setup.classId} onSelect={pickClass} />
-
+          <div className="sv-hub-view sv-hub-view-hero sv-enter-anim" key="tab-hero">
             <div
-              className={`sv-splash sv-cls-${setup.classId}`}
+              className={`sv-splash sv-splash-compact sv-cls-${setup.classId}`}
               style={{ backgroundImage: kitBg(`splash_${setup.classId}`), '--sv-cls-color': cls.color } as React.CSSProperties}
               onTouchStart={(e) => (swipeX.current = e.touches[0].clientX)}
               onTouchEnd={(e) => {
@@ -201,6 +214,9 @@ export const CampfireHub: React.FC<HubProps> = ({
                 if (Math.abs(dx) > 50) cycleClass(dx < 0 ? 1 : -1);
               }}
             >
+              <div className="sv-splash-crests">
+                <ClassCrests classId={setup.classId} onSelect={pickClass} />
+              </div>
               <button className="sv-splash-arrow l" aria-label="Previous class" onClick={() => cycleClass(-1)}>
                 ‹
               </button>
@@ -216,75 +232,43 @@ export const CampfireHub: React.FC<HubProps> = ({
               >
                 ?
               </button>
-              <div className="sv-splash-info">
-                <h2>{cls.name}</h2>
-                <div className="sv-splash-title">{cls.title}</div>
-                <p className="sv-hero-flavor">{cls.flavor}</p>
-                <div className="sv-splash-stats">
-                  <span>
-                    <UiGlyph name="maxHp" size={14} />
-                    <b>{Math.round(effective.stats.maxHp)}</b>
-                  </span>
-                  <span>
-                    <UiGlyph name="defense" size={14} />
-                    <b>{Math.round(effective.stats.defense * 100)}%</b>
-                  </span>
-                  <span>
-                    <UiGlyph name="crit" size={14} />
-                    <b>{Math.round(effective.stats.crit * 100)}%</b>
-                  </span>
-                  {effective.stats.haste > 0 && (
+              <div className="sv-splash-row">
+                <div className="sv-splash-portrait">
+                  <SpritePreview sheet={setup.classId} size={76} />
+                </div>
+                <div className="sv-splash-info">
+                  <h2>{cls.name}</h2>
+                  <div className="sv-splash-title">{cls.title}</div>
+                  <div className="sv-splash-stats">
                     <span>
-                      <UiGlyph name="haste" size={14} />
-                      <b>+{Math.round(effective.stats.haste * 100)}%</b>
+                      <UiGlyph name="maxHp" size={12} />
+                      <b>{Math.round(effective.stats.maxHp)} HP</b>
                     </span>
-                  )}
-                  {effective.stats.mastery > 0 && (
                     <span>
-                      <UiGlyph name="mastery" size={14} />
-                      <b>+{Math.round(effective.stats.mastery * 100)}%</b>
+                      <UiGlyph name="defense" size={12} />
+                      <b>{Math.round(effective.stats.defense * 100)}% Armor</b>
                     </span>
-                  )}
+                    <span>
+                      <UiGlyph name="crit" size={12} />
+                      <b>{Math.round(effective.stats.crit * 100)}% Crit</b>
+                    </span>
+                  </div>
+                  <p className="sv-hero-flavor">{cls.flavor}</p>
                 </div>
               </div>
             </div>
 
-            <OrnatePanel className="sv-hero-card" accentColor={cls.color}>
-              {effective.enhancers.length > 0 && (
-                <div className="sv-hero-enhancers">
-                  {effective.enhancers.map((id) => (
-                    <div key={id} className="sv-enh-line">
-                      <b>{ENHANCERS[id].name}:</b> {ENHANCERS[id].description}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {showGuide && (
-                <div className="sv-guide-box">
-                  <div className="sv-guide-title">How to Survive</div>
-                  <p>
-                    Drag anywhere (or WASD) to steer. Your drafted abilities auto-cast on cooldown. Collect Essence gems to level up, defeat Elites for Gear Chests, and vanquish the Warden at 10:00.
-                  </p>
-                </div>
-              )}
-
-              <OrnateDivider />
-
+            <OrnatePanel className="sv-hero-card sv-hero-card-compact" accentColor={cls.color}>
               <div className="sv-move-row">
-                <div className="sv-ability-icon" style={{ borderColor: move.color }}>
+                <div className={`sv-ability-icon${isMedallionIcon(activeMoveId) ? ' sv-medallion' : ''}`} style={{ borderColor: move.color }}>
                   {moveIcon ? <img src={moveIcon} alt="" /> : <span>{move.name[0]}</span>}
                 </div>
                 <div className="sv-move-copy">
                   <div className="sv-move-head">
                     <b style={{ color: move.color }}>{move.name}</b>
-                    <span className="sv-move-meta">Manual Dash · {move.cooldown}s cooldown</span>
+                    <span className="sv-move-meta">{moveInfo.kind} · {move.cooldown}s cooldown</span>
                   </div>
-                  <div className="sv-move-desc">
-                    {cls.dash.id === 'charge'
-                      ? 'Invulnerable dash that slams and stuns every foe in your path.'
-                      : 'Instant arcane warp with brief invulnerability; leaves a chilling frost image.'}
-                  </div>
+                  <div className="sv-move-desc">{moveInfo.desc}</div>
                 </div>
               </div>
 
@@ -354,7 +338,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                 const a = id ? ABILITIES[id] : null;
                 return a ? (
                   <div className="sv-stile-desc">
-                    <b style={{ color: a.color }}>{a.name}</b> {a.description}
+                    <b style={{ color: a.color }}>{a.name}:</b> {a.description}
                   </div>
                 ) : null;
               })()}
@@ -362,9 +346,9 @@ export const CampfireHub: React.FC<HubProps> = ({
               <div className="sv-syn-preview">
                 {syn ? (
                   <>
-                    <span className="sv-syn-tag">Lv5 Synergy</span>
+                    <span className="sv-syn-tag">Lv5 Synergy:</span>
                     <b style={{ color: syn.color }}>{syn.name}</b>
-                    {leftover && <span className="sv-syn-rest"> · {ABILITIES[leftover].name} enters draft pool</span>}
+                    {leftover && <span className="sv-syn-rest"> - {ABILITIES[leftover].name} enters draft pool</span>}
                   </>
                 ) : (
                   <span>Select two starter abilities to preview their Lv5 Synergy.</span>
@@ -373,35 +357,30 @@ export const CampfireHub: React.FC<HubProps> = ({
             </OrnatePanel>
 
             {/* Launch Dock */}
-            <div className="sv-launch-dock">
-              <div className="sv-seed-row">
-                <label className="sv-seed-label" htmlFor="sv-seed-input">Seed</label>
-                <input
-                  id="sv-seed-input"
-                  className="sv-seed-input"
-                  type="text"
-                  maxLength={16}
-                  placeholder="Random (e.g. LEY-94K)"
-                  value={setup.seed ?? ''}
-                  onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
-                />
-                {setup.seed && (
-                  <button
-                    type="button"
-                    className="sv-seed-clear"
-                    onClick={() => setSetup({ ...setup, seed: undefined })}
-                    title="Clear custom seed"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-              <div className="sv-launch-meta">
-                <span>
-                  {save.record.runs > 0
-                    ? `Best ${fmtTime(save.record.bestTime)} · ${save.record.wins}/${save.record.runs} wins`
-                    : 'Act I · The Prison (10:00)'}
-                </span>
+            <div className="sv-launch-dock sv-launch-dock-compact">
+              <div className="sv-launch-top-row">
+                <div className="sv-seed-row">
+                  <label className="sv-seed-label" htmlFor="sv-seed-input">SEED</label>
+                  <input
+                    id="sv-seed-input"
+                    className="sv-seed-input"
+                    type="text"
+                    maxLength={16}
+                    placeholder="Random (e.g. LEY-94K)"
+                    value={setup.seed ?? ''}
+                    onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+                  />
+                  {setup.seed && (
+                    <button
+                      type="button"
+                      className="sv-seed-clear"
+                      onClick={() => setSetup({ ...setup, seed: undefined })}
+                      title="Clear custom seed"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
                 <button
                   className="sv-token-btn"
                   disabled={save.gold < SHOP.rerollTokenCost || save.rerollTokens >= SHOP.maxRerollTokens}
@@ -411,7 +390,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                   <CurrencyIcon kind="rerollTokens" size={14} />
                   <span>
                     {save.rerollTokens >= SHOP.maxRerollTokens
-                      ? `Rerolls Max (${save.rerollTokens}/${SHOP.maxRerollTokens})`
+                      ? `Max (${save.rerollTokens}/${SHOP.maxRerollTokens})`
                       : `+1 Reroll · ${SHOP.rerollTokenCost}g`}
                   </span>
                 </button>
@@ -424,9 +403,28 @@ export const CampfireHub: React.FC<HubProps> = ({
                   onStart(setup);
                 }}
               >
-                Begin Run
+                <span className="sv-launch-title">Begin Run</span>
+                <span className="sv-launch-sub">
+                  {save.record.runs > 0
+                    ? `Best: ${fmtTime(save.record.bestTime)} · ${save.record.wins}/${save.record.runs} Wins`
+                    : 'Act I · The Prison (10:00)'}
+                </span>
               </button>
             </div>
+
+            {showGuide && (
+              <div className="sv-guide-modal" onClick={() => setShowGuide(false)}>
+                <div className="sv-guide-box" onClick={(e) => e.stopPropagation()}>
+                  <div className="sv-guide-title">How to Survive</div>
+                  <p>
+                    Drag anywhere (or WASD) to steer. Your drafted abilities auto-cast on cooldown. Collect Essence gems to level up, defeat Elites for Gear Chests, and vanquish the Warden at 10:00.
+                  </p>
+                  <button type="button" className="sv-btn sv-btn-primary" onClick={() => setShowGuide(false)}>
+                    Got It
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

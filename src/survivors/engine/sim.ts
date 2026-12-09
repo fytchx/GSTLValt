@@ -1257,9 +1257,15 @@ export class SurvivorsSim {
       this.stats.time = this.time;
     } else {
       this.gainResource('hurt');
+      if (this.shieldWallTime > 0) {
+        this.sfxQueue.push('clang');
+        this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 44 });
+      }
       const oh = this.spec?.passiveHooks.onHurt;
       if (oh && this.hurtProcCd <= 0 && !this.inProc) {
         this.hurtProcCd = oh.icd;
+        this.sfxQueue.push('clang');
+        this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 52 });
         this.castProxy(oh.abilityId, oh.scale);
       }
     }
@@ -1661,6 +1667,7 @@ export class SurvivorsSim {
 
     if (m.id === 'protectionBulwark') {
       this.shieldWallTime = m.duration;
+      this.sfxQueue.push('clang');
       this.rebuildGrid();
       const hits = this.queryCopy(this.px, this.py, m.width);
       for (const e of hits) {

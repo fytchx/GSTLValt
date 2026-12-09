@@ -18,7 +18,7 @@ import { buzz, getSettings, onSettings, QUALITY_DPR, stickVector } from '../sett
 import { SettingsModal } from './SettingsModal';
 import { DEV_MENU, RunDevMenu } from './DevMenu';
 import { useSettings } from './useSettings';
-import { iconFor } from './icons';
+import { iconFor, isMedallionIcon } from './icons';
 import { CurrencyIcon, HeaderPlaque, OrnatePanel, UiGlyph } from './OrnateUI';
 
 function fmtTime(t: number): string {
@@ -71,6 +71,7 @@ export const SurvivorsHUD: React.FC<{
   const waveRef = useRef<HTMLSpanElement>(null);
   const killsRef = useRef<HTMLSpanElement>(null);
   const chargeFill = useRef<HTMLDivElement>(null);
+  const chargeBtn = useRef<HTMLButtonElement>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const fpsRef = useRef<HTMLSpanElement>(null);
   const stickBase = useRef<HTMLDivElement>(null);
@@ -212,7 +213,10 @@ export const SurvivorsHUD: React.FC<{
         lastBurst = on;
       }
       const cdQ = Math.round((sim.dashCd / (sim.move.cooldown * sim.base.dashCdMul)) * 100);
-      if (cdQ !== lastCd && chargeFill.current) chargeFill.current.style.height = `${cdQ}%`;
+      if (cdQ !== lastCd) {
+        if (chargeFill.current) chargeFill.current.style.height = `${cdQ}%`;
+        chargeBtn.current?.classList.toggle('sv-charge-ready', cdQ <= 0);
+      }
       lastCd = cdQ;
       hudT += dt;
       if (hudT > 0.2) {
@@ -517,9 +521,10 @@ export const SurvivorsHUD: React.FC<{
         ))}
       </div>
 
-      {/* Manual Charge / Blink button */}
+      {/* Manual Charge / Spec Ability button */}
       <button
-        className={`sv-charge${settings.leftHanded ? ' sv-left' : ''}${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
+        ref={chargeBtn}
+        className={`sv-charge sv-charge-ready${settings.leftHanded ? ' sv-left' : ''}${isMedallionIcon(sim.move.id) ? ' sv-charge-medallion' : ''}${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
         onPointerDown={(e) => {
           e.stopPropagation();
           sim.input.dash = true;
@@ -528,7 +533,9 @@ export const SurvivorsHUD: React.FC<{
         aria-label={sim.move.name}
         style={{ borderColor: sim.move.color, color: sim.move.color }}
       >
-        <img src="/assets/ui-gothic/skull-ring.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
+        {!isMedallionIcon(sim.move.id) && (
+          <img src="/assets/ui-gothic/skull-ring.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
+        )}
         <div ref={chargeFill} className="sv-charge-cd" />
         {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}
         <span>{sim.move.name.toUpperCase()}</span>

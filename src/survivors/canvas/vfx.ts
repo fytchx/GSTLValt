@@ -87,6 +87,45 @@ export class VfxPlayer {
     return clip.dur.length - 1;
   }
 
+  /** Draw a named clip at (x, y) by normalized progress [0..1] or looping time. Returns false if unavailable. */
+  drawClipAt(
+    ctx: CanvasRenderingContext2D,
+    clipName: string,
+    progressOrSec: number,
+    x: number,
+    y: number,
+    diameter: number,
+    opts?: { angle?: number; loop?: boolean; add?: boolean; alpha?: number; squashY?: number },
+  ): boolean {
+    if (!this.ready) return false;
+    const clip = VFX_CLIPS[clipName];
+    if (!clip || clip.f.length === 0) return false;
+    const loop = opts?.loop ?? false;
+    const k = loop
+      ? this.indexAt(clip, progressOrSec * 1000, true)
+      : Math.min(clip.f.length - 1, Math.max(0, Math.floor(progressOrSec * clip.f.length)));
+    const f = clip.f[k];
+    if (!f) return false;
+    const scale = diameter / clip.size;
+    const squashY = opts?.squashY ?? 1;
+    const smooth = ctx.imageSmoothingEnabled;
+    const prevComp = ctx.globalCompositeOperation;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.imageSmoothingEnabled = false;
+    if (opts?.add !== false) ctx.globalCompositeOperation = 'lighter';
+    if (opts?.alpha !== undefined) ctx.globalAlpha = prevAlpha * opts.alpha;
+    ctx.save();
+    ctx.translate(x, y);
+    if (opts?.angle) ctx.rotate(opts.angle);
+    if (squashY !== 1) ctx.scale(1, squashY);
+    ctx.drawImage(this.img, f[0], f[1], f[2], f[3], f[4] * scale, f[5] * scale, f[2] * scale, f[3] * scale);
+    ctx.restore();
+    ctx.globalCompositeOperation = prevComp;
+    ctx.globalAlpha = prevAlpha;
+    ctx.imageSmoothingEnabled = smooth;
+    return true;
+  }
+
   /** Draw (and advance) every playing clip. World transform must be set. */
   draw(ctx: CanvasRenderingContext2D, dtMs: number): void {
     if (!this.ready) return;

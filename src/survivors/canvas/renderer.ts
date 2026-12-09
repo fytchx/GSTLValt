@@ -444,7 +444,7 @@ export class SurvivorsRenderer {
     const top = cy - 60;
     const bottom = cy + viewH + 60;
 
-    // telegraphs (under everything)
+    // telegraphs (under everything) — PVFX Foundry lit telegraphs with crisp fallback
     for (const f of sim.fx) {
       if (f.kind !== 'slam' && f.kind !== 'ringSlam' && f.kind !== 'line') continue;
       const p = 1 - f.life / f.maxLife;
@@ -454,93 +454,97 @@ export class SurvivorsRenderer {
         const dy = f.y2 - f.y;
         const len = Math.hypot(dx, dy) || 1;
         const ang = Math.atan2(dy, dx);
-        const w = f.radius * 2;
-        ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.rotate(ang);
-        ctx.globalAlpha = 0.22 + 0.28 * p;
-        ctx.fillStyle = col;
-        ctx.fillRect(0, -f.radius, len, w);
-        ctx.globalAlpha = 0.95;
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = '#000';
-        ctx.strokeRect(0, -f.radius, len, w);
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = col;
-        ctx.strokeRect(0, -f.radius, len, w);
-        // advancing charge bar along the lane
-        ctx.globalAlpha = 0.45;
-        ctx.fillStyle = '#fff1d6';
-        ctx.fillRect(0, -f.radius * 0.45, len * p, f.radius * 0.9);
-        ctx.restore();
-        ctx.globalAlpha = 1;
+        const seg = Math.max(44, f.radius * 2.4);
+        const steps = Math.max(1, Math.ceil(len / seg));
+        let drew = false;
+        if (this.vfx.ready) {
+          for (let s = 0; s < steps; s++) {
+            const dist = ((s + 0.5) / steps) * len;
+            const lx = f.x + Math.cos(ang) * dist;
+            const ly = f.y + Math.sin(ang) * dist;
+            drew = this.vfx.drawClipAt(ctx, 'telegraphs/aoe-line-warn', p, lx, ly, seg * 1.05, {
+              angle: ang,
+              loop: false,
+              add: true,
+              alpha: 0.72 + 0.28 * p,
+            }) || drew;
+          }
+        }
+        if (!drew) {
+          const w = f.radius * 2;
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.rotate(ang);
+          ctx.globalAlpha = 0.24 + 0.26 * p;
+          ctx.fillStyle = col;
+          ctx.fillRect(0, -f.radius, len, w);
+          ctx.globalAlpha = 0.9;
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = col;
+          ctx.strokeRect(0, -f.radius, len, w);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
         continue;
       }
       if (f.kind === 'ringSlam') {
-        const inner = f.arc; // inner radius stored in arc
+        if (this.vfx.drawClipAt(ctx, 'telegraphs/aoe-ring-donut', p, f.x, f.y, f.radius * 2.15, { loop: false, add: true, alpha: 0.8 + 0.2 * p })) {
+          continue;
+        }
+        const inner = f.arc;
         const outer = f.radius;
-        ctx.globalAlpha = 0.2 + 0.28 * p;
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, outer, 0, Math.PI * 2);
-        ctx.arc(f.x, f.y, inner, 0, Math.PI * 2, true);
-        ctx.fill();
-        ctx.globalAlpha = 0.95;
-        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.25 + 0.25 * p;
         ctx.strokeStyle = col;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(f.x, f.y, outer, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, inner, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#fff1d6';
         ctx.beginPath();
         ctx.arc(f.x, f.y, inner + (outer - inner) * p, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
         continue;
       }
-      // slam: bright fill that strengthens as it lands, solid outer rim, growing inner ring
+      // slam: PVFX aoe-circle-warn
+      if (this.vfx.drawClipAt(ctx, 'telegraphs/aoe-circle-warn', p, f.x, f.y, f.radius * 2.15, { loop: false, add: true, alpha: 0.78 + 0.22 * p })) {
+        continue;
+      }
       ctx.globalAlpha = 0.22 + 0.28 * p;
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.95;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#000';
-      ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = col;
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#fff1d6';
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.radius * p, 0, Math.PI * 2);
-      ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
-    // ground zones (Pyre Trail, Hallowed Ground, Ley-Snare, Fissures)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    // ground zones (Pyre Trail, Hallowed Ground, Ley-Snare, Fissures) — PVFX lit rings
     for (const z of sim.zones) {
       if (z.x < left || z.x > right || z.y < top || z.y > bottom) continue;
       const lifeRatio = Math.max(0, z.life / z.maxLife);
+      const clip = z.kind === 'fissure' ? 'telegraphs/ground-crack-warn'
+        : z.kind === 'snare' ? 'arcane/magic-circle'
+        : z.kind === 'hallowed' ? 'holy/sanctuary'
+        : 'fire/flame-ring';
+      if (this.vfx.drawClipAt(ctx, clip, sim.time * 1.15, z.x, z.y, z.radius * 2.15, {
+        loop: true,
+        add: z.kind !== 'fissure',
+        alpha: Math.min(1, 0.45 + 0.45 * lifeRatio),
+        squashY: 0.78,
+      })) {
+        continue;
+      }
       const col = z.kind === 'fissure' ? '#e0622e'
         : z.kind === 'snare' ? '#9c7bff'
         : z.kind === 'hallowed' ? '#ffd873'
         : '#ff8a3d';
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.28 + 0.25 * lifeRatio;
       const gl = this.light.glow(col);
-      ctx.globalAlpha = (0.28 + 0.25 * lifeRatio);
       ctx.drawImage(gl, z.x - z.radius * 1.15, z.y - z.radius * 1.15, z.radius * 2.3, z.radius * 2.3);
-      ctx.globalAlpha = (0.35 + 0.35 * lifeRatio);
-      ctx.drawImage(this.light.ring(col), z.x - z.radius, z.y - z.radius * 0.72, z.radius * 2, z.radius * 1.44);
+      ctx.restore();
+      ctx.globalAlpha = 1;
     }
-    ctx.restore();
-    ctx.globalAlpha = 1;
 
     // gems
     for (const g of sim.gems) {
@@ -771,11 +775,7 @@ export class SurvivorsRenderer {
     }
     ctx.globalAlpha = 1;
     if (sim.shoutBuff > 0) {
-      ctx.strokeStyle = '#e0a040';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sim.px, sim.py, 20, 0, Math.PI * 2);
-      ctx.stroke();
+      this.vfx.drawClipAt(ctx, 'holy/shield-bubble', sim.time, sim.px, sim.py, 44, { loop: true, add: true, alpha: 0.5 });
     }
     // facing tick (weapon) — only for the placeholder sprites
     if (!pArt) {
@@ -1108,20 +1108,16 @@ export class SurvivorsRenderer {
       return true;
     }
     if (f.kind === 'nova' || f.kind === 'synergy' || f.kind === 'shout') {
-      // expanding soft ring on the ground (flattened for the 3/4 view) + a faint textured burst
+      const clip = f.kind === 'synergy' ? 'holy/holy-nova' : 'impacts/shockwave-ring';
+      if (this.vfx.drawClipAt(ctx, clip, t, f.x, f.y, f.radius * 2.1, { loop: false, add: true, alpha: Math.min(1, p * 1.25), squashY: 0.78 })) {
+        return true;
+      }
       const ease = 1 - (1 - t) * (1 - t);
       const d = f.radius * 2 * (0.35 + 0.65 * ease);
-      ctx.globalAlpha = Math.min(1, p * 1.4);
-      ctx.drawImage(this.light.ring(f.color), f.x - d / 2, f.y - d * 0.36, d, d * 0.72);
       const fr = fx.frames('nova')!;
       const r = fr[Math.min(fr.length - 1, (t * fr.length) | 0)];
-      ctx.globalAlpha = 0.28 * p;
+      ctx.globalAlpha = 0.45 * p;
       fx.draw(ctx, r, f.color, f.x, f.y, d * 0.9, d * 0.65, 0);
-      if (t < 0.35) {
-        ctx.globalAlpha = (0.35 - t) * 1.6;
-        const gl = this.light.glow(f.color);
-        ctx.drawImage(gl, f.x - f.radius * 0.5, f.y - f.radius * 0.5, f.radius, f.radius);
-      }
       return true;
     }
     return false;

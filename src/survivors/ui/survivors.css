@@ -2605,3 +2605,278 @@ input:focus-visible {
   border-color: #eb5757;
   color: #ff8a8a;
 }
+
+/* ==================== COMPACT PORTRAIT HERO HUB (NO SCROLL) ==================== */
+.sv-hub-view-hero {
+  padding: 6px 10px 8px !important;
+  gap: 6px !important;
+  min-height: 100%;
+  justify-content: space-between;
+}
+
+.sv-splash.sv-splash-compact {
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 6px 10px 8px !important;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sv-splash.sv-splash-compact::after {
+  background: linear-gradient(180deg, rgba(10, 8, 12, 0.35) 0%, rgba(10, 8, 12, 0.72) 55%, rgba(10, 8, 12, 0.92) 100%);
+}
+.sv-splash-crests {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+}
+.sv-splash-crests .sv-crests {
+  margin: 0 !important;
+  gap: 10px !important;
+}
+.sv-splash-crests .sv-crest {
+  padding: 2px 6px !important;
+}
+.sv-splash-crests .sv-crest img {
+  width: 34px !important;
+  height: 34px !important;
+}
+.sv-splash-crests .sv-crest span {
+  font-size: 9px !important;
+}
+
+.sv-splash-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+}
+.sv-splash-portrait {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  border: 1px solid rgba(224, 180, 92, 0.45);
+  background: radial-gradient(circle, rgba(28, 24, 34, 0.85) 0%, rgba(10, 8, 12, 0.95) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.sv-splash-compact .sv-splash-info {
+  position: static !important;
+  flex: 1;
+  min-width: 0;
+}
+.sv-splash-compact .sv-splash-info h2 {
+  font-size: 20px !important;
+  line-height: 1.05;
+}
+.sv-splash-compact .sv-splash-title {
+  font-size: 10px !important;
+  margin-top: 1px !important;
+}
+.sv-splash-compact .sv-splash-stats {
+  margin-top: 4px;
+  gap: 4px !important;
+}
+.sv-splash-compact .sv-splash-stats span {
+  padding: 2px 6px !important;
+  font-size: 10.5px !important;
+}
+.sv-splash-compact .sv-hero-flavor {
+  margin: 3px 0 0 !important;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+}
+.sv-splash-compact .sv-splash-arrow {
+  top: 46% !important;
+  width: 24px !important;
+  height: 36px !important;
+  font-size: 22px !important;
+}
+.sv-splash-compact .sv-splash-help {
+  width: 24px !important;
+  height: 24px !important;
+  font-size: 12px !important;
+  top: 6px !important;
+  right: 6px !important;
+}
+
+/* Compact Hero Card */
+.sv-hero-card-compact {
+  padding: 8px 10px !important;
+  gap: 6px !important;
+}
+.sv-hero-card-compact .sv-move-row {
+  gap: 8px !important;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.sv-hero-card-compact .sv-ability-icon {
+  width: 40px !important;
+  height: 40px !important;
+  flex-shrink: 0;
+}
+.sv-ability-icon.sv-medallion {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.sv-ability-icon.sv-medallion img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sv-hero-card-compact .sv-move-head {
+  font-size: 12.5px !important;
+}
+.sv-hero-card-compact .sv-move-meta {
+  font-size: 10.5px !important;
+}
+.sv-hero-card-compact .sv-move-desc {
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+}
+.sv-hero-card-compact .sv-pick-head {
+  margin-top: 0 !important;
+}
+.sv-hero-card-compact .sv-pick-label,
+.sv-hero-card-compact .sv-pick-count {
+  font-size: 11.5px !important;
+}
+.sv-hero-card-compact .sv-spec {
+  padding: 5px 4px !important;
+}
+.sv-hero-card-compact .sv-spec-name {
+  font-size: 11px !important;
+}
+.sv-hero-card-compact .sv-spec-asc {
+  font-size: 9.5px !important;
+}
+.sv-hero-card-compact .sv-spec-desc {
+  font-size: 10.5px !important;
+  line-height: 1.28 !important;
+  padding: 4px 6px !important;
+}
+.sv-hero-card-compact .sv-starter-tiles {
+  gap: 6px !important;
+  margin-top: 0 !important;
+}
+.sv-hero-card-compact .sv-stile {
+  padding: 4px 2px !important;
+  gap: 2px !important;
+}
+.sv-hero-card-compact .sv-stile-icon {
+  width: 40px !important;
+  height: 40px !important;
+}
+.sv-hero-card-compact .sv-stile-name {
+  font-size: 10.5px !important;
+}
+.sv-hero-card-compact .sv-stile-cd {
+  font-size: 9.5px !important;
+}
+.sv-hero-card-compact .sv-stile-desc {
+  font-size: 10.5px !important;
+  line-height: 1.25 !important;
+}
+.sv-hero-card-compact .sv-syn-preview {
+  font-size: 10.5px !important;
+  padding: 3px 6px !important;
+}
+
+/* Compact Launch Dock */
+.sv-launch-dock-compact {
+  padding: 0 !important;
+  gap: 6px !important;
+}
+.sv-launch-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sv-launch-top-row .sv-seed-row {
+  flex: 1;
+  min-width: 0;
+  margin: 0 !important;
+}
+.sv-launch-top-row .sv-token-btn {
+  flex-shrink: 0;
+  padding: 6px 8px !important;
+  font-size: 11px !important;
+  white-space: nowrap;
+}
+.sv-launch-dock-compact .sv-btn-launch {
+  padding: 7px 14px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.sv-launch-title {
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+.sv-launch-sub {
+  font-size: 10px;
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+/* How-to-Survive Modal */
+.sv-guide-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(6, 7, 10, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.sv-guide-modal .sv-guide-box {
+  max-width: 340px;
+  background: #171922;
+  border: 1px solid rgba(217, 153, 71, 0.55);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+}
+
+/* In-game Spec Medallion & Ready Glow */
+.sv-charge.sv-charge-medallion {
+  border: 0 !important;
+  background: radial-gradient(circle, rgba(20, 18, 24, 0.92) 60%, transparent 100%) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8) !important;
+  padding: 0 !important;
+}
+.sv-charge.sv-charge-medallion .sv-charge-icon {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.sv-charge.sv-charge-ready {
+  animation: svReadyPulse 2.1s ease-in-out infinite;
+}
+.sv-charge.sv-charge-medallion.sv-charge-ready {
+  filter: drop-shadow(0 0 7px currentColor);
+}
+@keyframes svReadyPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 214, 120, 0.35), 0 3px 10px rgba(0, 0, 0, 0.8); }
+  50% { box-shadow: 0 0 15px rgba(255, 214, 120, 0.72), 0 3px 10px rgba(0, 0, 0, 0.8); }
+}

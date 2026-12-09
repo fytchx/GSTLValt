@@ -2,7 +2,8 @@
 // that folder (or add it to scripts/art/cut_icons.py) and iconFor('<id>')
 // picks it up with no code change.
 //
-// Spell icons (abilities, synergies, movement) are 96 px full-bleed squares.
+// Spell icons (abilities, synergies, movement) are 96 px full-bleed squares
+// (or 96 px ornate circular medallions for spec movement/utility skills).
 // Small icons (stats, currencies, gear slots, menus) are 64 px symbols on a
 // transparent background.
 
@@ -49,16 +50,6 @@ const ALIAS: Record<string, string> = {
   slot_trinket: 'slot_relic',
   winged_boot: 'slot_boots',
   gear: 'chest',
-  // spec movement / utility
-  vindicationSprint: 'moveSpeed',
-  sentinelBarrier: 'ironAegis',
-  inquisitionBlind: 'blessedBanner',
-  pyromancyToggle: 'pyreTrail',
-  arcanistBlink: 'blink',
-  cryomancyIceBlock: 'frostNova',
-  armsCharge: 'charge',
-  furyEnrage: 'battleShout',
-  protectionBulwark: 'defense',
 };
 
 /** URL of the icon for an id (ability, stat, currency, slot, menu), or null to fall back to a glyph. */
@@ -76,3 +67,11 @@ const SPELL_IDS = new Set([
   'sanctifiedShield', 'martyrsVow', 'wrathOfTheSpire',
 ]);
 export const isSpellIcon = (id: string) => SPELL_IDS.has(id);
+
+/** True for circular ornate spec-ability medallions (rendered without a square box border). */
+const MEDALLION_IDS = new Set([
+  'vindicationSprint', 'sentinelBarrier', 'inquisitionBlind',
+  'pyromancyToggle', 'arcanistBlink', 'cryomancyIceBlock',
+  'armsCharge', 'furyEnrage', 'protectionBulwark',
+]);
+export const isMedallionIcon = (id: string) => MEDALLION_IDS.has(id);

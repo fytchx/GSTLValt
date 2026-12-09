@@ -29,6 +29,10 @@ EFFECTS = [
     'projectiles/ice-shard-flight', 'projectiles/ice-shard-impact', 'projectiles/bone-spear-flight',
     'projectiles/bone-spear-impact', 'shadow/soul-drain', 'arcane/rune-trap', 'movement/air-dash-burst',
     'arcane/blink-out', 'arcane/teleport-in', 'explosions/holy-explosion', 'shadow/blood-nova',
+    'telegraphs/aoe-circle-warn', 'telegraphs/aoe-line-warn', 'telegraphs/aoe-ring-donut',
+    'telegraphs/ground-crack-warn', 'holy/sanctuary', 'holy/shield-bubble',
+    'fire/flame-ring', 'arcane/magic-circle', 'ice/freeze-encase',
+    'impacts/crit-hit', 'shadow/necro-summon-circle',
 ]
 
 

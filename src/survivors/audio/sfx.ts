@@ -26,7 +26,8 @@ export type SfxKind =
   | 'nova'
   | 'arcane'
   | 'crate'
-  | 'power';
+  | 'power'
+  | 'clang';
 
 const MIN_INTERVAL_MS: Record<SfxKind, number> = {
   hit: 55,
@@ -49,6 +50,7 @@ const MIN_INTERVAL_MS: Record<SfxKind, number> = {
   arcane: 180,
   crate: 120,
   power: 300,
+  clang: 110,
 };
 
 let ctx: AudioContext | null = null;
@@ -101,6 +103,7 @@ const SAMPLE_MAP: Record<SfxKind, { files: string[]; gain: number; jitter: numbe
   arcane: { files: ['arcane'], gain: 0.3, jitter: 0.1 },
   crate: { files: ['crate'], gain: 0.5, jitter: 0.1 },
   power: { files: ['power'], gain: 0.5, jitter: 0 },
+  clang: { files: [], gain: 0.5, jitter: 0.08 },
 };
 const buffers = new Map<string, AudioBuffer>();
 let loading = false;
@@ -268,6 +271,12 @@ export function playSfx(kind: SfxKind): void {
       tone(ac, 'triangle', 523.25, 523.25, 0.12, v * 0.8, 0);
       tone(ac, 'triangle', 659.25, 659.25, 0.12, v * 0.85, 0.07);
       tone(ac, 'sine', 783.99, 783.99, 0.22, v * 0.95, 0.14);
+      break;
+    case 'clang':
+      // Metallic shield-clang + crisp steel resonance
+      tone(ac, 'triangle', 920, 640, 0.14, v * 0.95, 0);
+      tone(ac, 'sine', 1480, 1080, 0.18, v * 0.65, 0.005);
+      noiseBurst(ac, 'bandpass', 2400, 1200, 0.06, v * 0.55);
       break;
     case 'ui':
     case 'swing':
