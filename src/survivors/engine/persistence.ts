@@ -6,7 +6,7 @@ import { CLASSES, CLASS_UNLOCK_MILESTONES, type ClassId } from '../data/classes'
 import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
-import { TALENT_TREES, TIER_GATE, type TalentNode } from '../data/talentTrees';
+import { LEGACY_TALENT_COST, TALENT_TREES, nextRankCost, type TalentNode } from '../data/talentTrees';
 import { meetsLevel, type GearItem } from './lootAndCraft';
 import type { Equipped } from './statCalc';
 
@@ -131,7 +131,15 @@ export function migrate(raw: unknown): SaveData {
       s.equipped[c][slot] = typeof id === 'string' && ids.has(id) ? id : null;
     }
     const t = r.talents?.[c];
-    if (t && typeof t === 'object') s.talents[c] = { ...t };
+    if (t && typeof t === 'object') {
+      // v1/v2 trees are gone: refund their Talent Essence as Ley Gems, keep v3 ids
+      const valid = new Set(TALENT_TREES[c].map((n) => n.id));
+      for (const [id, rank] of Object.entries(t)) {
+        if (typeof rank !== 'number' || rank <= 0) continue;
+        if (valid.has(id) && (r.version ?? 0) >= 3) s.talents[c][id] = Math.min(rank, TALENT_TREES[c].find((n) => n.id === id)!.maxRank);
+        else if (LEGACY_TALENT_COST[id]) s.leyGems += LEGACY_TALENT_COST[id] * rank;
+      }
+    }
     s.classXp[c] = num(r.classXp?.[c], 0);
     const ua = r.unlockedAbilities?.[c];
     if (Array.isArray(ua) && ua.length) {
@@ -321,18 +329,33 @@ export function itemId(save: SaveData): string {
 
 // ---- Skill Tree rules
 
-export function pointsSpent(ranks: Record<string, number>, classId: ClassId, belowTier: number): number {
-  let n = 0;
-  for (const node of TALENT_TREES[classId]) if (node.tier < belowTier) n += ranks[node.id] ?? 0;
-  return n;
-}
-
-/** Can this node take another rank right now? */
+/** Can this node take another rank right now (Gold + Ley Gems)? */
 export function canRankUp(save: SaveData, classId: ClassId, node: TalentNode): boolean {
-  const ranks = save.talents[classId];
-  const r = ranks[node.id] ?? 0;
-  if (r >= node.maxRank) return false;
-  if (save.leyGems < node.cost) return false;
-  return pointsSpent(ranks, classId, node.tier) >= TIER_GATE[node.tier];
+  const c = nextRankCost(node, save.talents[classId]?.[node.id] ?? 0);
+  return !!c && save.gold >= c.gold && save.leyGems >= c.leyGems;
 }
 
+/** Buy one rank. Returns false when it can't. */
+export function rankUpTalent(save: SaveData, classId: ClassId, node: TalentNode): boolean {
+  const r = save.talents[classId]?.[node.id] ?? 0;
+  const c = nextRankCost(node, r);
+  if (!c || save.gold < c.gold || save.leyGems < c.leyGems) return false;
+  save.gold -= c.gold;
+  save.leyGems -= c.leyGems;
+  save.talents[classId][node.id] = r + 1;
+  syncProgressionUnlocks(save);
+  return true;
+}
+
+/** Full refund of a class tree (everything spent comes back). */
+export function refundTalents(save: SaveData, classId: ClassId): void {
+  for (const n of TALENT_TREES[classId]) {
+    const r = Math.min(n.maxRank, save.talents[classId]?.[n.id] ?? 0);
+    for (let i = 0; i < r; i++) {
+      save.gold += n.costs[i].gold;
+      save.leyGems += n.costs[i].leyGems;
+    }
+  }
+  save.talents[classId] = {};
+  syncProgressionUnlocks(save);
+}

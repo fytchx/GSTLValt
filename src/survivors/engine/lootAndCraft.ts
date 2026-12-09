@@ -113,22 +113,59 @@ export function enhance(item: GearItem, wallet: Wallet): Wallet | null {
 }
 
 
-/** Reforge is infinite but costs Ley Gems only (DECISIONS 12-09). */
-export const REFORGE_COST = { leyGems: 1 };
+// ---- Forge (SAVE_VERSION 3): five actions on the selected item.
 
-/** Reroll one stat line on an item into a distinct stat from its rarity pool. Returns Embers left, or null. */
-export function reforgeStat(item: GearItem, statIndex: number, leyGems: number, rand: Rng): number | null {
+/** Reroll Value: Gold by rarity (common..legendary). */
+export const REROLL_VALUE_COST: Record<Rarity, number> = { common: 35, uncommon: 60, rare: 100, epic: 160, legendary: 240 };
+/** Reroll Affix: swap a line for a different unused stat. */
+export const REROLL_AFFIX_COST = { gold: 60, scrap: 15 };
+/** Reroll Enchant: Legendary only, a different enhancer of the same class. */
+export const REROLL_ENCHANT_COST = { leyGems: 2 };
+
+function statPool(rarity: Rarity): GearStat[] {
+  return [...CORE_STATS, ...(RARITIES.indexOf(rarity) >= 2 ? SECONDARY_STATS : [])];
+}
+
+/** Possible roll range of a stat line on this item (before enhancement). */
+export function statRange(item: GearItem, statIndex: number): { min: number; max: number } | null {
+  const line = item.stats[statIndex];
+  if (!line) return null;
+  const d = GEAR_STATS[line.stat];
+  const p = RARITY[item.rarity].power;
+  return { min: roundStat(line.stat, d.min * p), max: roundStat(line.stat, d.max * p) };
+}
+
+/** Re-roll one line's number within its range. Returns Gold left, or null. */
+export function rerollValue(item: GearItem, statIndex: number, gold: number, rand: Rng): number | null {
+  const line = item.stats[statIndex];
+  const cost = REROLL_VALUE_COST[item.rarity];
+  if (!line || gold < cost) return null;
+  const d = GEAR_STATS[line.stat];
+  line.value = roundStat(line.stat, (d.min + rand() * (d.max - d.min)) * RARITY[item.rarity].power);
+  return gold - cost;
+}
+
+/** Swap one line for a different unused stat from the rarity's pool. Returns the wallet left, or null. */
+export function rerollAffix(item: GearItem, statIndex: number, wallet: Wallet, rand: Rng): Wallet | null {
   if (statIndex < 0 || statIndex >= item.stats.length) return null;
-  if (leyGems < REFORGE_COST.leyGems) return null;
-  const pool: GearStat[] = [...CORE_STATS, ...(RARITIES.indexOf(item.rarity) >= 2 ? SECONDARY_STATS : [])];
+  if (wallet.gold < REROLL_AFFIX_COST.gold || wallet.scrap < REROLL_AFFIX_COST.scrap) return null;
   const used = new Set(item.stats.map((x) => x.stat));
-  const candidates = pool.filter((st) => !used.has(st));
+  const candidates = statPool(item.rarity).filter((st) => !used.has(st));
   if (candidates.length === 0) return null;
   const stat = pick(candidates, rand);
   const d = GEAR_STATS[stat];
-  const rd = RARITY[item.rarity];
-  item.stats[statIndex] = { stat, value: roundStat(stat, (d.min + rand() * (d.max - d.min)) * rd.power) };
-  return leyGems - REFORGE_COST.leyGems;
+  item.stats[statIndex] = { stat, value: roundStat(stat, (d.min + rand() * (d.max - d.min)) * RARITY[item.rarity].power) };
+  return { gold: wallet.gold - REROLL_AFFIX_COST.gold, scrap: wallet.scrap - REROLL_AFFIX_COST.scrap };
+}
+
+/** Legendary only: roll a different enhancer for the same class. Returns Ley Gems left, or null. */
+export function rerollEnchant(item: GearItem, leyGems: number, rand: Rng): number | null {
+  if (item.rarity !== 'legendary' || !item.enhancer || leyGems < REROLL_ENCHANT_COST.leyGems) return null;
+  const cur = ENHANCERS[item.enhancer];
+  const options = Object.values(ENHANCERS).filter((e) => e.id !== item.enhancer && (!cur || e.classId === cur.classId));
+  if (options.length === 0) return null;
+  item.enhancer = pick(options, rand).id;
+  return leyGems - REROLL_ENCHANT_COST.leyGems;
 }
 
 export interface RunRewards {

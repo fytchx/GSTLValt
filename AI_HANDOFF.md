@@ -17,6 +17,13 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 **Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
 
+## Latest (2026-12-09 — Progression v3 phase 2, Hark)
+- Class tree (data/talentTrees.ts): 6 nodes per class, row 1 shared core (starter_slots max 2, vault_tempo), row 2 four class nodes; costs Gold + Ley Gems per rank (nextRankCost). persistence: rankUpTalent / refundTalents (full refund); v1/v2 ranks refund as Ley Gems on migrate (LEGACY_TALENT_COST). TalentsV2 redrawn (Vault Core / Class Path rows).
+- New StatBonus fields: physical/bleed/fire/frost/radiant damage (RunStats.tagDamage by ability tag), burnDuration (fire abilities' duration), chillSlow (chill duration), aoeRadius (aoe-tagged radius), killHeal, healingReceived, regenPct. All 1x at zero, so parity holds.
+- Forge (ArmoryOverlay forge mode): per line Reroll Value (REROLL_VALUE_COST by rarity, roll bar) and Reroll Affix (60 Gold + 15 Scrap); Legendary Reroll Enchant (2 Ley Gems); Enhance; Salvage shows Scrap/Gems.
+- Campfire: class card (Lv, XP bar, per-class records, 8 computed stats, loadout strip with locks). No gear on the Campfire; the loadout sheet is Starters / Manual / Spec / Seed.
+- NEXT: phase 3 = spec section 8.
+
 ## Latest (2026-12-09 — Progression v3 phase 1, Hark)
 - SAVE_VERSION 3 (persistence.ts migrate: leyEmbers + talentEssence -> leyGems, requiredLevel backfilled, classRecords).
 - data/altar.ts: xpForNextClassLevel / classXpProgress / classLevelForXp (Level 0 based). lootAndCraft.ts: descentScore, runLeyGems, RunSummary, salvageValue -> {scrap, leyGems}, meetsLevel. persistence.ts: classLevel, starterSlotsFor (1 + talents.starter_slots), syncProgressionUnlocks (CLASS_UNLOCK_MILESTONES in classes.ts), canEquip, recordClassRun.

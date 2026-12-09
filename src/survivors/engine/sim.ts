@@ -609,6 +609,12 @@ export class SurvivorsSim {
       if (e.rankBonus) rankBonus = true;
     }
     cooldown *= BALANCE_CONFIG.classScalars[this.cls.id].cooldownMul;
+    // class tree v3: per-tag damage, AoE size, burn duration (all 1x at zero, parity safe)
+    let tagBonus = 0;
+    for (const t of d.tags) tagBonus += this.base.tagDamage[t] ?? 0;
+    if (tagBonus) damage *= 1 + tagBonus;
+    if (this.base.aoeMul !== 1 && d.tags.includes('aoe')) radius *= this.base.aoeMul;
+    if (this.base.burnDurMul !== 1 && d.tags.includes('fire')) duration *= this.base.burnDurMul;
     if (d.id === 'heroicStrike' && this.synergies.has('sweepingStrikes')) cooldown *= 0.75;
     a.damage = damage;
     a.cooldown = cooldown;
@@ -1146,7 +1152,7 @@ export class SurvivorsSim {
   }
 
   private chillEnemy(e: Enemy, sec: number): void {
-    e.chill = Math.max(e.chill, this.potency(sec) * e.slowMul);
+    e.chill = Math.max(e.chill, this.potency(sec) * e.slowMul * this.base.chillMul);
   }
 
   private stunEnemy(e: Enemy, sec: number): void {
@@ -1181,8 +1187,8 @@ export class SurvivorsSim {
       this.killKind.push((e.eliteId && this.eliteDef(e)?.sprite) || e.kind);
     }
     this.stats.kills++;
-    const heal = this.spec?.passiveHooks.onKillHealPct;
-    if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal);
+    const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal;
+    if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
     if (e.kind === 'warden') {
       this.state = 'won';
       this.stats.time = this.time;
@@ -2310,7 +2316,7 @@ export class SurvivorsSim {
     this.rootTime = Math.max(0, this.rootTime - dt);
     this.enrageTime = Math.max(0, this.enrageTime - dt);
     this.shieldWallTime = Math.max(0, this.shieldWallTime - dt);
-    this.hp = Math.min(this.maxHp, this.hp + RUN.regenPerSecond * dt);
+    this.hp = Math.min(this.maxHp, this.hp + (RUN.regenPerSecond + this.maxHp * this.base.regenPct) * this.base.healMul * dt);
     if (this.pyroRush) {
       const drain = Math.max(4, this.maxHp * 0.035) * dt;
       this.hp -= drain;

@@ -1,8 +1,9 @@
-// Altar > Talents (UI v2): the whole 3-tier tree on one screen; tap a node for its popover.
+// Altar > Talents (UI v2, SAVE_VERSION 3): 6 nodes on one screen (shared core row +
+// four class nodes), Gold + Ley Gems per rank; tap a node for its popover.
 
 import React, { useState } from 'react';
-import { CLASSES, CLASS_ORDER, TALENT_TREES, TIER_GATE, type ClassId, type TalentNode } from '../data/index';
-import { canRankUp, pointsSpent, type SaveData } from '../engine/persistence';
+import { CLASSES, CLASS_ORDER, TALENT_TREES, nextRankCost, type ClassId, type TalentNode } from '../data/index';
+import { canRankUp, classLevel, type SaveData } from '../engine/persistence';
 import { iconFor } from './icons';
 import { HeroPortrait } from './OrnateUI';
 import { CURRENCY_ICONS } from './uiTheme';
@@ -52,16 +53,24 @@ export const TalentsV2: React.FC<{
   const nodes = TALENT_TREES[classId];
   const sel = nodes.find((n) => n.id === selId) ?? null;
   const totalSpent = Object.values(ranks).reduce((a, b) => a + b, 0);
-  const tierOpen = (tier: 1 | 2 | 3) => pointsSpent(ranks, classId, tier) >= TIER_GATE[tier];
-  const starter2 = (save.starterSlots[classId] ?? 1) >= 2;
-  const specs = (save.unlockedSpecs[classId] ?? []).length;
-  const moves = (save.unlockedMoves[classId] ?? []).length;
+  const slots = save.starterSlots[classId] ?? 1;
+  const nodeIcon = (n: TalentNode) => iconFor(`tal_${classId}_${n.id}`) ?? iconFor(n.icon);
+  const Cost: React.FC<{ n: TalentNode }> = ({ n }) => {
+    const c = nextRankCost(n, ranks[n.id] ?? 0);
+    if (!c) return <span className="v2-gold">Max</span>;
+    return (
+      <span className="v2-tcost">
+        <img src={CURRENCY_ICONS.gold.src} alt="" className="ui-px" /> {c.gold}
+        <img src={CURRENCY_ICONS.leyGems.src} alt="" className="ui-px" /> {c.leyGems}
+      </span>
+    );
+  };
 
   return (
     <div className="v2-altar">
       <HeroNameplate
         classId={classId}
-        sub={`${totalSpent} points invested`}
+        sub={`Lv ${classLevel(save, classId)} · ${totalSpent} ranks`}
         onSelectClass={(id) => {
           setSelId(null);
           setConfirmReset(false);
@@ -75,52 +84,45 @@ export const TalentsV2: React.FC<{
       />
       <V2Frame frame="frame_window_thin" className="v2-window">
         <div className="v2-prog">
-          <span className={starter2 ? 'ok' : ''}>{starter2 ? '✓' : '🔒'} 2nd starter · 2 pts</span>
-          <span className={specs >= 2 ? 'ok' : ''}>{specs >= 2 ? '✓' : '🔒'} Spec II · 3 pts</span>
-          <span className={moves >= 3 ? 'ok' : ''}>{moves >= 3 ? '✓' : '🔒'} Spec III · 6 pts</span>
+          <span className={slots >= 2 ? 'ok' : ''}>{slots >= 2 ? '✓' : '🔒'} 2nd starter</span>
+          <span className={slots >= 3 ? 'ok' : ''}>{slots >= 3 ? '✓' : '🔒'} 3rd starter</span>
         </div>
-        {([1, 2, 3] as const).map((tier) => {
-          const open = tierOpen(tier);
-          return (
-            <div key={tier} className="v2-tier">
-              <div className="v2-tier-lbl">
-                Tier {tier}
-                {!open && <em> · {pointsSpent(ranks, classId, tier)}/{TIER_GATE[tier]} pts</em>}
-              </div>
-              <div className="v2-tier-row">
-                {nodes
-                  .filter((n) => n.tier === tier)
-                  .map((n) => {
-                    const r = ranks[n.id] ?? 0;
-                    const maxed = r >= n.maxRank;
-                    const can = canRankUp(save, classId, n);
-                    const icon = iconFor(`tal_${classId}_${n.id}`);
-                    const rarity = maxed ? 'legendary' : open && (r > 0 || can) ? 'rare' : null;
-                    return (
-                      <button
-                        key={n.id}
-                        type="button"
-                        className={`v2-tnode${n.keystone ? ' key' : ''}${open ? '' : ' locked'}`}
-                        onClick={() => {
-                          setConfirmReset(false);
-                          setSelId(n.id);
-                        }}
-                      >
-                        <V2ItemSquare rarity={rarity} selected={n.id === selId} check={maxed}>
-                          {icon ? <img src={icon} alt="" /> : <span>{n.name[0]}</span>}
-                        </V2ItemSquare>
-                        <span className="v2-tnode-rank">
-                          {r}/{n.maxRank}
-                          {can && !maxed ? ' +' : ''}
-                        </span>
-                        <span className="v2-tnode-name">{n.name}</span>
-                      </button>
-                    );
-                  })}
-              </div>
+        {([1, 2] as const).map((tier) => (
+          <div key={tier} className="v2-tier">
+            <div className="v2-tier-lbl">{tier === 1 ? 'Vault Core' : `${CLASSES[classId].name} Path`}</div>
+            <div className="v2-tier-row">
+              {nodes
+                .filter((n) => n.tier === tier)
+                .map((n) => {
+                  const r = ranks[n.id] ?? 0;
+                  const maxed = r >= n.maxRank;
+                  const can = canRankUp(save, classId, n);
+                  const icon = nodeIcon(n);
+                  const rarity = maxed ? 'legendary' : r > 0 || can ? 'rare' : null;
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className="v2-tnode"
+                      onClick={() => {
+                        setConfirmReset(false);
+                        setSelId(n.id);
+                      }}
+                    >
+                      <V2ItemSquare rarity={rarity} selected={n.id === selId} check={maxed}>
+                        {icon ? <img src={icon} alt="" /> : <span>{n.name[0]}</span>}
+                      </V2ItemSquare>
+                      <span className="v2-tnode-rank">
+                        {r}/{n.maxRank}
+                        {can && !maxed ? ' +' : ''}
+                      </span>
+                      <span className="v2-tnode-name">{n.name}</span>
+                    </button>
+                  );
+                })}
             </div>
-          );
-        })}
+          </div>
+        ))}
         <div style={{ marginTop: 'auto', display: 'flex', gap: 6 }}>
           {!confirmReset ? (
             <V2Button tone="dark" size="wide" style={{ flex: 1 }} disabled={totalSpent === 0} onClick={() => setConfirmReset(true)}>
@@ -154,7 +156,7 @@ export const TalentsV2: React.FC<{
               <div>
                 <div className="v2-pop-name v2-gold">{sel.name}</div>
                 <div className="v2-pop-sub">
-                  Tier {sel.tier} · Rank {ranks[sel.id] ?? 0}/{sel.maxRank}
+                  {sel.tier === 1 ? 'Vault Core' : 'Class Path'} · Rank {ranks[sel.id] ?? 0}/{sel.maxRank}
                 </div>
               </div>
               <V2IconButton className="v2-pop-close" glyph="✕" aria-label="Close" onClick={() => setSelId(null)} />
@@ -164,8 +166,7 @@ export const TalentsV2: React.FC<{
               <div className="v2-gold" style={{ textAlign: 'center' }}>Mastered</div>
             ) : (
               <V2Button tone="gold" size="wide" disabled={!canRankUp(save, classId, sel)} onClick={() => onRank(sel)}>
-                {tierOpen(sel.tier) ? 'Learn' : `Tier ${sel.tier} locked`}
-                <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {sel.cost}
+                Learn <Cost n={sel} />
               </V2Button>
             )}
           </>

@@ -5,8 +5,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
 import { CLASSES, SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
-import { enhance, generateGear, reforgeStat, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canEquip, canRankUp, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { enhance, generateGear, rerollAffix, rerollEnchant, rerollValue, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
+import { canEquip, rankUpTalent, refundTalents, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -183,11 +183,28 @@ export const SurvivorsGame: React.FC = () => {
           s.scrap = w.scrap;
         }
       }),
-    reforge: (item, statIndex) =>
+    rerollValue: (item, statIndex) =>
       update((s) => {
         const it = s.inventory.find((i) => i.id === item.id);
         if (!it) return;
-        const left = reforgeStat(it, statIndex, s.leyGems, Math.random);
+        const left = rerollValue(it, statIndex, s.gold, Math.random);
+        if (left !== null) s.gold = left;
+      }),
+    rerollAffix: (item, statIndex) =>
+      update((s) => {
+        const it = s.inventory.find((i) => i.id === item.id);
+        if (!it) return;
+        const w = rerollAffix(it, statIndex, { gold: s.gold, scrap: s.scrap }, Math.random);
+        if (w) {
+          s.gold = w.gold;
+          s.scrap = w.scrap;
+        }
+      }),
+    rerollEnchant: (item) =>
+      update((s) => {
+        const it = s.inventory.find((i) => i.id === item.id);
+        if (!it) return;
+        const left = rerollEnchant(it, s.leyGems, Math.random);
         if (left !== null) s.leyGems = left;
       }),
     salvage: (item) =>
@@ -216,16 +233,12 @@ export const SurvivorsGame: React.FC = () => {
 
   const rankUp = (classId: ClassId, node: TalentNode) =>
     update((s) => {
-      if (!canRankUp(s, classId, node)) return;
-      s.leyGems -= node.cost;
-      s.talents[classId][node.id] = (s.talents[classId][node.id] ?? 0) + 1;
-      syncProgressionUnlocks(s);
+      rankUpTalent(s, classId, node);
     });
 
   const refund = (classId: ClassId) =>
     update((s) => {
-      for (const n of TALENT_TREES[classId]) s.leyGems += (s.talents[classId][n.id] ?? 0) * n.cost;
-      s.talents[classId] = {};
+      refundTalents(s, classId);
     });
 
   if (screen === 'run' && setup) {

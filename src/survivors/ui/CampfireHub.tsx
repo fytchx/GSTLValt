@@ -13,9 +13,10 @@ import {
   type GearStat,
   type TalentNode,
 } from '../data/index';
-import { unlockLevelFor } from '../data/classes';
+import { CLASS_UNLOCK_MILESTONES, unlockLevelFor } from '../data/classes';
+import { classXpProgress } from '../data/altar';
 import type { GearItem } from '../engine/lootAndCraft';
-import { equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
+import { canEquip, equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
 import {
   activeEnhancers,
   compareItemStats,
@@ -272,11 +273,12 @@ export const CampfireHub: React.FC<HubProps> = ({
   const leftover = cls.starters.find((id) => !activeStarters.includes(id));
 
   const effective = useMemo(() => {
-    const items = equippedItems(save, setup.classId);
-    const stats = computeRunStats(cls, gearBonus(items), talentBonus(setup.classId, save.talents[setup.classId]));
+    const items = equippedItems(save, setup.classId).map((i) => (i && canEquip(save, setup.classId, i) ? i : null));
+    const specBonus = cls.specs.find((sp) => sp.id === setup.specId)?.passiveHooks.statBonuses ?? {};
+    const stats = computeRunStats(cls, gearBonus(items), talentBonus(setup.classId, save.talents[setup.classId]), specBonus);
     const enhancers = activeEnhancers(items, setup.classId);
     return { stats, enhancers, items };
-  }, [save, setup.classId, cls]);
+  }, [save, setup.classId, setup.specId, cls]);
 
   // Quick-Swap data for selected gear slot
   const quickSwapData = useMemo(() => {
@@ -332,7 +334,24 @@ export const CampfireHub: React.FC<HubProps> = ({
     ...SUB_NAV_ITEMS.map((n) => ({ id: n.id as HubTab, label: n.label, icon: n.icon })),
   ];
 
-  const kitIcons = [...activeStarters, activeMoveId];
+  const xpProg = classXpProgress(save.classXp[setup.classId] ?? 0);
+  const rec = save.classRecords[setup.classId] ?? { runs: 0, wins: 0, bestTime: 0, bestScore: 0, bestEndlessTime: 0 };
+  const pctS = (v: number) => `${Math.round(v * 100)}%`;
+  const st = effective.stats;
+  const cardStats: [string, string, string][] = [
+    ['maxHp', 'HP', `${Math.round(st.maxHp)}`],
+    ['defense', 'Def', pctS(st.defense)],
+    ['attackSpeed', 'Atk Spd', pctS(st.attackSpeed)],
+    ['haste', 'Haste', pctS(st.haste)],
+    ['crit', 'Crit', pctS(st.crit)],
+    ['mastery', 'Mastery', pctS(st.mastery)],
+    ['moveSpeed', 'Move', pctS(st.speed / cls.speed - 1)],
+    ['multicast', 'Multi', pctS(st.multicast)],
+  ];
+  const nextMilestone = CLASS_UNLOCK_MILESTONES.find((m) => m.level > xpProg.level);
+  const nextUnlock = nextMilestone
+    ? `Lv ${nextMilestone.level}: ${nextMilestone.kind === 'spec' ? cls.specs[nextMilestone.index].name : MOVEMENT[cls.specs[nextMilestone.index].dashId as keyof typeof MOVEMENT]?.name ?? 'Manual ability'}`
+    : '';
 
   return (
     <div className={`sv-screen sv-hub v2-hub ${bgClass}`}>
@@ -373,33 +392,56 @@ export const CampfireHub: React.FC<HubProps> = ({
                 classId={setup.classId}
                 sub={spec ? `${spec.name} · ${cls.title}` : cls.title}
                 onSelectClass={pickClass}
-                right={
-                  <>
-                    <span><UiGlyph name="maxHp" size={11} /> <b>{Math.round(effective.stats.maxHp)}</b></span>
-                    <span><UiGlyph name="crit" size={11} /> <b>{Math.round(effective.stats.crit * 100)}%</b></span>
-                  </>
-                }
+                right={<span className="v2-lv">Lv {xpProg.level}</span>}
               />
-              <V2Frame frame="frame_list_row" className="v2-camp-kit">
-                {kitIcons.map((id) => {
-                  const img = iconFor(id);
-                  const a = ABILITIES[id];
-                  const m = MOVEMENT[id as keyof typeof MOVEMENT];
-                  return (
-                    <V2ItemSquare key={id} rarity={a ? 'rare' : 'epic'} title={a?.name ?? m?.name} onClick={() => setLockedIn(true)}>
-                      {img ? <img src={img} alt="" /> : <span style={{ color: a?.color }}>{a?.glyph ?? '?'}</span>}
-                    </V2ItemSquare>
-                  );
-                })}
-                <div className="v2-camp-kit-copy">
-                  <b style={{ color: move.color }}>{move.name}</b> · {moveInfo.kind}
-                  <br />
-                  {activeStarters.map((id) => ABILITIES[id].name).join(' + ')}
-                  {syn ? <span style={{ color: syn.color }}> · {syn.name}</span> : null}
+              <V2Frame frame="frame_list_row" className="v2-class-card">
+                <div className="v2-cc-xp" title={`${xpProg.current} / ${xpProg.needed} Class XP`}>
+                  <i style={{ width: `${Math.round(xpProg.pct * 100)}%` }} />
+                  <span>
+                    Lv {xpProg.level} · {xpProg.current}/{xpProg.needed} XP
+                  </span>
                 </div>
-                <V2Button tone="dark" onClick={() => setLockedIn(true)}>
-                  Loadout
-                </V2Button>
+                <div className="v2-cc-records">
+                  <span>Runs <b>{rec.runs}</b></span>
+                  <span>Wins <b>{rec.wins}</b></span>
+                  <span>Best <b>{fmtTime(rec.bestTime)}</b></span>
+                  <span>Score <b>{rec.bestScore.toLocaleString()}</b></span>
+                </div>
+                <div className="v2-cc-stats">
+                  {cardStats.map(([k, label, val]) => (
+                    <span key={label}>
+                      <UiGlyph name={k} size={11} /> {label} <b>{val}</b>
+                    </span>
+                  ))}
+                </div>
+                <div className="v2-cc-loadout" onClick={() => setLockedIn(true)}>
+                  {Array.from({ length: 3 }, (_, i) => {
+                    const id = activeStarters[i];
+                    const a = id ? ABILITIES[id] : undefined;
+                    const img = id ? iconFor(id) : undefined;
+                    const locked = i >= maxStarters;
+                    return (
+                      <V2ItemSquare key={'st' + i} rarity={a ? 'rare' : null} title={a?.name ?? (locked ? 'Vault Arsenal (Class Tree)' : 'Empty')}>
+                        {a ? img ? <img src={img} alt="" /> : <span style={{ color: a.color }}>{a.glyph}</span> : <span className="v2-lock">{locked ? '🔒' : '+'}</span>}
+                      </V2ItemSquare>
+                    );
+                  })}
+                  <span className="v2-cc-sep" />
+                  <V2ItemSquare rarity="epic" title={move.name}>
+                    {iconFor(activeMoveId) ? <img src={iconFor(activeMoveId) ?? undefined} alt="" /> : <span>{move.name[0]}</span>}
+                  </V2ItemSquare>
+                  <V2ItemSquare rarity={spec ? 'legendary' : null} title={spec?.name ?? (unlockedSpecs.length ? 'No spec' : 'Spec unlocks at Lv 10')}>
+                    {spec ? <span>{spec.name[0]}</span> : <span className="v2-lock">{unlockedSpecs.length ? '–' : '🔒'}</span>}
+                  </V2ItemSquare>
+                  <div className="v2-cc-loadout-copy">
+                    <b style={{ color: move.color }}>{move.name}</b>
+                    <br />
+                    {spec ? spec.name : nextUnlock ? `🔒 ${nextUnlock}` : 'No spec'}
+                  </div>
+                  <V2Button tone="dark" onClick={() => setLockedIn(true)}>
+                    Loadout
+                  </V2Button>
+                </div>
               </V2Frame>
               <button type="button" className="v2-start" disabled={!ready} onClick={() => setShowActModal(true)}>
                 <span className="v2-start-title">START</span>
@@ -460,32 +502,7 @@ export const CampfireHub: React.FC<HubProps> = ({
       </nav>
 
       <V2Sheet open={lockedIn} onClose={() => { setQuickSlot(null); setLockedIn(false); }} title={`Loadout · ${cls.name}`} className="v2-loadout">
-      {/* 8 Equipment Slots (Tap to Quick-Swap Top 3 Stash Items) */}
-      <div className="ui-drawer-gear-row">
-        {GEAR_SLOTS.map((slot, i) => {
-          const it = effective.items[i];
-          const active = quickSlot === slot;
-          return (
-            <UiSlot
-              key={slot}
-              frame={{ type: 'rarity', rarity: it?.rarity ?? null }}
-              size={36}
-              className={active ? 'ui-slot-active' : ''}
-              title={it ? `${it.name} (${SLOT_LABELS[slot]}) — Tap to Quick-Swap` : `Empty ${SLOT_LABELS[slot]} — Tap to Equip`}
-              onClick={() => setQuickSlot(active ? null : slot)}
-            >
-              {it ? (
-                <GearIcon slot={slot} seedKey={it.name} size={22} />
-              ) : (
-                <span className="ui-slot-empty-lbl">{SLOT_LABELS[slot][0]}</span>
-              )}
-            </UiSlot>
-          );
-        })}
-      </div>
-
-
-      {/* Decoupled Class / Movement Ability Selector */}
+      <div className="v2-sheet-lbl">Manual Class Ability · pick 1 (Lv 5 / 18 / 22)</div>
       <div className="ui-move-selector">
         <div className="ui-move-slots">
           {allClassMoves.map((mid) => {
@@ -517,7 +534,7 @@ export const CampfireHub: React.FC<HubProps> = ({
         </div>
       </div>
 
-      {/* Specializations (1st Unlocked, 2nd & 3rd Locked via Progression) */}
+      <div className="v2-sheet-lbl">Specialization · pick 1 (Lv 10 / 15 / 20)</div>
       <div className="sv-spec-row">
         {cls.specs.map((sp) => {
           const ok = unlockedSpecs.includes(sp.id);
@@ -540,7 +557,7 @@ export const CampfireHub: React.FC<HubProps> = ({
         })}
       </div>
 
-      {/* Starter Run Abilities (1 Base -> 2 Unlockable Slots) */}
+      <div className="v2-sheet-lbl">Starters · {maxStarters} slot{maxStarters > 1 ? 's' : ''}</div>
       <div className="ui-starter-row">
         {cls.starters.map((id) => {
           const a = ABILITIES[id];
@@ -564,21 +581,11 @@ export const CampfireHub: React.FC<HubProps> = ({
             </UiSlot>
           );
         })}
-        {maxStarters < 2 && (
-          <UiSlot
-            frame={{ type: 'square', state: 'grayDisabled' }}
-            size={44}
-            badge="lock"
-            disabled
-            title="2nd Starter Slot unlocks at 2 Talents or 2 Runs"
-          >
-            <span className="ui-slot-empty-lbl">+1</span>
-          </UiSlot>
-        )}
+
         <div className="ui-starter-summary">
           <div className="ui-starter-cap">
             Starter Slots: <b>{activeStarters.length}/{maxStarters}</b>
-            {maxStarters < 2 && <span className="ui-slot-unlock-hint"> · 2nd at 2 Talents/Runs</span>}
+            {maxStarters < 3 && <span className="ui-slot-unlock-hint"> · more via Vault Arsenal (Class Tree)</span>}
           </div>
           {(() => {
             const id = infoId && cls.starters.includes(infoId as never) ? infoId : activeStarters[activeStarters.length - 1];
@@ -596,7 +603,7 @@ export const CampfireHub: React.FC<HubProps> = ({
         </div>
       </div>
 
-      {/* Seed + Reroll Token */}
+      <div className="v2-sheet-lbl">Run Seed</div>
       <div className="ui-seed-reroll-row">
         <UiInput
           wrapClassName="ui-seed-field"

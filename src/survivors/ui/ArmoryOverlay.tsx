@@ -18,7 +18,16 @@ import {
   type GearSlot,
   type GearStat,
 } from '../data/index';
-import { enhanceCost, meetsLevel, REFORGE_COST, type GearItem } from '../engine/lootAndCraft';
+import {
+  enhanceCost,
+  meetsLevel,
+  REROLL_AFFIX_COST,
+  REROLL_ENCHANT_COST,
+  REROLL_VALUE_COST,
+  salvageValue,
+  statRange,
+  type GearItem,
+} from '../engine/lootAndCraft';
 import { classLevel, type SaveData } from '../engine/persistence';
 import { enhancedValue, estimateItemPower } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
@@ -33,7 +42,9 @@ export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
   unequip: (classId: ClassId, item: GearItem) => void;
   enhance: (item: GearItem) => void;
-  reforge?: (item: GearItem, statIndex: number) => void;
+  rerollValue: (item: GearItem, statIndex: number) => void;
+  rerollAffix: (item: GearItem, statIndex: number) => void;
+  rerollEnchant: (item: GearItem) => void;
   salvage: (item: GearItem) => void;
   buyCache: (classId: ClassId) => GearItem | null;
 }
@@ -233,25 +244,59 @@ export const ArmoryOverlay: React.FC<{
                 {sel.plus > 0 && ` +${sel.plus}`}
               </div>
               <div className="v2-forge-sub">
-                {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)} · Reforge {REFORGE_COST.leyGems} Ember a line
+                {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)}
               </div>
               <div className="v2-forge-lines">
-                {sel.stats.map((st, idx) => (
-                  <V2Frame key={st.stat + idx} frame="frame_list_row" className="v2-forge-line">
-                    <UiGlyph name={st.stat} size={14} />
-                    <span className="v2-sp">{fmtStat(st.stat, enhancedValue(st.value, sel.plus))}</span>
-                    {actions.reforge && (
+                {sel.stats.map((st, idx) => {
+                  const rg = statRange(sel, idx);
+                  const pct = rg && rg.max > rg.min ? Math.max(0, Math.min(1, (st.value - rg.min) / (rg.max - rg.min))) : 1;
+                  const vCost = REROLL_VALUE_COST[sel.rarity];
+                  const aOk = save.gold >= REROLL_AFFIX_COST.gold && save.scrap >= REROLL_AFFIX_COST.scrap;
+                  return (
+                    <V2Frame key={st.stat + idx} frame="frame_list_row" className="v2-forge-line">
+                      <UiGlyph name={st.stat} size={14} />
+                      <span className="v2-sp">
+                        {fmtStat(st.stat, enhancedValue(st.value, sel.plus))}
+                        {rg && (
+                          <span className="v2-rollbar" title={`${fmtStat(st.stat, rg.min)} to ${fmtStat(st.stat, rg.max)}`}>
+                            <i style={{ width: `${Math.round(pct * 100)}%` }} />
+                          </span>
+                        )}
+                      </span>
                       <V2Button
                         tone="dark"
-                        disabled={save.leyGems < REFORGE_COST.leyGems}
-                        title={`Reforge this line (${REFORGE_COST.leyGems} Ley Gem)`}
-                        onClick={() => actions.reforge!(sel, idx)}
+                        disabled={save.gold < vCost}
+                        title={`Reroll value (${vCost} Gold)`}
+                        onClick={() => actions.rerollValue(sel, idx)}
                       >
-                        ↻ <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {REFORGE_COST.leyGems}
+                        # <img src={CURRENCY_ICONS.gold.src} alt="" /> {vCost}
                       </V2Button>
-                    )}
+                      <V2Button
+                        tone="dark"
+                        disabled={!aOk}
+                        title={`Reroll affix (${REROLL_AFFIX_COST.gold} Gold + ${REROLL_AFFIX_COST.scrap} Scrap)`}
+                        onClick={() => actions.rerollAffix(sel, idx)}
+                      >
+                        ↻ <img src={CURRENCY_ICONS.scrap.src} alt="" /> {REROLL_AFFIX_COST.scrap}
+                      </V2Button>
+                    </V2Frame>
+                  );
+                })}
+                {sel.enhancer && ENHANCERS[sel.enhancer] && (
+                  <V2Frame frame="frame_list_row" className="v2-forge-line v2-forge-enchant">
+                    <span className="v2-sp">
+                      <b className="v2-gold">{ENHANCERS[sel.enhancer].name}</b> {ENHANCERS[sel.enhancer].description}
+                    </span>
+                    <V2Button
+                      tone="dark"
+                      disabled={save.leyGems < REROLL_ENCHANT_COST.leyGems}
+                      title={`Reroll enchant (${REROLL_ENCHANT_COST.leyGems} Ley Gems)`}
+                      onClick={() => actions.rerollEnchant(sel)}
+                    >
+                      ✦ <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {REROLL_ENCHANT_COST.leyGems}
+                    </V2Button>
                   </V2Frame>
-                ))}
+                )}
               </div>
               <div className="v2-forge-btns">
                 <V2Button tone="gold" size="wide" disabled={!canEnhance} onClick={() => actions.enhance(sel)}>
@@ -272,7 +317,8 @@ export const ArmoryOverlay: React.FC<{
                     setSelId(null);
                   }}
                 >
-                  Salvage
+                  Salvage +{salvageValue(sel).scrap}
+                  {salvageValue(sel).leyGems > 0 && <> <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {salvageValue(sel).leyGems}</>}
                 </V2Button>
               </div>
             </>

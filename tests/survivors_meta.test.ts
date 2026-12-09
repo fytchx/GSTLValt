@@ -13,9 +13,9 @@ import {
   TALENT_TREES,
   type GearStat,
 } from '../src/survivors/data/index';
-import { descentScore, enhance, enhanceCost, generateGear, REFORGE_COST, reforgeStat, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
+import { descentScore, enhance, enhanceCost, generateGear, REROLL_AFFIX_COST, REROLL_VALUE_COST, rerollAffix, rerollEnchant, rerollValue, statRange, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
 import { classLevelForXp, classXpProgress, xpForNextClassLevel } from '../src/survivors/data/altar';
-import { canEquip, canRankUp, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
+import { canEquip, canRankUp, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 
@@ -121,22 +121,21 @@ runTest('statCalc aggregates class base + gear (with +) + Skill Tree', () => {
   const g2 = { id: 'b', slot: 'armor' as const, rarity: 'rare' as const, name: 'y', plus: 0, stats: [{ stat: 'haste' as GearStat, value: 0.03 }, { stat: 'maxHp' as GearStat, value: 12 }, { stat: 'defense' as GearStat, value: 0.04 }] };
   const gb = gearBonus([g1, g2, null]);
   assert.ok(Math.abs((gb.haste ?? 0) - (0.05 * 1.2 + 0.03)) < 1e-9);
-  const tb = talentBonus('warrior', { might: 3, tempo: 2, keystone: 1, skin: 9 /* clamped to 3 */ });
-  assert.ok(Math.abs((tb.damage ?? 0) - 0.12) < 1e-9);
+  const tb = talentBonus('warrior', { vault_tempo: 2, juggernaut: 9 /* clamped to 3 */, bloodletting: 1 });
   assert.ok(Math.abs((tb.haste ?? 0) - 0.08) < 1e-9);
   assert.ok(Math.abs((tb.defense ?? 0) - 0.09) < 1e-9);
-  assert.equal(tb.rerolls, 1);
+  assert.equal(tb.maxHp, 105);
+  assert.ok(Math.abs((tb.physicalDamage ?? 0) - 0.06) < 1e-9);
   const rs = computeRunStats(CLASSES.warrior, gb, tb);
-  assert.equal(rs.maxHp, 240 + 12);
+  assert.equal(rs.maxHp, 240 + 12 + 105);
   assert.ok(Math.abs(rs.haste - (0.06 + 0.03 + 0.08)) < 1e-9);
   assert.ok(Math.abs(rs.defense - (0.18 + 0.04 + 0.09)) < 1e-9);
-  assert.ok(Math.abs(rs.crit - (0.08 + 0.024)) < 1e-9);
-  assert.ok(Math.abs(rs.synergyMul - 1.15) < 1e-9);
-  assert.equal(rs.rerolls, 1);
+  assert.ok(Math.abs(rs.crit - (0.08 + 0.024 + 0.03)) < 1e-9);
+  assert.ok(Math.abs(rs.tagDamage.physical - 0.06) < 1e-9);
   // the sim honours them
   const sim = new SurvivorsSim({ classId: 'warrior', bonuses: [gb, tb], rerollTokens: 2 });
-  assert.equal(sim.maxHp, 252);
-  assert.equal(sim.rerolls, 3);
+  assert.equal(sim.maxHp, 357);
+  assert.equal(sim.rerolls, 2);
 });
 
 runTest('Haste really shortens cooldowns in the sim', () => {
@@ -153,20 +152,29 @@ runTest('Haste really shortens cooldowns in the sim', () => {
   assert.ok(count(0.5) > count(0) * 1.3);
 });
 
-runTest('Skill Tree tier gates and costs', () => {
+runTest('v3 class tree: 6 nodes, Gold + Ley Gem costs, starter slots, full refund', () => {
   const s = newSave();
-  s.leyGems = 100;
-  const tree = TALENT_TREES.warrior;
-  const t2 = tree.find((n) => n.tier === 2)!;
-  const t1 = tree.find((n) => n.tier === 1)!;
-  assert.equal(canRankUp(s, 'warrior', t2), false, 'tier 2 locked at 0 points');
-  s.talents.warrior[t1.id] = 3;
-  assert.equal(canRankUp(s, 'warrior', t2), true);
-  assert.equal(canRankUp(s, 'warrior', t1), false, 'max rank');
-  for (const cls of ['warrior', 'mage'] as const) {
-    assert.equal(TALENT_TREES[cls].length, 9);
-    assert.equal(TALENT_TREES[cls].filter((n) => n.keystone).length, 1);
+  for (const cls of ['warrior', 'mage', 'paladin'] as const) {
+    assert.equal(TALENT_TREES[cls].length, 6);
+    assert.deepEqual(TALENT_TREES[cls].slice(0, 2).map((n) => n.id), ['starter_slots', 'vault_tempo']);
   }
+  const slotNode = TALENT_TREES.warrior[0];
+  assert.equal(canRankUp(s, 'warrior', slotNode), false);
+  s.gold = 1000;
+  s.leyGems = 10;
+  assert.ok(rankUpTalent(s, 'warrior', slotNode));
+  assert.equal(s.gold, 850);
+  assert.equal(s.leyGems, 8);
+  assert.equal(s.starterSlots.warrior, 2);
+  assert.ok(rankUpTalent(s, 'warrior', slotNode));
+  assert.equal(s.starterSlots.warrior, 3);
+  assert.equal(rankUpTalent(s, 'warrior', slotNode), false, 'max rank');
+  refundTalents(s, 'warrior');
+  assert.equal(s.gold, 1000);
+  assert.equal(s.leyGems, 10);
+  assert.equal(s.starterSlots.warrior, 1);
+  // legacy ranks refund as Ley Gems
+  assert.equal(migrate({ version: 2, talents: { warrior: { might: 3, keystone: 1 } } }).leyGems, 9);
 });
 
 runTest('enhancers: only the matching class activates; each does something', () => {
@@ -252,7 +260,7 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   const store = new MemStore();
   const s = newSave();
   s.gold = 321;
-  s.talents.mage.might = 2;
+  s.talents.mage.ley_echo = 2;
   const it = generateGear('g1', seeded(9), { slot: 'ring', rarity: 'epic' });
   s.inventory.push(it);
   s.equipped.mage.ring = 'g1';
@@ -260,7 +268,7 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   writeSave(s, store);
   const back = loadSave(store);
   assert.equal(back.gold, 321);
-  assert.equal(back.talents.mage.might, 2);
+  assert.equal(back.talents.mage.ley_echo, 2);
   assert.equal(equippedItems(back, 'mage')[GEAR_SLOTS.indexOf('ring')]?.id, 'g1');
   assert.equal(back.equipped.warrior.weapon, null);
   store.setItem(SAVE_KEY, '{not json');
@@ -336,14 +344,28 @@ runTest('chunk 8: progressive unlocks, Blood Altar offerings & hidden discoverie
   assert.ok(s.unlockedShared.includes('bloodLeech'));
 });
 
-runTest('chunk 8: Gear Reforge rerolls one stat line into a distinct stat', () => {
+runTest('v3 forge: reroll value, affix and enchant', () => {
   const item = generateGear('g1', () => 0.1, { rarity: 'rare', classId: 'warrior' });
   const before = item.stats[0].stat;
-  assert.equal(reforgeStat(item, 0, 0, () => 0.9), null); // no gems, no reforge
-  const w = reforgeStat(item, 0, REFORGE_COST.leyGems, () => 0.9);
-  assert.equal(w, 0);
+  // affix: Gold + Scrap, a distinct stat
+  assert.equal(rerollAffix(item, 0, { gold: 0, scrap: 0 }, () => 0.9), null);
+  const w = rerollAffix(item, 0, { gold: REROLL_AFFIX_COST.gold, scrap: REROLL_AFFIX_COST.scrap }, () => 0.9);
+  assert.deepEqual(w, { gold: 0, scrap: 0 });
   assert.notEqual(item.stats[0].stat, before);
   assert.equal(new Set(item.stats.map((x) => x.stat)).size, item.stats.length);
+  // value: Gold by rarity, stays inside the range
+  assert.equal(rerollValue(item, 0, REROLL_VALUE_COST.rare - 1, () => 0.5), null);
+  assert.equal(rerollValue(item, 0, REROLL_VALUE_COST.rare, () => 0.999), 0);
+  const rg = statRange(item, 0)!;
+  assert.ok(item.stats[0].value >= rg.min - 1e-9 && item.stats[0].value <= rg.max + 1e-9);
+  // enchant: Legendary only, different enhancer of the same class
+  assert.equal(rerollEnchant(item, 99, () => 0.5), null);
+  const leg = generateGear('L', () => 0.2, { rarity: 'legendary', classId: 'mage' });
+  const e0 = leg.enhancer;
+  assert.equal(rerollEnchant(leg, 1, () => 0.5), null);
+  const left = rerollEnchant(leg, 2, () => 0.5);
+  assert.equal(left, 0);
+  assert.notEqual(leg.enhancer, e0);
 });
 
 runTest('chunk 8: shared abilities cast and unlockedAbilities restricts draft pool', () => {

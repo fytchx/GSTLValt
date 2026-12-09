@@ -23,10 +23,31 @@ export interface StatBonus {
   dashRange: number; // percent: Blink distance / Charge stun width
   synergyDamage: number; // percent, applied on top of mastery
   rerolls: number; // free level-up rerolls per run
+  // --- class tree v3 (all percent fractions unless noted)
+  physicalDamage: number;
+  bleedDamage: number;
+  fireDamage: number;
+  frostDamage: number;
+  radiantDamage: number;
+  burnDuration: number;
+  chillSlow: number; // chill/freeze duration on enemies
+  aoeRadius: number;
+  killHeal: number; // fraction of max HP per kill
+  healingReceived: number;
+  regenPct: number; // fraction of max HP per second
 }
 
+/** Tag -> StatBonus key for the per-element damage nodes. */
+export const TAG_DAMAGE_KEYS: [string, keyof StatBonus][] = [
+  ['physical', 'physicalDamage'],
+  ['bleed', 'bleedDamage'],
+  ['fire', 'fireDamage'],
+  ['frost', 'frostDamage'],
+  ['radiant', 'radiantDamage'],
+];
+
 export function emptyBonus(): StatBonus {
-  return { haste: 0, attackSpeed: 0, multicast: 0, mastery: 0, crit: 0, defense: 0, maxHp: 0, moveSpeed: 0, pull: 0, damage: 0, dashCooldown: 0, dashRange: 0, synergyDamage: 0, rerolls: 0 };
+  return { haste: 0, attackSpeed: 0, multicast: 0, mastery: 0, crit: 0, defense: 0, maxHp: 0, moveSpeed: 0, pull: 0, damage: 0, dashCooldown: 0, dashRange: 0, synergyDamage: 0, rerolls: 0, physicalDamage: 0, bleedDamage: 0, fireDamage: 0, frostDamage: 0, radiantDamage: 0, burnDuration: 0, chillSlow: 0, aoeRadius: 0, killHeal: 0, healingReceived: 0, regenPct: 0 };
 }
 
 export function addBonus(a: StatBonus, b: Partial<StatBonus>): StatBonus {
@@ -51,6 +72,14 @@ export interface RunStats {
   dashRangeMul: number;
   synergyMul: number;
   rerolls: number;
+  /** Extra damage fraction per damage tag (physical, bleed, fire, frost, radiant). */
+  tagDamage: Record<string, number>;
+  burnDurMul: number;
+  chillMul: number;
+  aoeMul: number;
+  killHeal: number;
+  healMul: number;
+  regenPct: number;
 }
 
 export function computeRunStats(cls: ClassDef, ...bonuses: Partial<StatBonus>[]): RunStats {
@@ -71,6 +100,13 @@ export function computeRunStats(cls: ClassDef, ...bonuses: Partial<StatBonus>[])
     dashRangeMul: 1 + b.dashRange,
     synergyMul: 1 + b.synergyDamage,
     rerolls: b.rerolls,
+    tagDamage: Object.fromEntries(TAG_DAMAGE_KEYS.map(([t, k]) => [t, b[k]])),
+    burnDurMul: 1 + b.burnDuration,
+    chillMul: 1 + b.chillSlow,
+    aoeMul: 1 + b.aoeRadius,
+    killHeal: b.killHeal,
+    healMul: 1 + b.healingReceived,
+    regenPct: b.regenPct,
   };
 }
 
@@ -140,6 +176,17 @@ const STAT_WEIGHTS: Record<keyof StatBonus, number> = {
   dashCooldown: 120,
   dashRange: 80,
   rerolls: 25,
+  physicalDamage: 90,
+  bleedDamage: 90,
+  fireDamage: 90,
+  frostDamage: 90,
+  radiantDamage: 90,
+  burnDuration: 50,
+  chillSlow: 50,
+  aoeRadius: 100,
+  killHeal: 4000,
+  healingReceived: 60,
+  regenPct: 6000,
 };
 
 /** Centralized Item Power score weighting base stats, rarity, enhancement, and Legendary procs. */
