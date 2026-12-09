@@ -25,6 +25,8 @@ export interface Settings {
   vibration: boolean;
   sfx: boolean;
   sfxVolume: number;
+  music: boolean;
+  musicVolume: number;
   showFps: boolean;
   /** Pause when you switch apps or lock the phone. */
   autoPause: boolean;
@@ -43,7 +45,9 @@ export const DEFAULT_SETTINGS: Settings = {
   screenShake: true,
   vibration: true,
   sfx: true,
-  sfxVolume: 0.65,
+  sfxVolume: 0.55,
+  music: true,
+  musicVolume: 0.45,
   showFps: false,
   autoPause: true,
 };
@@ -76,6 +80,8 @@ function sanitize(s: Settings): Settings {
     quality: s.quality in QUALITY_DPR ? s.quality : DEFAULT_SETTINGS.quality,
     sfx: typeof s.sfx === 'boolean' ? s.sfx : DEFAULT_SETTINGS.sfx,
     sfxVolume: clamp(s.sfxVolume, 0, 1, DEFAULT_SETTINGS.sfxVolume),
+    music: typeof s.music === 'boolean' ? s.music : DEFAULT_SETTINGS.music,
+    musicVolume: clamp(s.musicVolume, 0, 1, DEFAULT_SETTINGS.musicVolume),
   };
 }
 

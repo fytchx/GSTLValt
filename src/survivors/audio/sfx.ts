@@ -19,7 +19,14 @@ export type SfxKind =
   | 'telegraph'
   | 'boss'
   | 'chest'
-  | 'ui';
+  | 'ui'
+  | 'swing'
+  | 'fire'
+  | 'boom'
+  | 'nova'
+  | 'arcane'
+  | 'crate'
+  | 'power';
 
 const MIN_INTERVAL_MS: Record<SfxKind, number> = {
   hit: 55,
@@ -35,6 +42,13 @@ const MIN_INTERVAL_MS: Record<SfxKind, number> = {
   boss: 400,
   chest: 200,
   ui: 60,
+  swing: 110,
+  fire: 140,
+  boom: 160,
+  nova: 220,
+  arcane: 180,
+  crate: 120,
+  power: 300,
 };
 
 let ctx: AudioContext | null = null;
@@ -67,19 +81,26 @@ const SAMPLE_URLS = import.meta.glob('./samples/*.mp3', { eager: true, query: '?
 >;
 /** Which sample files each sound picks from (random), its loudness, and its pitch jitter. */
 const SAMPLE_MAP: Record<SfxKind, { files: string[]; gain: number; jitter: number }> = {
-  hit: { files: ['hit1', 'hit2'], gain: 0.45, jitter: 0.12 },
-  crit: { files: ['crit'], gain: 0.6, jitter: 0.08 },
-  kill: { files: ['kill1', 'kill2', 'kill3'], gain: 0.5, jitter: 0.12 },
-  hurt: { files: ['hurt'], gain: 0.8, jitter: 0.06 },
-  xp: { files: ['xp'], gain: 0.22, jitter: 0.15 },
-  gold: { files: ['gold'], gain: 0.5, jitter: 0.08 },
-  dash: { files: ['dash1', 'dash2'], gain: 0.8, jitter: 0.06 },
-  levelUp: { files: ['levelUp'], gain: 0.75, jitter: 0 },
-  synergy: { files: ['synergy'], gain: 0.75, jitter: 0 },
-  telegraph: { files: ['telegraph'], gain: 0.6, jitter: 0.05 },
-  boss: { files: ['boss'], gain: 0.95, jitter: 0.04 },
-  chest: { files: ['chest'], gain: 0.7, jitter: 0.05 },
-  ui: { files: ['ui'], gain: 0.4, jitter: 0.05 },
+  hit: { files: ['hit1', 'hit2'], gain: 0.28, jitter: 0.12 },
+  crit: { files: ['crit'], gain: 0.4, jitter: 0.08 },
+  kill: { files: ['kill1', 'kill2', 'kill3'], gain: 0.32, jitter: 0.12 },
+  hurt: { files: ['hurt'], gain: 0.6, jitter: 0.06 },
+  xp: { files: ['xp'], gain: 0.14, jitter: 0.15 },
+  gold: { files: ['gold'], gain: 0.35, jitter: 0.08 },
+  dash: { files: ['dash1', 'dash2'], gain: 0.6, jitter: 0.06 },
+  levelUp: { files: ['levelUp'], gain: 0.55, jitter: 0 },
+  synergy: { files: ['synergy'], gain: 0.55, jitter: 0 },
+  telegraph: { files: ['telegraph'], gain: 0.4, jitter: 0.05 },
+  boss: { files: ['boss'], gain: 0.75, jitter: 0.04 },
+  chest: { files: ['chest'], gain: 0.5, jitter: 0.05 },
+  ui: { files: ['ui'], gain: 0.3, jitter: 0.05 },
+  swing: { files: ['swing1', 'swing2'], gain: 0.3, jitter: 0.1 },
+  fire: { files: ['fire'], gain: 0.45, jitter: 0.08 },
+  boom: { files: ['boom'], gain: 0.4, jitter: 0.1 },
+  nova: { files: ['nova'], gain: 0.4, jitter: 0.06 },
+  arcane: { files: ['arcane'], gain: 0.3, jitter: 0.1 },
+  crate: { files: ['crate'], gain: 0.5, jitter: 0.1 },
+  power: { files: ['power'], gain: 0.5, jitter: 0 },
 };
 const buffers = new Map<string, AudioBuffer>();
 let loading = false;
@@ -249,7 +270,11 @@ export function playSfx(kind: SfxKind): void {
       tone(ac, 'sine', 783.99, 783.99, 0.22, v * 0.95, 0.14);
       break;
     case 'ui':
+    case 'swing':
+    case 'crate':
       noiseBurst(ac, 'lowpass', 900, 300, 0.04, v * 0.5);
+      break;
+    default:
       break;
   }
 }

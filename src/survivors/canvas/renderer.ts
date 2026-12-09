@@ -4,6 +4,8 @@
 // few numbers.
 
 import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
+import { iconFor } from '../ui/icons';
+import { POWER_UPS } from '../data/crates';
 import { Lighting } from './lighting';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
@@ -32,6 +34,8 @@ const DRAW_ROOM_WALLS = false;
 export const FLOOR_LIGHTS: { x: number; y: number }[] = [];
 /** Index of the brazier in the props sheet (art/v2 props). */
 const BRAZIER_PROP = 8;
+/** The crate/cage prop: used for breakable crates, never baked into the floor. */
+const CRATE_PROP = 12;
 
 export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   const W = RUN.arenaW;
@@ -78,7 +82,8 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
     if (props.length) {
       const count = Math.round((W * H) / 52000);
       for (let i = 0; i < count; i++) {
-        const pi = Math.floor(r() * props.length);
+        let pi = Math.floor(r() * props.length);
+        if (pi === CRATE_PROP) pi = (pi + 1) % props.length;
         const p = props[pi];
         const px = 40 + r() * (W - 80 - p[2]);
         const py = 40 + r() * (H - 80 - p[3]);
@@ -562,6 +567,37 @@ export class SurvivorsRenderer {
       }
     }
 
+    // breakable crates (the cage/crate prop) + power-ups on the floor
+    {
+      const cr = art ? this.atlas.props[CRATE_PROP] : undefined;
+      for (const c of sim.crates) {
+        if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
+        ctx.drawImage(this.shadow, c.x - 13, c.y + 7, 26, 8);
+        if (cr && this.atlas.image) {
+          ctx.drawImage(this.atlas.image, cr[0], cr[1], cr[2], cr[3], Math.round(c.x - cr[2] / 2), Math.round(c.y + 11 - cr[3]), cr[2], cr[3]);
+        } else {
+          ctx.fillStyle = '#5a3e26';
+          ctx.fillRect(c.x - 10, c.y - 10, 20, 20);
+        }
+      }
+      for (const pu of sim.powerUps) {
+        if (pu.x < left || pu.x > right || pu.y < top || pu.y > bottom) continue;
+        if (pu.life < 3 && ((sim.time * 8) | 0) % 2 === 0) continue;
+        const def = POWER_UPS[pu.id];
+        const bob = Math.sin(sim.time * 3 + pu.x) * 2;
+        ctx.drawImage(this.shadow, pu.x - 8, pu.y + 6, 16, 5);
+        const img = this.puIcon(def.icon);
+        if (img) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(img, pu.x - 9, pu.y - 12 + bob, 18, 18);
+          ctx.imageSmoothingEnabled = false;
+        } else {
+          ctx.fillStyle = def.color;
+          ctx.fillRect(pu.x - 5, pu.y - 8 + bob, 10, 10);
+        }
+      }
+    }
+
     // Dark Trader NPC (hooded merchant with arcane aura + nameplate)
     if (sim.trader && sim.trader.alive) {
       const tr = sim.trader;
@@ -1032,6 +1068,23 @@ export class SurvivorsRenderer {
     }
     a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0, sheet);
     return true;
+  }
+
+  private puIcons = new Map<string, HTMLImageElement | null>();
+  private puIcon(id: string): HTMLImageElement | null {
+    if (this.puIcons.has(id)) {
+      const im = this.puIcons.get(id)!;
+      return im && im.complete && im.naturalWidth ? im : null;
+    }
+    const url = iconFor(id);
+    if (!url || typeof Image === 'undefined') {
+      this.puIcons.set(id, null);
+      return null;
+    }
+    const im = new Image();
+    im.src = url;
+    this.puIcons.set(id, im);
+    return null;
   }
 
   // corpse pool (death frames left on the floor for a moment)

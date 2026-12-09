@@ -3,6 +3,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { playSfx, unlockAudio } from '../audio/sfx';
+import { playMusic, refreshMusic } from '../audio/music';
 import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, reforgeStat, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
 import { canRankUp, checkAltarDiscoveries, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
@@ -34,6 +35,7 @@ export const SurvivorsGame: React.FC = () => {
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       unlockAudio();
+      refreshMusic();
       const t = e.target as HTMLElement | null;
       if (t?.closest('.sv-btn, .sv-card, .sv-nav-btn, .sv-class-tab, .sv-item')) playSfx('ui');
     };
@@ -43,6 +45,9 @@ export const SurvivorsGame: React.FC = () => {
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const saveRef = useRef(save);
   const [screen, setScreen] = useState<'title' | 'hub' | 'run'>('title');
+  useEffect(() => {
+    playMusic(screen === 'run' ? 'run' : 'menu');
+  }, [screen]);
   const [hubTab, setHubTab] = useState<HubTab>('hero');
   const [setup, setSetup] = useState<RunSetup | null>(null);
   const [runKey, setRunKey] = useState(0);

@@ -43,6 +43,7 @@ import {
   type EnemyKind,
   type MovementDef,
 } from '../data/index';
+import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 
 export const STEP = 1 / 60;
@@ -99,6 +100,22 @@ export interface Chest {
   x: number;
   y: number;
   mimic: boolean;
+  alive: boolean;
+}
+
+/** Breakable crate (data/crates.ts). */
+export interface Crate {
+  x: number;
+  y: number;
+  alive: boolean;
+}
+
+/** Power-up lying on the floor until grabbed. */
+export interface PowerUp {
+  x: number;
+  y: number;
+  id: PowerUpId;
+  life: number;
   alive: boolean;
 }
 
@@ -302,6 +319,13 @@ const RECYCLE_DIST = 820;
 const RECYCLE_DIST2 = RECYCLE_DIST * RECYCLE_DIST;
 const GOLD_CHANCE: Partial<Record<EnemyKind, number>> = { thrall: 0.12, stalker: 0.2, hexer: 0.45 };
 
+/** Sound played when an auto-cast fires, by ability kind (none for trails). */
+const CAST_SFX: Partial<Record<string, SfxKind>> = {
+  strike: 'swing', cone: 'swing', axe: 'swing', volley: 'swing',
+  fireball: 'fire', nova: 'nova', shout: 'nova', aegis: 'nova',
+  orb: 'arcane', chain: 'arcane', lance: 'arcane', leech: 'arcane', snare: 'arcane',
+};
+
 export class SurvivorsSim {
   /** Kills since the renderer last read them: (x, footY, flip) triples + kinds; the renderer clears both. */
   killPos: number[] = [];
@@ -390,6 +414,11 @@ export class SurvivorsSim {
   elitesAlive: Enemy[] = [];
   elitesKilled = 0;
   chests: Chest[] = [];
+  crates: Crate[] = [];
+  powerUps: PowerUp[] = [];
+  private crateTimer = CRATE_RULES.first;
+  /** Seconds of Fervor left (power-up). */
+  fervor = 0;
   /** Gear Chests picked up this run (opened at run end). */
   chestsFound = 0;
   /** Chunk 6: active Dark Trader NPC in the world. */
@@ -480,11 +509,11 @@ export class SurvivorsSim {
   }
 
   get haste(): number {
-    return this.base.haste + this.hasteBonus + (this.shoutBuff > 0 ? 0.25 : 0);
+    return this.base.haste + this.hasteBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
   }
 
   get attackSpeed(): number {
-    return this.base.attackSpeed + this.attackSpeedBonus + (this.shoutBuff > 0 ? 0.25 : 0);
+    return this.base.attackSpeed + this.attackSpeedBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
   }
 
   get multicast(): number {
@@ -732,6 +761,13 @@ export class SurvivorsSim {
     if (this.fx.length > 90) return;
     const f = this.fxPool.pop() ?? ({} as Fx);
     f.kind = kind; f.x = x; f.y = y; f.x2 = x2; f.y2 = y2; f.angle = angle; f.arc = arc; f.radius = radius; f.color = color; f.life = life; f.maxLife = life; f.alive = true;
+    // area attacks smash crates they cover (arcs/crescents count by distance only)
+    if (this.crates.length && kind !== 'slam' && kind !== 'ringSlam' && kind !== 'line' && kind !== 'dash') {
+      const rr = radius + CRATE_RULES.hitRadius;
+      for (const c of this.crates) {
+        if (c.alive && (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y) < rr * rr) this.smashCrate(c);
+      }
+    }
     this.fx.push(f);
   }
 
@@ -1392,6 +1428,102 @@ export class SurvivorsSim {
     this.banners.push({ text: 'DARK TRADER', sub: 'A hooded merchant awaits nearby', color: '#9c7bff' });
   }
 
+  private stepCrates(dt: number): void {
+    const R = CRATE_RULES;
+    if (this.fervor > 0) this.fervor = Math.max(0, this.fervor - dt);
+    // spawn
+    this.crateTimer -= dt;
+    if (this.crateTimer <= 0) {
+      this.crateTimer = R.every;
+      if (this.crates.length < R.maxAlive) {
+        const a = this.rand() * Math.PI * 2;
+        const d = R.spawnMin + this.rand() * (R.spawnMax - R.spawnMin);
+        this.crates.push({ x: this.px + Math.cos(a) * d, y: this.py + Math.sin(a) * d, alive: true });
+      }
+    }
+    // touch + friendly shots smash; far crates are dropped
+    let n = 0;
+    for (const c of this.crates) {
+      if (!c.alive) continue;
+      const dx = this.px - c.x;
+      const dy = this.py - c.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > R.despawn * R.despawn) continue;
+      if (d2 < R.touchRadius * R.touchRadius) {
+        this.smashCrate(c);
+        continue;
+      }
+      for (const sh of this.shots) {
+        if (!sh.alive || !sh.friendly) continue;
+        const sx = sh.x - c.x;
+        const sy = sh.y - c.y;
+        const hr = R.hitRadius + 6;
+        if (sx * sx + sy * sy < hr * hr) {
+          this.smashCrate(c);
+          break;
+        }
+      }
+      if (c.alive) this.crates[n++] = c;
+    }
+    this.crates.length = n;
+    // power-ups: grab or expire
+    let m = 0;
+    for (const p of this.powerUps) {
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      const dx = this.px - p.x;
+      const dy = this.py - p.y;
+      if (dx * dx + dy * dy < R.grabRadius * R.grabRadius) {
+        this.applyPowerUp(p.id, p.x, p.y);
+        continue;
+      }
+      this.powerUps[m++] = p;
+    }
+    this.powerUps.length = m;
+  }
+
+  private smashCrate(c: Crate): void {
+    if (!c.alive) return;
+    c.alive = false;
+    this.sfxQueue.push('crate');
+    const defs = Object.values(POWER_UPS);
+    let total = 0;
+    for (const d of defs) total += d.weight;
+    let r = this.rand() * total;
+    let pick = defs[0];
+    for (const d of defs) {
+      r -= d.weight;
+      if (r <= 0) {
+        pick = d;
+        break;
+      }
+    }
+    this.powerUps.push({ x: c.x, y: c.y, id: pick.id, life: CRATE_RULES.pickupLife, alive: true });
+  }
+
+  /** Apply a power-up (also used by tests / dev menu). */
+  applyPowerUp(id: PowerUpId, x = this.px, y = this.py): void {
+    const R = CRATE_RULES;
+    const def = POWER_UPS[id];
+    this.sfxQueue.push('power');
+    if (id === 'heal') this.hp = Math.min(this.maxHp, this.hp + this.maxHp * R.heal);
+    else if (id === 'lure') {
+      for (const g of this.gems) if (g.alive) g.pulled = true;
+    }
+    else if (id === 'fervor') this.fervor = R.fervorSec;
+    else if (id === 'gold') this.goldFound += Math.round(R.goldMin + this.rand() * (R.goldMax - R.goldMin));
+    else if (id === 'wrath') {
+      const dmg = R.wrathBase + R.wrathPerMin * (this.time / 60);
+      for (const e of this.queryCopy(this.px, this.py, R.wrathRadius)) {
+        this.stunEnemy(e, 0.8);
+        this.hurtEnemy(e, dmg, true, false, false);
+      }
+      this.pushFx('nova', this.px, this.py, 0, 0, R.wrathRadius * 0.6, def.color, 0.5);
+    }
+    this.pushFx('nova', x, y, 0, 0, 40, def.color, 0.3);
+    this.banners.push({ text: def.name.toUpperCase(), sub: def.text, color: def.color });
+  }
+
   private stepChests(): void {
     const r = ELITE_RULES.chestGrabRadius;
     let n = 0;
@@ -1610,6 +1742,8 @@ export class SurvivorsSim {
         if (this.cast(a)) {
           a.cd = a.cooldown;
           this.castFlash = 0.18;
+          const snd = CAST_SFX[a.def.kind];
+          if (snd) this.sfxQueue.push(snd);
           // Multi-Cast: chance to fire a bonus cast immediately
           if (a.def.kind !== 'trail' && this.multicast > 0 && this.rand() < this.multicast) {
             this.cast(a);
@@ -1630,6 +1764,7 @@ export class SurvivorsSim {
     this.stepZones(dt);
     this.stepGems(dt);
     this.stepChests();
+    this.stepCrates(dt);
     this.stepTrader();
     this.flushBlasts();
 
@@ -1978,6 +2113,7 @@ export class SurvivorsSim {
       this.hurtEnemy(e, dmg, synergy);
     }
     this.pushFx('nova', x, y, 0, 0, r, color, 0.25);
+    this.sfxQueue.push('boom');
   }
 
   private stepShots(dt: number): void {

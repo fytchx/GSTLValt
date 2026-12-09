@@ -321,6 +321,21 @@ runTest('chunk 7: Warden rotates Slam+Shockwave, Chain-Pull, and Barrage+Summons
   assert.ok(sim.enemies.length >= enemiesBefore + 3);
 });
 
+runTest('crates spawn, smash on touch and drop a power-up that applies', () => {
+  const sim = new SurvivorsSim({ seed: 5 });
+  sim.hp = sim.maxHp = 1e9;
+  (sim as any).spawnAcc = -1e9;
+  sim.crates.push({ x: sim.px + 10, y: sim.py, alive: true });
+  sim.step();
+  assert.equal(sim.crates.length, 0, 'touched crate breaks');
+  assert.ok(sim.powerUps.length === 1 || sim.banners.length > 0, 'drops a power-up (or it is grabbed at once)');
+  sim.hp = 100; sim.maxHp = 1000;
+  sim.applyPowerUp('heal');
+  assert.ok(sim.hp > 100);
+  sim.applyPowerUp('fervor');
+  assert.ok(sim.fervor > 0);
+});
+
 if (failed) {
   console.log(`${failed} test(s) failed`);
   process.exit(1);

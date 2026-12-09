@@ -183,7 +183,7 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
 
       <OrnatePanel className="sv-set-card" simpleCorners>
         <h3>Gameplay</h3>
-        <Toggle label="Sound Effects" hint="Synthesized combat, pickup and boss audio" k="sfx" s={s} />
+        <Toggle label="Sound Effects" hint="Combat, pickup and boss sounds" k="sfx" s={s} />
         {s.sfx && (
           <Slider
             label="SFX Volume"
@@ -193,6 +193,18 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
             step={0.05}
             fmt={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => setSettings({ sfxVolume: v })}
+          />
+        )}
+        <Toggle label="Music" k="music" s={s} />
+        {s.music && (
+          <Slider
+            label="Music Volume"
+            value={s.musicVolume}
+            min={0}
+            max={1}
+            step={0.05}
+            fmt={(v) => `${Math.round(v * 100)}%`}
+            onChange={(v) => setSettings({ musicVolume: v })}
           />
         )}
         <Toggle label="Vibration" hint="Buzz on dash, hits and level-ups." k="vibration" s={s} />
