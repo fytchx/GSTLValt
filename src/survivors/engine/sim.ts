@@ -452,6 +452,7 @@ export class SurvivorsSim {
   goldFound = 0;
   readonly enhancers: Set<string>;
   private ironCd = 0;
+  private oathCd = 8;
   private castCount = 0;
 
   // --- class resource (Fury / Ley-Charges / Zeal), driven by cls.resource
@@ -1145,6 +1146,14 @@ export class SurvivorsSim {
       if (ph.statusDamage && e[ph.statusDamage.status] > 0) amount *= 1 + ph.statusDamage.bonus;
     }
     amount *= 1 + this.burstStat('damage');
+    const en = this.enhancers;
+    if (en.size) {
+      if (en.has('sanguineEdge') && e.bleedStacks > 0) amount *= 1.2;
+      if (en.has('warlordsBanner') && (e.elite || e.boss)) amount *= 1.25;
+      if (en.has('frostbiteCirclet') && e.chill > 0) amount *= 1.2;
+      if (en.has('martyrsCenser') && this.hp < this.maxHp * 0.5) amount *= 1.25;
+      if (crit && en.has('arcaneOverflow')) this.dashCd = Math.max(0, this.dashCd - 0.3);
+    }
     e.hp -= amount;
     e.flash = 0.1;
     this.stats.damageDealt += amount;
@@ -1160,6 +1169,12 @@ export class SurvivorsSim {
       if (synergy && this.enhancers.has('executionersOath')) this.dashCd = Math.max(0, this.dashCd - 0.5);
       this.killEnemy(e);
     }
+  }
+
+  /** Dawnbreaker: radiant burst around the hero on manual ability use. */
+  private dawnBurst(): void {
+    for (const e of this.queryCopy(this.px, this.py, 100)) this.hurtEnemy(e, 30);
+    this.pushFx('nova', this.px, this.py, 0, 0, 100, '#ffe08a', 0.35);
   }
 
   private chillEnemy(e: Enemy, sec: number): void {
@@ -1200,6 +1215,9 @@ export class SurvivorsSim {
     this.stats.kills++;
     const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
+    if (this.enhancers.has('beaconOfZeal') && this.hp > 0 && this.rng.eventRng() < 0.08) {
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.03 * this.base.healMul);
+    }
     if (e.kind === 'warden') {
       if (this.endless) {
         this.wardenSlain = true;
@@ -1577,6 +1595,7 @@ export class SurvivorsSim {
     }
     const m = this.move;
     this.dashCd = m.cooldown * this.base.dashCdMul;
+    if (this.enhancers.has('dawnbreaker')) this.dawnBurst();
     this.sfxQueue.push('dash');
     this.invuln = Math.max(this.invuln, m.invuln);
     this.faceX = dx;
@@ -2346,6 +2365,14 @@ export class SurvivorsSim {
     this.burstTime = Math.max(0, this.burstTime - dt);
     this.stepProcCooldowns(dt);
     this.ironCd = Math.max(0, this.ironCd - dt);
+    if (this.enhancers.has('oathkeepersPlate')) {
+      this.oathCd -= dt;
+      if (this.oathCd <= 0) {
+        this.oathCd = 8;
+        this.barrier = 1;
+        this.barrierTime = Math.max(this.barrierTime, 4);
+      }
+    }
     this.castFlash = Math.max(0, this.castFlash - dt);
     this.sprintTime = Math.max(0, this.sprintTime - dt);
     if (this.barrierTime > 0) {

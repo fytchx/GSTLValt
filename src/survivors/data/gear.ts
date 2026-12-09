@@ -101,6 +101,15 @@ export const ENHANCERS: Record<string, EnhancerDef> = {
   rimeblink: { id: 'rimeblink', name: 'Rimeblink', classId: 'mage', description: 'Blink triggers a free mini Frost Nova at your destination.' },
   cinderheart: { id: 'cinderheart', name: 'Cinderheart', classId: 'mage', description: 'Burning enemies explode on death for 35% of their max HP.' },
   leyConduit: { id: 'leyConduit', name: 'Ley-Conduit', classId: 'mage', description: 'Every 4th auto-cast fires twice at 70% power.' },
+  // Progression v3 (section 8): 2 more each for Warrior and Mage, 4 for Paladin
+  sanguineEdge: { id: 'sanguineEdge', name: 'Sanguine Edge', classId: 'warrior', description: 'Bleeding enemies take 20% more damage.' },
+  warlordsBanner: { id: 'warlordsBanner', name: "Warlord's Banner", classId: 'warrior', description: 'Elites and bosses take 25% more damage.' },
+  frostbiteCirclet: { id: 'frostbiteCirclet', name: 'Frostbite Circlet', classId: 'mage', description: 'Chilled enemies take 20% more damage.' },
+  arcaneOverflow: { id: 'arcaneOverflow', name: 'Arcane Overflow', classId: 'mage', description: 'Critical hits refund 0.3s of your manual ability cooldown.' },
+  dawnbreaker: { id: 'dawnbreaker', name: 'Dawnbreaker', classId: 'paladin', description: 'Your manual ability releases a radiant burst around you.' },
+  martyrsCenser: { id: 'martyrsCenser', name: "Martyr's Censer", classId: 'paladin', description: 'Below 50% HP you deal 25% more damage.' },
+  oathkeepersPlate: { id: 'oathkeepersPlate', name: "Oathkeeper's Plate", classId: 'paladin', description: 'Every 8s gain a holy barrier that blocks one hit.' },
+  beaconOfZeal: { id: 'beaconOfZeal', name: 'Beacon of Zeal', classId: 'paladin', description: 'Kills have an 8% chance to heal 3% of max HP.' },
 };
 
 export const MAX_PLUS = 5;
