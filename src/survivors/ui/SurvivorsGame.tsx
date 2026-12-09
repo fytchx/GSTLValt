@@ -19,6 +19,8 @@ import './survivors.css';
 import './kit.css';
 import './screens.css';
 import './uiPack.css';
+import './uiV2.gen.css';
+import './uiV2.css';
 
 /** Build a run from the pick + whatever is saved for that class. */
 export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {

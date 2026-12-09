@@ -1,0 +1,327 @@
+/* UI pack v2 layout: every hub screen fits one phone screen, nothing scrolls.
+   Zones: top bar | body (flex, overflow hidden) | dock. Long lists page. */
+
+.v2-hub {
+  --v2-top: 46px;
+  --v2-dock: 68px;
+  --v2-gold: #f1d48a;
+  --v2-text: #ece3cf;
+  --v2-muted: #a59c8a;
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-size: cover !important;
+  background-position: center !important;
+  background-color: #07080b !important;
+  touch-action: manipulation;
+}
+.v2-hub::before {
+  /* readability veil over the painted backdrop */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 5, 8, 0.55) 0%, rgba(4, 5, 8, 0) 18%, rgba(4, 5, 8, 0) 55%, rgba(4, 5, 8, 0.7) 100%);
+}
+
+/* ---- top bar */
+.v2-hub .ui-topbar {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  height: calc(var(--v2-top) + env(safe-area-inset-top, 0px)) !important;
+  min-height: 0 !important;
+  padding: env(safe-area-inset-top, 0px) 6px 0 4px !important;
+  margin: 0 !important;
+  width: 100% !important;
+  background: url('/assets/ui-v2/bars/topbar_strip.png') center / 100% 100% no-repeat !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+.v2-hub .ui-topbar-left { gap: 2px !important; min-width: 0; flex: 0 1 auto; }
+.v2-hub .ui-topbar-left .ui-icon-btn { width: 32px !important; height: 32px !important; min-width: 0 !important; padding: 0 !important; }
+.v2-hub .ui-topbar-left .ui-icon-btn img { width: 26px !important; height: 26px !important; }
+.v2-hub .ui-topbar-title { font-size: 13px !important; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.v2-hub .ui-currencies { gap: 2px !important; flex-wrap: nowrap !important; margin-left: auto; align-items: center; }
+.v2-hub .ui-currency-pill {
+  height: 24px !important;
+  min-width: 0 !important;
+  padding: 0 7px 0 4px !important;
+  gap: 2px !important;
+  font-size: 11px !important;
+  background: url('/assets/ui-v2/bars/currency_pill.png') center / 100% 100% no-repeat !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.v2-hub .ui-currency-pill img { width: 14px !important; height: 14px !important; }
+.v2-hub .ui-topbar-gear { width: 30px; height: 30px; background: url('/assets/ui-v2/buttons/btn_icon_round.png') center / 100% 100% no-repeat; opacity: 1; padding: 5px; }
+.v2-hub .ui-topbar-gear img { width: 18px; height: 18px; }
+.v2-hub .sv-dev-chip-inline { padding: 2px 5px !important; font-size: 9px !important; min-height: 0 !important; }
+
+/* ---- body */
+.v2-body {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 4px;
+  gap: 6px;
+  width: min(520px, 100%);
+  margin: 0 auto;
+}
+.v2-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---- dock */
+.v2-dock {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  height: calc(var(--v2-dock) + env(safe-area-inset-bottom, 0px));
+  padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  align-items: end;
+}
+.v2-dock-btn {
+  position: relative;
+  height: 60px;
+  border: 0;
+  background: url('/assets/ui-v2/buttons/dock_station_off.png') center bottom / contain no-repeat;
+  color: var(--v2-muted);
+  font: 700 9px/1 'Cinzel', serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0 5px;
+  cursor: pointer;
+}
+.v2-dock-btn.on { background-image: url('/assets/ui-v2/buttons/dock_station_on.png'); color: var(--v2-gold); }
+.v2-dock-btn img { width: 26px; height: 26px; object-fit: contain; image-rendering: pixelated; margin-bottom: 3px; }
+.v2-dock-btn.on img { filter: drop-shadow(0 0 4px rgba(120, 190, 255, 0.8)); }
+
+/* ---- generic pieces */
+.v2-btn {
+  min-height: 34px;
+  padding: 0 4px;
+  color: var(--v2-text);
+  font: 700 12px/1.1 'Cinzel', serif;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: transparent;
+}
+.v2-btn:disabled { color: #6f6a61; cursor: default; }
+.v2-btn img { width: 13px; height: 13px; image-rendering: pixelated; }
+.v2-iconbtn { width: 34px; height: 34px; border: 0; padding: 7px; cursor: pointer; display: grid; place-items: center; color: var(--v2-gold); font-size: 15px; }
+.v2-iconbtn img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+
+.v2-tabs { flex: 0 0 auto; display: flex; gap: 4px; justify-content: center; }
+.v2-tab {
+  flex: 1 1 0;
+  max-width: 150px;
+  height: 34px;
+  border: 0;
+  color: var(--v2-muted);
+  font: 700 12px/1 'Cinzel', serif;
+  letter-spacing: 0.08em;
+  background-color: transparent;
+  cursor: pointer;
+}
+.v2-tab.on { color: var(--v2-gold); }
+.v2-tab-pill-on, .v2-tab-pill-off { border-width: 6px 13px !important; border-image-width: 6px 13px !important; }
+
+.v2-pager { display: flex; align-items: center; justify-content: center; gap: 6px; height: 22px; flex: 0 0 auto; }
+.v2-pager-arrow { width: 22px; height: 22px; border: 0; cursor: pointer; }
+.v2-pager-arrow:disabled { opacity: 0.3; }
+.v2-pager-dots { display: flex; gap: 4px; }
+.v2-pager-dots button { width: 9px; height: 9px; border: 0; padding: 0; cursor: pointer; }
+
+.v2-sheet-backdrop, .v2-pop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 4, 7, 0.62);
+  display: flex;
+  justify-content: center;
+}
+.v2-sheet-backdrop { align-items: flex-end; }
+.v2-pop-backdrop { align-items: center; padding: 16px; }
+.v2-sheet {
+  width: min(520px, 100%);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+  animation: v2-rise 0.18s ease-out;
+}
+.v2-sheet-handle { align-self: center; width: 70px; height: 16px; border: 0; background: transparent; margin-top: -24px; cursor: pointer; }
+.v2-sheet-title { text-align: center; font: 700 14px/1.2 'Cinzel', serif; color: var(--v2-gold); letter-spacing: 0.08em; margin-bottom: 6px; }
+.v2-sheet-body { overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+@keyframes v2-rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.v2-pop { width: min(380px, 100%); padding: 6px 8px 14px; color: var(--v2-text); display: flex; flex-direction: column; gap: 8px; }
+.v2-pop-head { display: flex; align-items: center; gap: 8px; }
+.v2-pop-head .v2-isq { width: 52px; height: 52px; }
+.v2-pop-name { font: 700 15px/1.15 'Cinzel', serif; }
+.v2-pop-sub { font-size: 11px; color: var(--v2-muted); }
+.v2-pop-close { margin-left: auto; }
+.v2-pop-btns { display: flex; gap: 6px; }
+.v2-pop-btns .v2-btn { flex: 1; }
+.v2-pop .sv-deltas, .v2-pop .sv-detail-enh { font-size: 11px; }
+
+.v2-isq { position: relative; aspect-ratio: 1; border: 0; padding: 0; cursor: pointer; background-color: transparent; }
+.v2-isq:disabled { cursor: default; }
+.v2-isq-in { position: absolute; inset: 14% 14% 14% 14%; display: grid; place-items: center; }
+.v2-isq-in img, .v2-isq-in canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.v2-isq-badge { position: absolute; right: 5%; bottom: 4%; min-width: 22%; font: 700 9px/1.4 system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 1px 0 #000; }
+.v2-isq-check { position: absolute; left: 6%; top: 3%; font-size: 10px; color: #8dffa0; text-shadow: 0 1px 0 #000; }
+
+.v2-skull { position: relative; width: var(--slot, 64px); aspect-ratio: 190 / 230; border: 0; padding: 0; background-color: transparent; cursor: pointer; }
+.v2-skull:disabled { cursor: default; }
+.v2-skull.sel { filter: drop-shadow(0 0 5px rgba(120, 200, 255, 0.95)); }
+.v2-skull-in { position: absolute; left: 25%; right: 24%; top: 24%; height: 45%; display: grid; place-items: center; }
+.v2-skull-in img, .v2-skull-in canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.v2-skull-badge { position: absolute; right: 22%; top: 58%; font: 700 9px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 0 #000; }
+.v2-skull-lbl { position: absolute; left: 7%; right: 7%; top: 79%; height: 14%; display: grid; place-items: center; font: 700 clamp(7px, 2.1vw, 9px)/1 'Cinzel', serif; color: var(--v2-text); letter-spacing: 0.04em; text-transform: uppercase; }
+
+.v2-row { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; color: var(--v2-text); font-size: 12px; }
+.v2-muted { color: var(--v2-muted); font-size: 11px; }
+.v2-gold { color: var(--v2-gold); }
+
+/* ---- nameplate */
+.v2-nameplate {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 1000 / 170;
+  max-height: 72px;
+  color: var(--v2-text);
+}
+.v2-np-portrait { position: absolute; left: 10.4%; width: 8.4%; top: 40%; height: 46%; display: grid; place-items: center; overflow: hidden; }
+.v2-np-portrait img, .v2-np-portrait canvas, .v2-np-portrait .sv-kit-portrait { width: 100% !important; height: 100% !important; object-fit: cover; }
+.v2-np-text { position: absolute; left: 21%; right: 2.5%; top: 38%; height: 50%; display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+.v2-np-name { font: 700 clamp(12px, 3.6vw, 15px)/1 'Cinzel', serif; letter-spacing: 0.04em; white-space: nowrap; }
+.v2-np-sub { font-size: clamp(9px, 2.6vw, 11px); color: var(--v2-muted); white-space: nowrap; }
+.v2-np-right { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 11px; }
+.v2-np-right b { font-weight: 700; }
+.v2-np-arrow { width: 22px; height: 22px; border: 0; cursor: pointer; flex: 0 0 auto; }
+
+/* ---- campfire */
+.v2-camp { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.v2-camp .ui-campfire-stage { position: absolute !important; inset: 0 0 auto 0 !important; height: 70% !important; min-height: 0 !important; margin: 0 !important; background: none !important; }
+.v2-camp .ui-campfire-vignette, .v2-camp .ui-ley-fire-sprite, .v2-camp .ui-camp-lockin-wrap { display: none !important; }
+.v2-camp .ui-ley-fire { left: 50% !important; top: 66% !important; }
+.v2-camp-panel { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 6px; }
+.v2-camp-kit { display: flex; align-items: center; gap: 5px; padding: 4px 6px; }
+.v2-camp-kit .v2-isq { width: clamp(36px, 10.5vw, 46px); }
+.v2-camp-kit-copy { flex: 1 1 auto; min-width: 0; font-size: 11px; line-height: 1.25; color: var(--v2-text); }
+.v2-camp-kit-copy b { font-family: 'Cinzel', serif; }
+.v2-start {
+  width: 100%;
+  aspect-ratio: 900 / 170;
+  max-height: 74px;
+  border: 0;
+  background: url('/assets/ui-v2/buttons/btn_start.png') center / 100% 100% no-repeat;
+  color: #f7e6b8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-shadow: 0 2px 0 #000;
+}
+.v2-start:active { background-image: url('/assets/ui-v2/buttons/btn_start_pressed.png'); }
+.v2-start:disabled { background-image: url('/assets/ui-v2/buttons/btn_start_disabled.png'); color: #777; }
+.v2-start-title { font: 800 clamp(18px, 5.6vw, 24px)/1 'Cinzel', serif; letter-spacing: 0.18em; }
+.v2-start-sub { font: 700 10px/1.3 'Cinzel', serif; letter-spacing: 0.08em; color: #d8c08a; }
+
+/* loadout sheet content reuses the old drawer pieces, tightened */
+.v2-loadout .ui-drawer-gear-row { display: grid !important; grid-template-columns: repeat(8, 1fr) !important; gap: 3px !important; }
+.v2-loadout .ui-drawer-gear-row .ui-slot { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.v2-loadout .ui-move-selector, .v2-loadout .sv-spec-row, .v2-loadout .ui-starter-row { margin: 0 !important; }
+.v2-loadout .ui-divider { height: 10px !important; margin: 0 !important; }
+
+/* ---- armory gear (Reliquary) */
+.v2-armory { --slot: clamp(50px, min(8.2dvh, 17vw), 70px); flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; }
+.v2-doll { position: relative; flex: 0 0 auto; display: grid; grid-template-columns: var(--slot) 1fr var(--slot); gap: 4px; align-items: start; }
+.v2-doll-col { display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.v2-doll-mid { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.v2-doll-hero { flex: 1 1 auto; display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
+.v2-doll-plinths { display: flex; justify-content: space-between; width: 100%; padding: 0 2px; }
+.v2-power { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 6px; border: 0; background: rgba(8, 9, 12, 0.55); color: var(--v2-text); font: 700 12px/1 'Cinzel', serif; cursor: pointer; border-radius: 3px; }
+.v2-power em { font-style: normal; color: var(--v2-muted); font: 400 10px/1 system-ui, sans-serif; }
+.v2-bag-head { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; height: 30px; color: var(--v2-text); font: 700 12px/1 'Cinzel', serif; }
+.v2-bag-head .v2-btn { min-height: 28px; font-size: 11px; padding: 0 10px; }
+.v2-bag-head .v2-sp { flex: 1; }
+.v2-bag { flex: 0 0 auto; padding: 4px; }
+.v2-bag-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
+.v2-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 12px; }
+.v2-stats-grid span { display: flex; align-items: center; gap: 4px; }
+
+/* ---- forge */
+.v2-forge-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding-top: 2px; }
+.v2-forge-item { width: clamp(58px, 9dvh, 84px); }
+.v2-forge-name { font: 700 14px/1.1 'Cinzel', serif; text-align: center; text-shadow: 0 2px 2px #000; }
+.v2-forge-sub { font-size: 10px; color: var(--v2-muted); text-align: center; text-shadow: 0 1px 2px #000; }
+.v2-forge-lines { width: 100%; display: flex; flex-direction: column; gap: 3px; }
+.v2-forge-line { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 2px 0 6px; color: var(--v2-text); font-size: 12px; }
+.v2-forge-line .v2-sp { flex: 1; }
+.v2-forge-line .v2-btn { min-height: 26px; font-size: 11px; padding: 0 8px; }
+.v2-forge-btns { width: 100%; display: flex; gap: 6px; }
+.v2-forge-btns .v2-btn { flex: 1; min-height: 38px; }
+.v2-forge-empty { margin: auto 0; text-align: center; color: var(--v2-muted); font-size: 12px; text-shadow: 0 1px 2px #000; padding: 0 20px; }
+
+/* ---- merchant */
+.v2-merchant { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding-bottom: 4px; }
+.v2-shelf { display: flex; align-items: center; gap: 8px; height: clamp(56px, 8.5dvh, 70px); padding: 0 6px 0 8px; color: var(--v2-text); }
+.v2-shelf > img { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; }
+.v2-shelf-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--v2-muted); }
+.v2-shelf-copy b { font: 700 13px/1 'Cinzel', serif; color: var(--v2-text); }
+.v2-shelf .v2-btn { min-width: 84px; }
+.v2-merchant-note { text-align: center; color: var(--v2-gold); font-size: 12px; text-shadow: 0 1px 2px #000; }
+
+/* ---- altar talents (paged by tier) */
+.v2-altar { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2-window { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; color: var(--v2-text); overflow: hidden; }
+.v2-tier { display: flex; flex-direction: column; gap: 4px; }
+.v2-tier-lbl { font: 700 11px/1 'Cinzel', serif; color: var(--v2-gold); letter-spacing: 0.08em; text-align: center; }
+.v2-tier-lbl em { color: var(--v2-muted); font-style: normal; }
+.v2-tier-row { display: flex; justify-content: center; gap: 8px; }
+.v2-tnode { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 72px; border: 0; background: none; color: var(--v2-text); cursor: pointer; padding: 0; }
+.v2-tnode .v2-isq { width: 52px; }
+.v2-tnode.key .v2-isq { width: 60px; }
+.v2-tnode.locked { opacity: 0.55; }
+.v2-tnode-rank { font-size: 10px; color: var(--v2-gold); }
+.v2-tnode-name { font-size: 10px; line-height: 1.1; text-align: center; }
+.v2-prog { display: flex; justify-content: space-around; gap: 4px; font-size: 10px; color: var(--v2-muted); }
+.v2-prog span.ok { color: #9be39b; }
+.v2-asc-row { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-items: stretch; }
+.v2-asc { display: flex; flex-direction: column; gap: 5px; padding: 6px 2px; color: var(--v2-text); font-size: 10.5px; line-height: 1.25; overflow: hidden; }
+.v2-asc b { font: 700 12px/1.1 'Cinzel', serif; color: var(--v2-gold); }
+.v2-asc.locked { opacity: 0.55; }
+.v2-asc .v2-muted { font-size: 10px; }
+
+/* settings + seals inside a sheet or window keep their own pieces but cannot scroll the page */
+.v2-sheet .ui-subscreen-win, .v2-window .ui-subscreen-win { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+.v2-sheet .ui-corner, .v2-window .ui-corner { display: none !important; }
+.v2-sheet .ui-subscreen-banner { display: none !important; }
+
+.v2-hub .ui-quickswap-backdrop { z-index: 70; }
+.v2-seals { overflow-y: auto; overscroll-behavior: contain; }
+.v2-seals .sv-altar { display: flex; flex-direction: column; }

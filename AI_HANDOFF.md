@@ -17,6 +17,15 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 **Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
 
+## Latest (2026-12-09 — UI pack v2, no-scroll hub, Hark)
+- Gemini UI pack v2 imported: `public/assets/ui-v2/` (backdrops as webp, frames quantized PNG). Re-import any new drop with `python3 scripts/art/import_ui_v2.py <unzipped dir>`; it regenerates `ui/uiV2.gen.ts` (paths + 9-slice insets) and `ui/uiV2.gen.css` (`.v2-<name>` classes, border-image at 0.36 design scale).
+- `ui/V2.tsx`: V2Frame, V2Button, V2IconButton, V2Tabs, V2Pager + usePaged, V2Sheet, V2Popover, V2ItemSquare, V2SkullSlot. Layout CSS: `ui/uiV2.css` (loaded last).
+- Hub = top bar | body (overflow hidden) | 4-station dock (Campfire, Armory, Altar, Merchant). Painted backdrop per station. Settings = bottom sheet from the gear.
+- Campfire: heroes flank the painted fire (CampfireScene `v2`), nameplate, kit row, START. Full loadout moved into a bottom sheet.
+- Armory Gear = Reliquary (skull slots: helm/armor/gloves/boots left, ring/relic right, weapon/offhand plinths), power line -> stats popover, paged 6x3 bag, sort Rarity/Slot, inspect popover. Forge = item over the anvil, stat rows with reforge, Enhance/Salvage, paged 6x2 bag.
+- Altar: Talents (ui/TalentsV2.tsx) fits one screen, node popover. Ascendance = 3 tall cards. Seals still scrolls inside its window (next: medallion grid).
+- Not yet v2: Seals, in-run draft/pause/results, title. SkillTreeModal is now unused by the hub.
+
 ## Latest (2026-12-09 — Master asset pack in-run, Hark)
 - Owner's master pack lives in `art/pack/` (keyed RGBA strips + `manifest.json`; heroes, enemies, Warden 2x, elites, Dark Trader, Vault Mimic, altar shrine, portal, prison tiles/props, pickups, UI icons, title VFX).
 - `scripts/art/extract_pack.py` cuts strips by manifest cells, puts weapon heads that spilled into the next cell back (STRAY_FIX), drops broken frames (DROP), re-centres frames on the legs, writes `art/frames2/` + `pack.json`. Then `scripts/art/pack.py` builds the atlas. Rebuild: `pip install numpy pillow scipy && python3 scripts/art/extract_pack.py && python3 scripts/art/pack.py`.

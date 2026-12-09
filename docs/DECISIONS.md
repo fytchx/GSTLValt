@@ -47,3 +47,7 @@ Lore, secrets, class progression, random events, loot, and items feed each other
 - Ley Embers (placeholder name) are the only reforge cost: 1 per line. Sources in data/currencies.ts LEY_EMBER_SOURCES: Act clear 3, Altar discovery 2 (first guesses). Dailies and Endless sources are wired as numbers only until those systems exist.
 - Gloves and offhand use one pack icon each until gear-px variants are drawn.
 - Still open: currency name, daily quest list and reset time, Endless.
+
+## 2026-12-09 — Menus fit one screen
+- No page scrolling in the hub. Long lists page (arrows + dots); details open as popovers; the loadout and settings open as bottom sheets.
+- Menu art comes from the Gemini UI pack v2 (docs/GEMINI_UI_PACK_V2_PROMPT.md). One painted backdrop per station.

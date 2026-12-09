@@ -1,13 +1,14 @@
-// Armory: 6 equipped slots for the chosen class, inventory, compare deltas,
-// Equip / Enhance (Gold + Scrap) / Reforge / Salvage (-> Scrap), and Armory Caches.
+// Armory (UI v2, no scrolling).
+// Gear: Reliquary paper doll (8 skull slots, weapon/offhand plinths), power line -> stats popover,
+//       paged 6x3 bag, item inspect popover with Equip/Unequip.
+// Forge: selected item on the anvil, stat lines with Reforge (Ley Embers), Enhance, Salvage, paged bag.
 
-import { iconFor } from './icons';
 import React, { useMemo, useState } from 'react';
 import {
+  CLASS_ORDER,
   CLASSES,
   ENHANCERS,
   GEAR_SLOTS,
-  GEAR_STATS,
   MAX_PLUS,
   RARITIES,
   RARITY,
@@ -21,19 +22,11 @@ import { enhanceCost, REFORGE_COST, type GearItem } from '../engine/lootAndCraft
 import type { SaveData } from '../engine/persistence';
 import { enhancedValue, estimateItemPower } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
-import { GearIcon, SpritePreview, UiGlyph } from './OrnateUI';
+import { iconFor } from './icons';
+import { GearIcon, HeroPortrait, SpritePreview, UiGlyph } from './OrnateUI';
 import { kit } from './screenArt';
-import { ClassCrests } from './SkillTreeModal';
-import {
-  UiButton,
-  UiCard,
-  UiDivider,
-  UiHeader,
-  UiPanel,
-  UiSlot,
-  UiWindow,
-} from './UiPrimitives';
 import { CURRENCY_ICONS } from './uiTheme';
+import { usePaged, V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Pager, V2Popover, V2SkullSlot } from './V2';
 
 export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
@@ -54,7 +47,14 @@ const SLOT_SIL: Record<GearSlot, string> = {
   ring: 'sil_ring',
   relic: 'sil_relic',
 };
-const silhouette = (slot: GearSlot) => kit(SLOT_SIL[slot]) ?? iconFor(SLOT_SIL[slot]) ?? undefined;
+const silhouette = (slot: GearSlot) => kit(SLOT_SIL[slot]) || iconFor(SLOT_SIL[slot]) || iconFor(`slot_${slot}`) || undefined;
+
+/** Reliquary layout (DECISIONS 12-09: 8 slots). */
+const LEFT_COL: GearSlot[] = ['helm', 'armor', 'gloves', 'boots'];
+const RIGHT_COL: GearSlot[] = ['ring', 'relic'];
+const PLINTHS: GearSlot[] = ['weapon', 'offhand'];
+
+const STAT_ORDER: GearStat[] = ['haste', 'attackSpeed', 'mastery', 'crit', 'defense', 'maxHp', 'moveSpeed', 'multicast', 'pull'];
 
 function totals(item: GearItem | null | undefined): Partial<Record<GearStat, number>> {
   const out: Partial<Record<GearStat, number>> = {};
@@ -63,33 +63,7 @@ function totals(item: GearItem | null | undefined): Partial<Record<GearStat, num
   return out;
 }
 
-const ItemSquare: React.FC<{
-  item?: GearItem | null;
-  slot?: GearSlot;
-  kind: 'slot' | 'bag';
-  selected?: boolean;
-  equipped?: boolean;
-  onClick?: () => void;
-}> = ({ item, slot, kind, selected, equipped, onClick }) => (
-  <UiSlot
-    frame={{ type: 'rarity', rarity: item?.rarity ?? null }}
-    size={kind === 'slot' ? 46 : 48}
-    badge={equipped ? 'check' : null}
-    className={`${selected ? 'ui-slot-active' : ''}`}
-    title={item ? `${item.name}${item.plus > 0 ? ` +${item.plus}` : ''}` : slot ? `${SLOT_NAMES[slot]} (empty)` : 'Empty'}
-    onClick={onClick}
-    disabled={!onClick}
-  >
-    {item ? (
-      <GearIcon slot={item.slot} seedKey={item.name + item.rarity} size={kind === 'slot' ? 30 : 28} />
-    ) : slot && silhouette(slot) ? (
-      <img src={silhouette(slot)} alt="" draggable={false} style={{ opacity: 0.4 }} />
-    ) : null}
-    {item && item.plus > 0 && <span className="ui-sq-plus">+{item.plus}</span>}
-  </UiSlot>
-);
-
-const STAT_ORDER: GearStat[] = ['haste', 'attackSpeed', 'mastery', 'crit', 'defense', 'maxHp', 'moveSpeed', 'multicast', 'pull'];
+type SortMode = 'rarity' | 'slot';
 
 export const ArmoryOverlay: React.FC<{
   save: SaveData;
@@ -98,19 +72,26 @@ export const ArmoryOverlay: React.FC<{
   onSelectClass?: (classId: ClassId) => void;
   onClose?: () => void;
   embedded?: boolean;
-  /** gear: paper doll + equip. forge: enhance, reforge (Ley Embers), salvage. */
   mode?: 'gear' | 'forge';
-}> = ({ save, classId, actions, onSelectClass, onClose, embedded = false, mode = 'gear' }) => {
+}> = ({ save, classId, actions, onSelectClass, mode = 'gear' }) => {
   const forge = mode === 'forge';
   const [selId, setSelId] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [inspect, setInspect] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [sort, setSort] = useState<SortMode>('rarity');
   const eq = save.equipped[classId];
   const sel = save.inventory.find((i) => i.id === selId) ?? null;
   const equippedIds = new Set(Object.values(eq).filter(Boolean) as string[]);
-  const inv = useMemo(
-    () => [...save.inventory].sort((a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) || b.plus - a.plus),
-    [save.inventory],
-  );
+  const inv = useMemo(() => {
+    const r = (it: GearItem) => RARITIES.indexOf(it.rarity);
+    return [...save.inventory].sort((a, b) =>
+      sort === 'slot'
+        ? GEAR_SLOTS.indexOf(a.slot) - GEAR_SLOTS.indexOf(b.slot) || r(b) - r(a) || b.plus - a.plus
+        : r(b) - r(a) || b.plus - a.plus,
+    );
+  }, [save.inventory, sort]);
+  const perPage = forge ? 12 : 18;
+  const bag = usePaged(inv, perPage);
 
   const current = sel ? save.inventory.find((i) => i.id === eq[sel.slot]) ?? null : null;
   const deltas = useMemo(() => {
@@ -121,227 +102,280 @@ export const ArmoryOverlay: React.FC<{
     return [...keys].map((k) => ({ stat: k, d: (a[k] ?? 0) - (b[k] ?? 0) })).filter((x) => Math.abs(x.d) > 1e-6);
   }, [sel, current]);
 
+  const sum = useMemo(() => {
+    const out: Partial<Record<GearStat, number>> = {};
+    for (const slot of GEAR_SLOTS) {
+      const t = totals(save.inventory.find((x) => x.id === eq[slot]));
+      for (const k in t) out[k as GearStat] = (out[k as GearStat] ?? 0) + (t[k as GearStat] ?? 0);
+    }
+    return out;
+  }, [save.inventory, eq]);
+  const power = GEAR_SLOTS.reduce((n, s) => n + estimateItemPower(save.inventory.find((x) => x.id === eq[s]) ?? null), 0);
+
   const cost = sel ? enhanceCost(sel) : null;
   const canEnhance = !!cost && save.gold >= cost.gold && save.scrap >= cost.scrap;
   const isEquipped = !!sel && equippedIds.has(sel.id);
   const usedElsewhere = (item: GearItem) =>
     (Object.keys(save.equipped) as ClassId[]).some((c) => c !== classId && Object.values(save.equipped[c]).includes(item.id));
 
-  const content = (
-    <UiWindow variant="default" corners="ornateGoldGem" className="ui-subscreen-win">
-      <div className="ui-subscreen-head">
-        <UiHeader variant="bronze" className="ui-subscreen-banner">{forge ? 'Forge' : `Gear · ${CLASSES[classId].name}`}</UiHeader>
-        {!embedded && onClose && <UiButton variant="close" onClick={onClose} aria-label="Close Armory" />}
-      </div>
-      <div className="ui-subscreen-sub">
-        {forge
-          ? `Pick an item below · Each + adds 10% to all stats · Reforge costs ${REFORGE_COST.leyEmbers} Ley Ember`
-          : `Bag ${save.inventory.length}/${SHOP.inventoryCap} · Gear is shared by every hero`}
-      </div>
+  const pick = (it: GearItem) => {
+    setSelId(it.id);
+    if (!forge) setInspect(true);
+  };
 
-      {!forge && onSelectClass && <ClassCrests classId={classId} onSelect={onSelectClass} />}
+  const cycleClass = (dir: number) => {
+    if (!onSelectClass) return;
+    const i = CLASS_ORDER.indexOf(classId);
+    onSelectClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
+  };
 
-      {/* 8-Slot Paper Doll */}
-      {!forge && (
-      <UiPanel variant="square" className="ui-armory-doll-panel">
-        <div className="ui-armory-doll-grid">
-          <div className="ui-armory-col">
-            {GEAR_SLOTS.slice(0, 4).map((slot) => {
-              const it = save.inventory.find((x) => x.id === eq[slot]);
-              return (
-                <div key={slot} className="ui-armory-slot-wrap">
-                  <ItemSquare item={it} slot={slot} kind="slot" selected={!!it && it.id === selId} onClick={it ? () => setSelId(it.id) : undefined} />
-                  <span className="ui-armory-slot-lbl">{SLOT_NAMES[slot]}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="ui-armory-hero-preview">
-            <SpritePreview sheet={classId} size={116} glowColor={CLASSES[classId].color} />
-          </div>
-          <div className="ui-armory-col">
-            {GEAR_SLOTS.slice(4, 8).map((slot) => {
-              const it = save.inventory.find((x) => x.id === eq[slot]);
-              return (
-                <div key={slot} className="ui-armory-slot-wrap">
-                  <ItemSquare item={it} slot={slot} kind="slot" selected={!!it && it.id === selId} onClick={it ? () => setSelId(it.id) : undefined} />
-                  <span className="ui-armory-slot-lbl">{SLOT_NAMES[slot]}</span>
-                </div>
-              );
-            })}
-          </div>
+  const icon = (it: GearItem) => <GearIcon slot={it.slot} seedKey={it.name + it.rarity} size={40} />;
+
+  const slotEl = (slot: GearSlot) => {
+    const it = save.inventory.find((x) => x.id === eq[slot]);
+    const sil = silhouette(slot);
+    return (
+      <V2SkullSlot
+        key={slot}
+        rarity={it?.rarity ?? null}
+        label={SLOT_NAMES[slot]}
+        selected={!!it && it.id === selId}
+        badge={it && it.plus > 0 ? `+${it.plus}` : undefined}
+        onClick={it ? () => pick(it) : undefined}
+      >
+        {it ? icon(it) : sil ? <img src={sil} alt="" style={{ opacity: 0.35 }} draggable={false} /> : null}
+      </V2SkullSlot>
+    );
+  };
+
+  const nameplate = (
+    <V2Frame frame="frame_nameplate_portrait" className="v2-nameplate">
+      <span className="v2-np-portrait">
+        <HeroPortrait classId={classId} size={40} />
+      </span>
+      <div className="v2-np-text">
+        {onSelectClass && <button type="button" className="v2-np-arrow v2-page-arrow-left" aria-label="Previous hero" onClick={() => cycleClass(-1)} />}
+        <div>
+          <div className="v2-np-name" style={{ color: CLASSES[classId].color }}>{CLASSES[classId].name}</div>
+          <div className="v2-np-sub">{forge ? 'The Forge' : 'The Reliquary'} · gear is shared</div>
         </div>
-      </UiPanel>
-      )}
+        <div className="v2-np-right">
+          {onSelectClass && <button type="button" className="v2-np-arrow v2-page-arrow-right" aria-label="Next hero" onClick={() => cycleClass(1)} />}
+        </div>
+      </div>
+    </V2Frame>
+  );
 
-      {/* Total Gear Bonuses */}
-      {!forge && (
-      <UiPanel variant="dark" className="ui-armory-stats-panel">
-        {(() => {
-          const sum: Partial<Record<GearStat, number>> = {};
-          for (const slot of GEAR_SLOTS) {
-            const t = totals(save.inventory.find((x) => x.id === eq[slot]));
-            for (const k in t) sum[k as GearStat] = (sum[k as GearStat] ?? 0) + (t[k as GearStat] ?? 0);
-          }
-          const keys = STAT_ORDER.filter((k) => (sum[k] ?? 0) !== 0);
-          if (!keys.length) return <span className="ui-qs-empty">No gear bonuses equipped yet</span>;
+  const bagHead = (
+    <div className="v2-bag-head">
+      <span>Bag {save.inventory.length}/{SHOP.inventoryCap}</span>
+      <span className="v2-sp" />
+      <V2Button tone="dark" onClick={() => setSort(sort === 'rarity' ? 'slot' : 'rarity')}>
+        Sort: {sort === 'rarity' ? 'Rarity' : 'Slot'}
+      </V2Button>
+    </div>
+  );
+
+  const bagGrid = (
+    <V2Frame frame="frame_window_thin" className="v2-bag">
+      <div className="v2-bag-grid">
+        {Array.from({ length: perPage }, (_, i) => {
+          const it = bag.slice[i];
+          if (!it) return <V2ItemSquare key={'e' + i} />;
           return (
-            <div className="ui-armory-stat-chips">
-              {keys.map((k) => (
-                <span key={k} className="sv-statplaque-row">
-                  <UiGlyph name={k} size={13} /> {fmtStat(k, sum[k]!)}
-                </span>
-              ))}
-            </div>
+            <V2ItemSquare
+              key={it.id}
+              rarity={it.rarity}
+              selected={it.id === selId}
+              check={equippedIds.has(it.id)}
+              badge={it.plus > 0 ? `+${it.plus}` : undefined}
+              title={it.name}
+              onClick={() => pick(it)}
+            >
+              {icon(it)}
+            </V2ItemSquare>
           );
-        })()}
-      </UiPanel>
-      )}
+        })}
+      </div>
+      <V2Pager page={bag.page} pages={bag.pages} onPage={bag.setPage} />
+    </V2Frame>
+  );
 
-      {/* Selected Item Detail */}
-      {sel && (
-        <UiCard variant="ornate" className="ui-armory-detail">
-          <div className="sv-detail-head">
-            <UiSlot frame={{ type: 'rarity', rarity: sel.rarity }} size={42}>
-              <GearIcon slot={sel.slot} seedKey={sel.name + sel.rarity} size={26} />
-            </UiSlot>
-            <div>
-              <div className="sv-detail-name" style={{ color: RARITY[sel.rarity].color }}>
+  const deltaLine = deltas.length > 0 && (
+    <div className="sv-deltas">
+      <span>{current ? 'vs equipped: ' : 'Slot empty: '}</span>
+      {deltas.map((x) => (
+        <span key={x.stat} className={x.d >= 0 ? 'up' : 'down'}>
+          {fmtDelta(x.stat, x.d)}{' '}
+        </span>
+      ))}
+    </div>
+  );
+
+  if (forge) {
+    return (
+      <div className="v2-armory">
+        {nameplate}
+        <div className="v2-forge-stage">
+          {!sel ? (
+            <div className="v2-forge-empty">Pick an item from the bag to enhance, reforge or salvage. Each + adds 10% to every stat.</div>
+          ) : (
+            <>
+              <div className="v2-forge-item">
+                <V2ItemSquare rarity={sel.rarity} badge={sel.plus > 0 ? `+${sel.plus}` : undefined}>
+                  {icon(sel)}
+                </V2ItemSquare>
+              </div>
+              <div className="v2-forge-name" style={{ color: RARITY[sel.rarity].color }}>
                 {sel.name}
                 {sel.plus > 0 && ` +${sel.plus}`}
               </div>
-              <div className="sv-detail-sub">
-                {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)}
+              <div className="v2-forge-sub">
+                {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)} · Reforge {REFORGE_COST.leyEmbers} Ember a line
               </div>
-            </div>
-          </div>
-
-          <div className="sv-detail-stats">
-            {sel.stats.map((st, idx) => {
-              const canReforge = !!actions.reforge && save.leyEmbers >= REFORGE_COST.leyEmbers;
-              return (
-                <div key={st.stat + idx} className="sv-detail-stat sv-stat-row">
-                  <span>
-                    <UiGlyph name={st.stat} size={15} /> {fmtStat(st.stat, enhancedValue(st.value, sel.plus))}
-                  </span>
-                  {forge && actions.reforge && (
-                    <UiButton
-                      variant="dark"
-                      className="ui-reforge-btn"
-                      title={`Reforge this line (${REFORGE_COST.leyEmbers} Ley Ember)`}
-                      disabled={!canReforge}
-                      onClick={() => actions.reforge!(sel, idx)}
-                    >
-                      <span className="sv-btn-inline">
-                        <span>↻</span>
-                        <img src={CURRENCY_ICONS.leyEmbers.src} alt="" width={10} height={13} className="ui-px" />
-                        <span>{REFORGE_COST.leyEmbers}</span>
-                      </span>
-                    </UiButton>
+              <div className="v2-forge-lines">
+                {sel.stats.map((st, idx) => (
+                  <V2Frame key={st.stat + idx} frame="frame_list_row" className="v2-forge-line">
+                    <UiGlyph name={st.stat} size={14} />
+                    <span className="v2-sp">{fmtStat(st.stat, enhancedValue(st.value, sel.plus))}</span>
+                    {actions.reforge && (
+                      <V2Button
+                        tone="dark"
+                        disabled={save.leyEmbers < REFORGE_COST.leyEmbers}
+                        title={`Reforge this line (${REFORGE_COST.leyEmbers} Ley Ember)`}
+                        onClick={() => actions.reforge!(sel, idx)}
+                      >
+                        ↻ <img src={CURRENCY_ICONS.leyEmbers.src} alt="" /> {REFORGE_COST.leyEmbers}
+                      </V2Button>
+                    )}
+                  </V2Frame>
+                ))}
+              </div>
+              <div className="v2-forge-btns">
+                <V2Button tone="gold" size="wide" disabled={!canEnhance} onClick={() => actions.enhance(sel)}>
+                  {cost ? (
+                    <>
+                      +{sel.plus + 1} <img src={CURRENCY_ICONS.gold.src} alt="" /> {cost.gold} <img src={CURRENCY_ICONS.scrap.src} alt="" /> {cost.scrap}
+                    </>
+                  ) : (
+                    `Max +${MAX_PLUS}`
                   )}
-                </div>
-              );
-            })}
-          </div>
-
-          {sel.enhancer && (
-            <div className="sv-detail-enh">
-              <b>{ENHANCERS[sel.enhancer].name}</b> ({CLASSES[ENHANCERS[sel.enhancer].classId].name}):{' '}
-              {ENHANCERS[sel.enhancer].description}
-            </div>
+                </V2Button>
+                <V2Button
+                  tone="red"
+                  size="wide"
+                  disabled={isEquipped || usedElsewhere(sel)}
+                  onClick={() => {
+                    actions.salvage(sel);
+                    setSelId(null);
+                  }}
+                >
+                  Salvage
+                </V2Button>
+              </div>
+            </>
           )}
+        </div>
+        {bagHead}
+        {bagGrid}
+      </div>
+    );
+  }
 
-          {deltas.length > 0 && (
-            <div className="sv-deltas">
-              <span>{current ? 'vs equipped: ' : 'Slot empty: '}</span>
-              {deltas.map((x) => (
-                <span key={x.stat} className={x.d >= 0 ? 'up' : 'down'}>
-                  {fmtDelta(x.stat, x.d)}{' '}
+  const statKeys = STAT_ORDER.filter((k) => (sum[k] ?? 0) !== 0);
+
+  return (
+    <div className="v2-armory">
+      {nameplate}
+      <div className="v2-doll">
+        <div className="v2-doll-col">{LEFT_COL.map(slotEl)}</div>
+        <div className="v2-doll-mid">
+          <div className="v2-doll-hero">
+            <SpritePreview sheet={classId} size={120} glowColor={CLASSES[classId].color} />
+          </div>
+          <div className="v2-doll-plinths">{PLINTHS.map(slotEl)}</div>
+        </div>
+        <div className="v2-doll-col">{RIGHT_COL.map(slotEl)}</div>
+      </div>
+      <button type="button" className="v2-power" onClick={() => setShowStats(true)}>
+        <span>
+          Power <span className="v2-gold">{power}</span>
+        </span>
+        <em>{statKeys.length ? `${statKeys.length} gear bonuses · tap for stats` : 'No gear bonuses yet'}</em>
+      </button>
+      {bagHead}
+      {bagGrid}
+
+      <V2Popover open={showStats} onClose={() => setShowStats(false)}>
+        <div className="v2-pop-head">
+          <div className="v2-pop-name v2-gold">Gear Bonuses · {CLASSES[classId].name}</div>
+          <V2IconButton className="v2-pop-close" glyph="✕" aria-label="Close" onClick={() => setShowStats(false)} />
+        </div>
+        {statKeys.length ? (
+          <div className="v2-stats-grid">
+            {statKeys.map((k) => (
+              <span key={k}>
+                <UiGlyph name={k} size={13} /> {fmtStat(k, sum[k]!)}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="v2-muted">Survive a minute in a run for your first drop, or buy an Armory Cache from the Merchant.</div>
+        )}
+      </V2Popover>
+
+      <V2Popover open={inspect && !!sel} onClose={() => setInspect(false)}>
+        {sel && (
+          <>
+            <div className="v2-pop-head">
+              <V2ItemSquare rarity={sel.rarity} badge={sel.plus > 0 ? `+${sel.plus}` : undefined}>
+                {icon(sel)}
+              </V2ItemSquare>
+              <div>
+                <div className="v2-pop-name" style={{ color: RARITY[sel.rarity].color }}>
+                  {sel.name}
+                  {sel.plus > 0 && ` +${sel.plus}`}
+                </div>
+                <div className="v2-pop-sub">
+                  {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)}
+                </div>
+              </div>
+              <V2IconButton className="v2-pop-close" glyph="✕" aria-label="Close" onClick={() => setInspect(false)} />
+            </div>
+            <div className="v2-stats-grid">
+              {sel.stats.map((st, idx) => (
+                <span key={st.stat + idx}>
+                  <UiGlyph name={st.stat} size={13} /> {fmtStat(st.stat, enhancedValue(st.value, sel.plus))}
                 </span>
               ))}
             </div>
-          )}
-
-          <div className="ui-armory-btn-row">
-            {!forge && (isEquipped ? (
-              <UiButton variant="dark" onClick={() => actions.unequip(classId, sel)}>
-                Unequip
-              </UiButton>
-            ) : (
-              <UiButton variant="gold" onClick={() => actions.equip(classId, sel)}>
-                Equip
-              </UiButton>
-            ))}
-            {forge && (
-            <UiButton variant="dark" disabled={!canEnhance} onClick={() => actions.enhance(sel)}>
-              {cost ? (
-                <span className="sv-btn-inline">
-                  <span>+{sel.plus + 1}</span>
-                  <img src={CURRENCY_ICONS.gold.src} alt="" width={12} height={12} className="ui-px" />
-                  <span>{cost.gold}</span>
-                  <img src={CURRENCY_ICONS.scrap.src} alt="" width={12} height={12} className="ui-px" />
-                  <span>{cost.scrap}</span>
-                </span>
+            {sel.enhancer && (
+              <div className="sv-detail-enh">
+                <b>{ENHANCERS[sel.enhancer].name}</b> ({CLASSES[ENHANCERS[sel.enhancer].classId].name}): {ENHANCERS[sel.enhancer].description}
+              </div>
+            )}
+            {deltaLine}
+            <div className="v2-pop-btns">
+              {isEquipped ? (
+                <V2Button tone="dark" size="wide" onClick={() => actions.unequip(classId, sel)}>
+                  Unequip
+                </V2Button>
               ) : (
-                `Max +${MAX_PLUS}`
+                <V2Button
+                  tone="gold"
+                  size="wide"
+                  onClick={() => {
+                    actions.equip(classId, sel);
+                    setInspect(false);
+                  }}
+                >
+                  Equip
+                </V2Button>
               )}
-            </UiButton>
-            )}
-            {forge && (
-            <UiButton
-              variant="red"
-              disabled={isEquipped || usedElsewhere(sel)}
-              onClick={() => {
-                actions.salvage(sel);
-                setSelId(null);
-              }}
-            >
-              Salvage
-            </UiButton>
-            )}
-          </div>
-        </UiCard>
-      )}
-
-      <UiDivider variant="ornateScroll" />
-
-      <div className="sv-bag-head">
-        <span>Stash Bag</span>
-        <span>
-          {save.inventory.length}/{SHOP.inventoryCap}
-        </span>
-      </div>
-      {inv.length === 0 && (
-        <UiPanel variant="dark" className="ui-qs-empty">
-          No gear yet. Survive at least 1:00 in a run for a drop, or buy an Armory Cache from the Merchant.
-        </UiPanel>
-      )}
-      <UiPanel variant="dark" className="ui-armory-bag-panel">
-        <div className="ui-armory-bag-grid">
-          {inv.map((it) => (
-            <ItemSquare
-              key={it.id}
-              item={it}
-              kind="bag"
-              selected={it.id === selId}
-              equipped={equippedIds.has(it.id)}
-              onClick={() => setSelId(it.id)}
-            />
-          ))}
-          {Array.from(
-            { length: Math.max(0, Math.min(SHOP.inventoryCap, Math.ceil((inv.length + 1) / 5) * 5) - inv.length) },
-            (_, i) => (
-              <ItemSquare key={'e' + i} kind="bag" />
-            ),
-          )}
-        </div>
-      </UiPanel>
-      <p className="sv-hint">
-        Core stats: {(['haste', 'mastery', 'crit', 'defense'] as GearStat[]).map((k) => GEAR_STATS[k].name).join(' · ')}.
-      </p>
-    </UiWindow>
+            </div>
+          </>
+        )}
+      </V2Popover>
+    </div>
   );
-
-  if (embedded) return <div className="sv-tab-panel">{content}</div>;
-  return <div className="sv-overlay">{content}</div>;
 };

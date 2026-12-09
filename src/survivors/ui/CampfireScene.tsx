@@ -9,6 +9,8 @@ interface CampfireSceneProps {
   lockedIn: boolean;
   onSelectClass: (id: ClassId) => void;
   onLockIn: () => void;
+  /** UI v2 layout: positions match the painted campfire backdrop. */
+  v2?: boolean;
 }
 
 /**
@@ -16,13 +18,20 @@ interface CampfireSceneProps {
  * Structured by index/count so adding future classes (Hunter, Warlock, Rogue)
  * automatically arranges them in an arc around the fire.
  */
-function slotPosition(index: number, total: number): { left: string; top: string } {
+function slotPosition(index: number, total: number, v2 = false): { left: string; top: string } {
   if (total === 3) {
-    const presets = [
-      { left: '22%', top: '48%' },
-      { left: '50%', top: '28%' },
-      { left: '78%', top: '48%' },
-    ];
+    // v2: heroes flank the fire painted into bg_campfire (fire at ~68% of the stage)
+    const presets = v2
+      ? [
+          { left: '20%', top: '63%' },
+          { left: '50%', top: '42%' },
+          { left: '80%', top: '63%' },
+        ]
+      : [
+          { left: '22%', top: '48%' },
+          { left: '50%', top: '28%' },
+          { left: '78%', top: '48%' },
+        ];
     return presets[index];
   }
   const startAng = Math.PI * 0.85;
@@ -38,6 +47,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
   lockedIn,
   onSelectClass,
   onLockIn,
+  v2 = false,
 }) => {
   const cls = CLASSES[selectedClass];
 
@@ -70,7 +80,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
       {CLASS_ORDER.map((id, idx) => {
         const c = CLASSES[id];
         const isSelected = id === selectedClass;
-        const pos = slotPosition(idx, CLASS_ORDER.length);
+        const pos = slotPosition(idx, CLASS_ORDER.length, v2);
         const ringSrc = isSelected
           ? UI_PACK.frames.ringStates.blueGlow
           : UI_PACK.frames.ringStates.grayDisabled;
