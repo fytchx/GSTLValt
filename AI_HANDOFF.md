@@ -22,6 +22,7 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 - New StatBonus fields: physical/bleed/fire/frost/radiant damage (RunStats.tagDamage by ability tag), burnDuration (fire abilities' duration), chillSlow (chill duration), aoeRadius (aoe-tagged radius), killHeal, healingReceived, regenPct. All 1x at zero, so parity holds.
 - Forge (ArmoryOverlay forge mode): per line Reroll Value (REROLL_VALUE_COST by rarity, roll bar) and Reroll Affix (60 Gold + 15 Scrap); Legendary Reroll Enchant (2 Ley Gems); Enhance; Salvage shows Scrap/Gems.
 - Campfire: class card (Lv, XP bar, per-class records, 8 computed stats, loadout strip with locks). No gear on the Campfire; the loadout sheet is Starters / Manual / Spec / Seed.
+- Fix pass after phone screenshots: SFX has no synth fallback for sampled sounds (beeps were the 'arcade' sounds; clang uses crit sample; failed loads retry); armory --slot shrinks with dvh so the bag fits; class card grids can't overflow; START uses the master pack button (btn_start_master.png); talents are one row per node with a direct buy button (no popover).
 - NEXT: phase 3 = spec section 8.
 
 ## Latest (2026-12-09 — Progression v3 phase 1, Hark)

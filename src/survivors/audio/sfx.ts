@@ -104,21 +104,24 @@ const SAMPLE_MAP: Record<SfxKind, { files: string[]; gain: number; jitter: numbe
   arcane: { files: ['arcane'], gain: 0.3, jitter: 0.1 },
   crate: { files: ['crate'], gain: 0.5, jitter: 0.1 },
   power: { files: ['power'], gain: 0.5, jitter: 0 },
-  clang: { files: [], gain: 0.5, jitter: 0.08 },
+  clang: { files: ['crit'], gain: 0.35, jitter: 0.08 },
 };
 const buffers = new Map<string, AudioBuffer>();
-let loading = false;
 
+const pending = new Set<string>();
+
+/** Loads every sample once; a file that failed is retried on the next call. */
 function loadSamples(ac: AudioContext): void {
-  if (loading) return;
-  loading = true;
   for (const [path, url] of Object.entries(SAMPLE_URLS)) {
     const name = path.slice(path.lastIndexOf('/') + 1, -4);
+    if (buffers.has(name) || pending.has(name)) continue;
+    pending.add(name);
     fetch(url)
       .then((r) => r.arrayBuffer())
       .then((data) => ac.decodeAudioData(data))
       .then((buf) => buffers.set(name, buf))
-      .catch(() => {});
+      .catch((err) => console.warn('[sfx] sample failed', name, err))
+      .finally(() => pending.delete(name));
   }
 }
 
@@ -223,6 +226,9 @@ export function playSfx(kind: SfxKind): void {
 
   loadSamples(ac);
   if (playSample(ac, kind, Math.min(1, Math.max(0, s.sfxVolume)), xpOffset)) return;
+  // No synth fallback for sampled sounds (the old procedural beeps read as arcade):
+  // stay silent until the sample has decoded.
+  if (SAMPLE_MAP[kind].files.length > 0) return;
 
   const v = Math.min(1, Math.max(0, s.sfxVolume)) * 0.28;
 
