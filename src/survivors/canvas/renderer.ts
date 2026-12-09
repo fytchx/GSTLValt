@@ -1307,8 +1307,6 @@ export class SurvivorsRenderer {
       }
     }
     this.lastFlash = sim.castFlash;
-    const ascId = sim.spec?.ascendance.id;
-    const asc = ascId && ASC_POSE[ascId] ? a.frames(sheet, ASC_POSE[ascId]) : undefined;
     const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
     const charge = a.frames(sheet, 'charge');
     let fr = idle ? idle[((sim.time * 5) | 0) % idle.length] : walk[0];
@@ -1322,7 +1320,6 @@ export class SurvivorsRenderer {
       const pf = this.poseFrames;
       fr = pf[Math.min(pf.length - 1, ((pf.length / POSE_FPS - this.poseLeft) * POSE_FPS) | 0)];
     } else if (atk && atk.length <= 2 && sim.castFlash > 0) fr = wind && sim.castFlash > 0.11 ? wind[0] : atk[0];
-    else if (asc && sim.ascTime > 0) fr = asc[((sim.time * 14) | 0) % asc.length];
     else if (moving) fr = walk[((sim.time * 9) | 0) % walk.length];
     const flip = sim.faceX < 0;
     const hold = WEAPON_HOLDERS[sheet];
@@ -1458,8 +1455,6 @@ function poseFor(sheet: string, abilityId: string): string {
   const kind = ABILITIES[abilityId]?.kind;
   return (kind && POSE_BY_KIND[sheet]?.[kind]) || 'attack';
 }
-/** Ascendances that loop a pose strip while active (Bladestorm spins). */
-const ASC_POSE: Record<string, string> = { asc_bladestorm: 'whirl' };
 
 const DECOR_FX = new Set(['arc', 'crescent', 'nova', 'synergy', 'shout']);
 const NO_TEXTS: never[] = [];

@@ -13,6 +13,7 @@ import {
   type GearStat,
   type TalentNode,
 } from '../data/index';
+import { unlockLevelFor } from '../data/classes';
 import type { GearItem } from '../engine/lootAndCraft';
 import { equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
 import {
@@ -32,7 +33,6 @@ import { fmtDelta, fmtStat, fmtTime } from './format';
 import { classBanner, iconFor } from './icons';
 import { GearIcon, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
-import { SkillTreeModal } from './SkillTreeModal';
 import {
   UiBadge,
   UiButton,
@@ -75,7 +75,7 @@ export interface RunSetup extends RunPick {
 
 export type HubTab = 'hero' | 'armory' | 'altar' | 'merchant' | 'settings';
 type ArmorySub = 'gear' | 'forge';
-type AltarSub = 'talents' | 'seals' | 'ascendance';
+type AltarSub = 'talents' | 'seals';
 
 const TAB_TITLE: Record<HubTab, string> = { hero: 'Campfire', armory: 'Armory', altar: 'Altar', merchant: 'Merchant', settings: 'Settings' };
 
@@ -177,13 +177,18 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [selectedMode, setSelectedMode] = useState<"act1" | "act2" | "act3" | "endless">("act1");
 
   const cls = CLASSES[setup.classId];
-  const unlockedSpecs = save.unlockedSpecs[setup.classId] ?? [cls.specs[0].id];
+  const unlockedSpecs = save.unlockedSpecs[setup.classId] ?? [];
   const unlockedMoves = save.unlockedMoves[setup.classId] ?? [cls.dash.id];
-  const maxStarters = Math.max(1, Math.min(2, save.starterSlots[setup.classId] ?? 1));
+  const maxStarters = Math.max(1, Math.min(3, save.starterSlots[setup.classId] ?? 1));
 
   // Keep setup synchronized with save unlocks & starter slot cap
   useEffect(() => {
-    const validStarters = setup.starters.filter((id) => cls.starters.includes(id as never)).slice(0, maxStarters);
+    // One starting slot (Lv 0 default): the class's first starter, chosen automatically.
+    const unlockedA = save.unlockedAbilities[setup.classId] ?? [];
+    const validStarters =
+      maxStarters === 1
+        ? [cls.starters[0]]
+        : setup.starters.filter((id) => cls.starters.includes(id as never) && (id === cls.starters[0] || unlockedA.includes(id))).slice(0, maxStarters);
     const nextStarters = validStarters.length > 0 ? validStarters : cls.starters.slice(0, 1);
     const nextSpec = setup.specId && unlockedSpecs.includes(setup.specId) ? setup.specId : undefined;
     const nextDash = setup.dashId && unlockedMoves.includes(setup.dashId) ? setup.dashId : unlockedMoves[0] ?? cls.dash.id;
@@ -204,8 +209,9 @@ export const CampfireHub: React.FC<HubProps> = ({
 
   const spec = cls.specs.find((sp) => sp.id === setup.specId && unlockedSpecs.includes(sp.id));
   const allClassMoves = useMemo(
-    () => Array.from(new Set([cls.dash.id, ...cls.specs.map((sp) => sp.dashId)])),
-    [cls],
+    // the base dash is the manual ability only until the first one unlocks (Lv 5)
+    () => Array.from(new Set([...(unlockedMoves.includes(cls.dash.id) ? [cls.dash.id] : []), ...cls.specs.map((sp) => sp.dashId)])),
+    [cls, unlockedMoves],
   );
   const activeMoveId =
     setup.dashId && unlockedMoves.includes(setup.dashId) ? setup.dashId : unlockedMoves[0] ?? cls.dash.id;
@@ -215,12 +221,12 @@ export const CampfireHub: React.FC<HubProps> = ({
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
     const nextCls = CLASSES[id];
-    const slots = Math.max(1, Math.min(2, save.starterSlots[id] ?? 1));
-    const uSpecs = save.unlockedSpecs[id] ?? [nextCls.specs[0].id];
+    const slots = Math.max(1, Math.min(3, save.starterSlots[id] ?? 1));
+    const uSpecs = save.unlockedSpecs[id] ?? [];
     const uMoves = save.unlockedMoves[id] ?? [nextCls.dash.id];
     const next: RunPick = {
       classId: id,
-      starters: nextCls.starters.slice(0, slots),
+      starters: nextCls.starters.slice(0, 1).concat(slots > 1 ? nextCls.starters.slice(1, slots).filter((x) => (save.unlockedAbilities[id] ?? []).includes(x)) : []),
       specId: uSpecs[0],
       dashId: uMoves[0] ?? nextCls.dash.id,
       seed: setup.seed,
@@ -239,14 +245,8 @@ export const CampfireHub: React.FC<HubProps> = ({
     }
     const sp = cls.specs.find((x) => x.id === id);
     if (!sp) return;
-    // Spec and Movement Ability are decoupled: only ensure spec's starting ability is included if unlocked
-    const lock = sp.startingAbilityId;
-    const abilUnlocked = save.unlockedAbilities[setup.classId]?.includes(lock);
-    const starters =
-      abilUnlocked && !setup.starters.includes(lock)
-        ? [lock, ...setup.starters.filter((x) => x !== lock)].slice(0, maxStarters)
-        : setup.starters.slice(0, maxStarters);
-    setSetup({ ...setup, specId: id, starters });
+    // Spec, manual ability and starters are independent picks (SAVE_VERSION 3).
+    setSetup({ ...setup, specId: id });
   };
 
   const pickMove = (id: string) => {
@@ -255,10 +255,9 @@ export const CampfireHub: React.FC<HubProps> = ({
   };
 
   const toggleStarter = (id: string) => {
-    if (maxStarters === 1) {
-      setSetup({ ...setup, starters: [id] });
-      return;
-    }
+    // One slot: the first starter is locked in automatically.
+    if (maxStarters === 1) return;
+    if (id !== cls.starters[0] && !(save.unlockedAbilities[setup.classId] ?? []).includes(id)) return;
     if (spec && id === spec.startingAbilityId && setup.starters.includes(id)) return;
     const has = setup.starters.includes(id);
     let next = has ? setup.starters.filter((x) => x !== id) : [...setup.starters, id];
@@ -343,9 +342,8 @@ export const CampfireHub: React.FC<HubProps> = ({
         backLabel={tab === 'hero' ? 'Return to Title' : 'Return to Campfire'}
         currencies={{
           gold: save.gold,
-          talentEssence: save.talentEssence,
           scrap: save.scrap,
-          leyEmbers: save.leyEmbers,
+          leyGems: save.leyGems,
         }}
         rightSlot={
           <>
@@ -424,7 +422,7 @@ export const CampfireHub: React.FC<HubProps> = ({
 
         {tab === 'altar' && (
           <div className="v2-view sv-enter-anim" key="tab-altar">
-            <V2Tabs value={altarSub} options={[['talents', 'Talents'], ['seals', 'Seals'], ['ascendance', 'Ascendance']]} onChange={setAltarSub} />
+            <V2Tabs value={altarSub} options={[['talents', 'Talents'], ['seals', 'Seals']]} onChange={setAltarSub} />
             {altarSub === 'talents' && (
               <TalentsV2
                 save={save}
@@ -438,27 +436,6 @@ export const CampfireHub: React.FC<HubProps> = ({
               <V2Frame frame="frame_window_thin" className="v2-window v2-seals">
                 <AltarTab save={save} onOffer={onOfferAltar} />
               </V2Frame>
-            )}
-            {altarSub === 'ascendance' && (
-              <div className="v2-altar">
-                <HeroNameplate classId={setup.classId} sub="Charges from kills during a run" onSelectClass={pickClass} />
-                <div className="v2-asc-row">
-                  {cls.specs.map((sp, i) => {
-                    const ok = save.unlockedSpecs[setup.classId].includes(sp.id);
-                    const frame = (['frame_card_tall_rare', 'frame_card_tall_epic', 'frame_card_tall_legendary'] as const)[i] ?? 'frame_card_tall_common';
-                    return (
-                      <V2Frame key={sp.id} frame={ok ? frame : 'frame_card_tall_common'} className={`v2-asc${ok ? '' : ' locked'}`}>
-                        <b>{sp.ascendance.name}</b>
-                        <span className="v2-muted">{sp.name}{ok ? '' : ' · Locked'}</span>
-                        <span>{sp.ascendance.description}</span>
-                        <span className="v2-muted" style={{ marginTop: 'auto' }}>
-                          {sp.ascendance.duration}s · {sp.ascendance.charge.amount} {sp.ascendance.charge.source}
-                        </span>
-                      </V2Frame>
-                    );
-                  })}
-                </div>
-              </div>
             )}
           </div>
         )}
@@ -523,7 +500,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                 size={38}
                 badge={!unlocked ? 'lock' : on ? 'check' : null}
                 disabled={!unlocked}
-                title={unlocked ? `${mDef?.name ?? mid} (${mDef?.cooldown ?? 0}s)` : 'Locked — Unlock via Talents or Bosses'}
+                title={unlocked ? `${mDef?.name ?? mid} (${mDef?.cooldown ?? 0}s)` : `Unlocks at class Lv ${unlockLevelFor(cls, mid) ?? '?'}`}
                 onClick={() => pickMove(mid)}
               >
                 {img ? <img src={img} alt={mDef?.name ?? mid} /> : <span>{(mDef?.name ?? mid)[0]}</span>}
@@ -557,7 +534,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                 {!ok && <UiBadge kind="lock" size={11} className="ui-inline-lock" />}
                 {sp.name}
               </span>
-              <span className="sv-spec-asc">{ok ? sp.ascendance.name : 'Locked'}</span>
+              <span className="sv-spec-asc">{ok ? sp.passiveDescription : `🔒 Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
             </UiButton>
           );
         })}

@@ -62,8 +62,8 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, s
                 <span>+{rewards.gold.toLocaleString()} Gold</span>
               </span>
               <span className="sv-wallet-item sv-cur-te">
-                <CurrencyIcon kind="talentEssence" size={16} />
-                <span>+{rewards.talentEssence} TE</span>
+                <CurrencyIcon kind="leyGems" size={16} />
+                <span>+{rewards.leyGems} Ley Gems</span>
               </span>
             </div>
 

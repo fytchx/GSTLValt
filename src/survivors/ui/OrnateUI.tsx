@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { iconFor } from './icons';
 import { getAtlas } from '../canvas/atlas';
 import { ATLAS } from '../canvas/art/atlasData';
+import { CURRENCY_ICONS } from './uiTheme';
 
 /** Ornate dark-iron & aged-gold panel with filigree corner SVGs. */
 export const OrnatePanel: React.FC<{
@@ -100,9 +101,14 @@ export const GearIcon: React.FC<{
 
 /** Icons for the persistent currencies (ui/icons). */
 export const CurrencyIcon: React.FC<{
-  kind: 'gold' | 'talentEssence' | 'scrap' | 'rerollTokens';
+  kind: 'gold' | 'leyGems' | 'scrap' | 'rerollTokens';
   size?: number;
-}> = ({ kind, size = 16 }) => <UiGlyph name={kind} size={size} className="sv-cur-icon" />;
+}> = ({ kind, size = 16 }) =>
+  kind === 'leyGems' ? (
+    <img src={CURRENCY_ICONS.leyGems.src} alt="" width={size} height={size} className="sv-cur-icon ui-px" draggable={false} />
+  ) : (
+    <UiGlyph name={kind} size={size} className="sv-cur-icon" />
+  );
 
 /** Live animated canvas preview of a character or boss sprite from atlas.png. */
 export const SpritePreview: React.FC<{

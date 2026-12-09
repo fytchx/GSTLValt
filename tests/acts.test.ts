@@ -116,14 +116,14 @@ runTest('killing an elite drops a Gear Chest, Talent Essence and Gold', () => {
   assert.equal(sim.chests.length, 0);
 });
 
-runTest('run rewards open each Gear Chest into an Uncommon+ item and pay found TE', () => {
+runTest('run rewards open each Gear Chest into an Uncommon+ item and pay found Ley Gems', () => {
   let n = 0;
   const base = { time: 30, level: 3, kills: 20, won: false, goldFound: 0, classId: 'warrior' as const };
   const none = runRewards(base, () => 0.01, () => `i${n++}`);
-  const two = runRewards({ ...base, chests: 2, talentFound: 6 }, () => 0.01, () => `i${n++}`);
+  const two = runRewards({ ...base, chests: 2, leyGemsFound: 6 }, () => 0.01, () => `i${n++}`);
   assert.equal(two.items.length, none.items.length + 2);
   assert.ok(two.items.every((it) => it.rarity !== 'common'));
-  assert.equal(two.talentEssence, none.talentEssence + 6);
+  assert.equal(two.leyGems, none.leyGems + 6);
 });
 
 runTest('random-event hook calls the registered handler (chunk 6 entry point)', () => {

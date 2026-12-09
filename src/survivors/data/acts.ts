@@ -85,7 +85,6 @@ export const ELITE_RULES = {
   slowMul: 0.6, // chill lasts 60%, freeze becomes a chill
   knockbackMul: 0.25,
   gold: 15, // Gold found on kill
-  talentCluster: 3, // Talent Essence on kill
   essenceMul: 1.15, // XP Essence from elites (+15% so 5 skills can rank up)
   chestGrabRadius: 26,
   bannerSeconds: 2.6,

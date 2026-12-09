@@ -60,6 +60,7 @@ import {
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
+import { LEY_GEM_SOURCES } from '../data/currencies';
 import type { SoulEchoSnapshot } from './persistence';
 
 export const STEP = 1 / 60;
@@ -328,7 +329,7 @@ export interface SimInput {
 
 export interface SimOptions {
   classId?: ClassId;
-  /** Two of the class's three starters. Defaults to the first two. */
+  /** 1..3 of the class's starters. Defaults to the first two (tests / golden). */
   starters?: string[];
   seed?: number | string;
   /** Gear + talent bonuses. */
@@ -451,13 +452,8 @@ export class SurvivorsSim {
   /** Seconds left on the burst's stat bonuses. */
   burstTime = 0;
   private resourceTicks: number[] = [];
-  // --- specialization + Ascendance
+  // --- specialization (Ascendance removed 12-09, SAVE_VERSION 3)
   readonly spec: SpecDefinition | null;
-  /** Ascendance meter, 0..charge.amount. */
-  ascCharge = 0;
-  /** Seconds left on an active Ascendance. */
-  ascTime = 0;
-  private ascPulseT = 0;
   private critProcCd = 0;
   private hurtProcCd = 0;
   private nthCastCount = 0;
@@ -522,7 +518,10 @@ export class SurvivorsSim {
   trader: TraderNpc | null = null;
   traderOffers: TraderOffer[] = [];
   /** Talent Essence picked up this run (paid out at run end). */
-  talentFound = 0;
+  /** Ley Gems picked up this run (elites, mimics, crystal veins). */
+  leyGemsFound = 0;
+  /** Vault Mimics slain this run (Descent Score). */
+  mimicsKilled = 0;
   /** Announcements for the HUD; it shifts them off. */
   banners: SimBanner[] = [];
   sfxQueue: SfxKind[] = [];
@@ -565,10 +564,11 @@ export class SurvivorsSim {
     this.unlockedSet = opts.unlockedAbilities ? new Set(opts.unlockedAbilities) : null;
     this.tagBias = [...(opts.tagBias ?? [])];
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
-    let chosen = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
-    // a spec locks its starting ability into slot 1
+    // 1..3 starters (SAVE_VERSION 3: one slot by default, the class tree adds two)
+    let chosen = picked.length >= 1 ? picked.slice(0, 3) : this.cls.starters.slice(0, 1);
+    // a spec locks its starting ability into slot 1 (same slot count)
     const lock = this.spec?.startingAbilityId;
-    if (lock && ABILITIES[lock] && !chosen.includes(lock)) chosen = [lock, chosen[0]];
+    if (lock && ABILITIES[lock] && !chosen.includes(lock)) chosen = [lock, ...chosen].slice(0, chosen.length);
     this.starters = chosen;
     for (const id of this.starters) this.addAbility(id);
     this.onRandomEvent('mimic', () => this.spawnMimicChest());
@@ -630,7 +630,6 @@ export class SurvivorsSim {
   burstStat(key: keyof StatBonus): number {
     let v = 0;
     if (this.burstTime > 0) v += this.cls.resource?.burst.statBonuses?.[key] ?? 0;
-    if (this.ascTime > 0) v += this.spec?.ascendance.statBonuses?.[key] ?? 0;
     if (this.sprintTime > 0 && key === 'moveSpeed') v += 0.65;
     if (this.pyroRush && key === 'moveSpeed') v += 0.45;
     if (this.enrageTime > 0) {
@@ -642,42 +641,9 @@ export class SurvivorsSim {
     return v;
   }
 
-  get ascendanceReady(): boolean {
-    return !!this.spec && this.ascTime <= 0 && this.ascCharge >= this.spec.ascendance.charge.amount;
-  }
-
-  /** Player presses the Ascendance button. */
-  activateAscendance(): boolean {
-    if (!this.ascendanceReady || this.state !== 'playing') return false;
-    const asc = this.spec!.ascendance;
-    this.ascCharge = 0;
-    this.ascTime = asc.duration;
-    this.ascPulseT = 0;
-    this.pushFx('synergy', this.px, this.py, 0, 0, 200, this.cls.auraColor, 1);
-    this.sfxQueue.push('power');
-    return true;
-  }
-
-  private chargeAscendance(source: 'kills' | 'resourceCaps' | 'time', n: number): void {
-    const c = this.spec?.ascendance.charge;
-    if (!c || c.source !== source || this.ascTime > 0) return;
-    this.ascCharge = Math.min(c.amount, this.ascCharge + n);
-  }
-
-  private stepAscendance(dt: number): void {
+  private stepProcCooldowns(dt: number): void {
     this.critProcCd = Math.max(0, this.critProcCd - dt);
     this.hurtProcCd = Math.max(0, this.hurtProcCd - dt);
-    this.chargeAscendance('time', dt);
-    if (this.ascTime <= 0 || !this.spec) return;
-    this.ascTime = Math.max(0, this.ascTime - dt);
-    const asc = this.spec.ascendance;
-    if (asc.pulseAbilityId && asc.pulseInterval) {
-      this.ascPulseT -= dt;
-      if (this.ascPulseT <= 0) {
-        this.ascPulseT = asc.pulseInterval;
-        this.castProxy(asc.pulseAbilityId, asc.pulseScale ?? 1);
-      }
-    }
   }
 
   get haste(): number {
@@ -1215,7 +1181,6 @@ export class SurvivorsSim {
       this.killKind.push((e.eliteId && this.eliteDef(e)?.sprite) || e.kind);
     }
     this.stats.kills++;
-    this.chargeAscendance('kills', 1);
     const heal = this.spec?.passiveHooks.onKillHealPct;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal);
     if (e.kind === 'warden') {
@@ -1227,11 +1192,10 @@ export class SurvivorsSim {
       this.triggerHitStop(0.035);
       this.dropGem(e.x, e.y, 40);
       this.chestsFound++;
-      this.talentFound += 2;
       this.goldFound += Math.round(30 * (this.mutator?.goldMul ?? 1));
       this.sfxQueue.push('chest');
       this.pushFx('nova', e.x, e.y, 0, 0, 75, '#5ee6ff', 0.4);
-      this.banners.push({ text: 'SOUL-ECHO VANQUISHED', sub: '+1 Gear Chest · +2 TE · +30 Gold', color: '#5ee6ff' });
+      this.banners.push({ text: 'SOUL-ECHO VANQUISHED', sub: '+1 Gear Chest · +30 Gold', color: '#5ee6ff' });
       return;
     }
     if (e.elite) {
@@ -1315,7 +1279,6 @@ export class SurvivorsSim {
   private fireBurst(r: ClassResourceConfig): void {
     this.resource = 0;
     this.resourceCaps++;
-    this.chargeAscendance('resourceCaps', 1);
     this.burstTime = r.burst.duration;
     this.pendingNextCast = r.burst.nextCast ?? null;
     this.pushFx('synergy', this.px, this.py, 0, 0, 90, this.cls.resourceColor, 0.5);
@@ -1868,8 +1831,13 @@ export class SurvivorsSim {
     const def = this.eliteDef(e);
     this.dropGem(e.x, e.y, Math.round((def?.xp ?? 20) * ELITE_RULES.essenceMul));
     this.goldFound += ELITE_RULES.gold;
-    this.talentFound += ELITE_RULES.talentCluster;
     this.elitesKilled++;
+    const isMimic = e.eliteId === MIMIC_ELITE.id;
+    if (isMimic) this.mimicsKilled++;
+    if (this.rng.gemRng() < (isMimic ? LEY_GEM_SOURCES.mimicChance : LEY_GEM_SOURCES.eliteChance)) {
+      this.leyGemsFound++;
+      this.banners.push({ text: 'LEY GEM', sub: '+1 Ley Gem', color: '#5fc8ff' });
+    }
     if (e.eliteId) this.slainElites.push(e.eliteId);
     const i = this.elitesAlive.indexOf(e);
     if (i >= 0) this.elitesAlive.splice(i, 1);
@@ -2331,7 +2299,7 @@ export class SurvivorsSim {
     this.invuln = Math.max(0, this.invuln - dt);
     this.shoutBuff = Math.max(0, this.shoutBuff - dt);
     this.burstTime = Math.max(0, this.burstTime - dt);
-    this.stepAscendance(dt);
+    this.stepProcCooldowns(dt);
     this.ironCd = Math.max(0, this.ironCd - dt);
     this.castFlash = Math.max(0, this.castFlash - dt);
     this.sprintTime = Math.max(0, this.sprintTime - dt);

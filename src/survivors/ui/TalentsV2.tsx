@@ -69,7 +69,7 @@ export const TalentsV2: React.FC<{
         }}
         right={
           <span className="v2-gold">
-            <img src={CURRENCY_ICONS.talentEssence.src} alt="" width={12} height={12} className="ui-px" /> {save.talentEssence}
+            <img src={CURRENCY_ICONS.leyGems.src} alt="" width={12} height={12} className="ui-px" /> {save.leyGems}
           </span>
         }
       />
@@ -165,7 +165,7 @@ export const TalentsV2: React.FC<{
             ) : (
               <V2Button tone="gold" size="wide" disabled={!canRankUp(save, classId, sel)} onClick={() => onRank(sel)}>
                 {tierOpen(sel.tier) ? 'Learn' : `Tier ${sel.tier} locked`}
-                <img src={CURRENCY_ICONS.talentEssence.src} alt="" /> {sel.cost}
+                <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {sel.cost}
               </V2Button>
             )}
           </>

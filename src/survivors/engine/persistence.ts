@@ -1,18 +1,31 @@
 // Versioned localStorage save. Everything persistent lives in SaveData;
 // in-run state (Essence, levels, drafted abilities) never touches it.
 
-import { LEY_EMBER_SOURCES } from '../data/currencies';
-import { CLASSES, type ClassId } from '../data/classes';
+import { LEY_GEM_SOURCES } from '../data/currencies';
+import { CLASSES, CLASS_UNLOCK_MILESTONES, type ClassId } from '../data/classes';
 import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
-import { ALTAR_SEALS, type AltarSeal } from '../data/altar';
-import { GEAR_SLOTS, SHOP } from '../data/gear';
+import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
+import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
 import { TALENT_TREES, TIER_GATE, type TalentNode } from '../data/talentTrees';
-import type { GearItem } from './lootAndCraft';
+import { meetsLevel, type GearItem } from './lootAndCraft';
 import type { Equipped } from './statCalc';
 
 export const SAVE_KEY = 'dreadspire.survivors.save';
-/** 2: 8 gear slots (+gloves, offhand) and Ley Embers (12-09). */
-export const SAVE_VERSION = 2;
+/**
+ * 2: 8 gear slots (+gloves, offhand) and Ley Embers (12-09).
+ * 3: Ley Gems (Ley Embers + Talent Essence 1:1), visible per-class levels with
+ *    level-gated specs/manual abilities, per-class records, gear level
+ *    requirements, Ascendance removed.
+ */
+export const SAVE_VERSION = 3;
+
+export interface ClassRecord {
+  runs: number;
+  wins: number;
+  bestTime: number;
+  bestScore: number;
+  bestEndlessTime: number;
+}
 
 export interface SoulEchoSnapshot {
   classId: ClassId;
@@ -33,10 +46,9 @@ export interface SaveMilestones {
 export interface SaveData {
   version: number;
   gold: number;
-  talentEssence: number;
   scrap: number;
-  /** Reforge currency (placeholder name). */
-  leyEmbers: number;
+  /** Premium currency: class tree, Legendary enchant rerolls, seals. */
+  leyGems: number;
   rerollTokens: number;
   inventory: GearItem[];
   equipped: Record<ClassId, Equipped>;
@@ -53,6 +65,11 @@ export interface SaveData {
   awakenedSeals: string[];
   milestones: SaveMilestones;
   lastEcho?: SoulEchoSnapshot;
+  classRecords: Record<ClassId, ClassRecord>;
+}
+
+function emptyRecord(): ClassRecord {
+  return { runs: 0, wins: 0, bestTime: 0, bestScore: 0, bestEndlessTime: 0 };
 }
 
 function emptyEquipped(): Equipped {
@@ -64,9 +81,8 @@ export function newSave(): SaveData {
   return {
     version: SAVE_VERSION,
     gold: 0,
-    talentEssence: 0,
     scrap: 0,
-    leyEmbers: 0,
+    leyGems: 0,
     rerollTokens: 0,
     inventory: [],
     equipped: Object.fromEntries(classes.map((c) => [c, emptyEquipped()])) as Record<ClassId, Equipped>,
@@ -75,12 +91,13 @@ export function newSave(): SaveData {
     record: { runs: 0, wins: 0, bestTime: 0 },
     classXp: Object.fromEntries(classes.map((c) => [c, 0])) as Record<ClassId, number>,
     unlockedAbilities: Object.fromEntries(classes.map((c) => [c, [...CLASSES[c].initialUnlocks]])) as Record<ClassId, string[]>,
-    unlockedSpecs: Object.fromEntries(classes.map((c) => [c, [CLASSES[c].specs[0].id]])) as Record<ClassId, string[]>,
+    unlockedSpecs: Object.fromEntries(classes.map((c) => [c, [] as string[]])) as Record<ClassId, string[]>,
     unlockedMoves: Object.fromEntries(classes.map((c) => [c, [CLASSES[c].dash.id]])) as Record<ClassId, string[]>,
     starterSlots: Object.fromEntries(classes.map((c) => [c, 1])) as Record<ClassId, number>,
     unlockedShared: [...INITIAL_SHARED_ABILITIES],
     awakenedSeals: [],
     milestones: { kragSlain: false, vexSlain: false, vaneSlain: false, mimicSlain: false, wardenSlain: false, maxRunLevel: 1 },
+    classRecords: Object.fromEntries(classes.map((c) => [c, emptyRecord()])) as Record<ClassId, ClassRecord>,
   };
 }
 
@@ -88,16 +105,20 @@ export function newSave(): SaveData {
 export function migrate(raw: unknown): SaveData {
   const base = newSave();
   if (!raw || typeof raw !== 'object') return base;
-  const r = raw as Partial<SaveData>;
+  const r = raw as Partial<SaveData> & { talentEssence?: number; leyEmbers?: number };
   const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
   const s: SaveData = {
     ...base,
     gold: num(r.gold, 0),
-    talentEssence: num(r.talentEssence, 0),
     scrap: num(r.scrap, 0),
-    leyEmbers: num(r.leyEmbers, 0),
+    // v2 -> v3: Ley Embers and Talent Essence both become Ley Gems (1:1)
+    leyGems: num(r.leyGems, 0) + num(r.leyEmbers, 0) + num(r.talentEssence, 0),
     rerollTokens: Math.min(SHOP.maxRerollTokens, num(r.rerollTokens, 0)),
-    inventory: Array.isArray(r.inventory) ? r.inventory.filter((i) => i && typeof i.id === 'string' && Array.isArray(i.stats)) : [],
+    inventory: Array.isArray(r.inventory)
+      ? r.inventory
+          .filter((i) => i && typeof i.id === 'string' && Array.isArray(i.stats) && RARITY[i.rarity])
+          .map((i) => ({ ...i, requiredLevel: typeof i.requiredLevel === 'number' ? i.requiredLevel : RARITY[i.rarity].requiredLevel }))
+      : [],
     nextItemId: num(r.nextItemId, 1),
     record: { ...base.record, ...(r.record ?? {}) },
     lastEcho: r.lastEcho && typeof r.lastEcho.label === 'string' ? r.lastEcho : undefined,
@@ -118,14 +139,22 @@ export function migrate(raw: unknown): SaveData {
     }
     const us = r.unlockedSpecs?.[c];
     if (Array.isArray(us) && us.length) {
-      s.unlockedSpecs[c] = Array.from(new Set([CLASSES[c].specs[0].id, ...us.filter((x) => typeof x === 'string')]));
+      s.unlockedSpecs[c] = Array.from(new Set(us.filter((x) => typeof x === 'string')));
     }
     const um = r.unlockedMoves?.[c];
     if (Array.isArray(um) && um.length) {
       s.unlockedMoves[c] = Array.from(new Set([CLASSES[c].dash.id, ...um.filter((x) => typeof x === 'string')]));
     }
-    const ss = r.starterSlots?.[c];
-    if (typeof ss === 'number' && ss >= 1) s.starterSlots[c] = Math.min(2, Math.floor(ss));
+    const cr = r.classRecords?.[c];
+    if (cr && typeof cr === 'object') {
+      s.classRecords[c] = {
+        runs: num(cr.runs, 0),
+        wins: num(cr.wins, 0),
+        bestTime: num(cr.bestTime, 0),
+        bestScore: num(cr.bestScore, 0),
+        bestEndlessTime: num(cr.bestEndlessTime, 0),
+      };
+    }
   }
   if (Array.isArray(r.unlockedShared)) {
     s.unlockedShared = Array.from(new Set([...INITIAL_SHARED_ABILITIES, ...r.unlockedShared.filter((x) => typeof x === 'string')]));
@@ -162,33 +191,53 @@ export function applyAltarSeal(save: SaveData, seal: AltarSeal): void {
 }
 
 
-/** Sync decoupled Spec, Class Movement Ability, and 2nd Starter Slot unlocks from progression. */
+/** Class level shown in menus (Level 0 at 0 XP). */
+export function classLevel(save: SaveData, classId: ClassId): number {
+  return classLevelForXp(save.classXp[classId] ?? 0);
+}
+
+/** Starting ability slots: 1, +1 per rank of the class tree's `starter_slots` node (max 3). */
+export function starterSlotsFor(save: SaveData, classId: ClassId): number {
+  return Math.max(1, Math.min(3, 1 + (save.talents[classId]?.starter_slots ?? 0)));
+}
+
+/**
+ * Level-gated unlocks (SAVE_VERSION 3). Specs and manual abilities come ONLY
+ * from class level (CLASS_UNLOCK_MILESTONES); the base dash is the manual
+ * ability until the first one unlocks at Lv 5. Anything unlocked stays unlocked.
+ */
 export function syncProgressionUnlocks(save: SaveData): void {
   for (const c of Object.keys(CLASSES) as ClassId[]) {
     const cls = CLASSES[c];
-    const spent = Object.values(save.talents[c] ?? {}).reduce((a, b) => a + b, 0);
-    const xp = save.classXp[c] ?? 0;
-
-    // 2nd Starter Slot unlocks once the player has 2+ talent points in that class or 2+ runs
-    if (spent >= 2 || save.record.runs >= 2) {
-      save.starterSlots[c] = 2;
+    const lv = classLevel(save, c);
+    const specs = new Set<string>();
+    const moves = new Set<string>();
+    for (const m of CLASS_UNLOCK_MILESTONES) {
+      const sp = cls.specs[m.index];
+      if (!sp || lv < m.level) continue;
+      if (m.kind === 'spec') specs.add(sp.id);
+      else moves.add(sp.dashId);
     }
-
-    // Spec 2 & Move 2
-    const specs = new Set(save.unlockedSpecs[c] ?? [cls.specs[0].id]);
-    const moves = new Set(save.unlockedMoves[c] ?? [cls.dash.id]);
-    if (spent >= 3 || xp >= 150 || save.milestones.kragSlain) {
-      if (cls.specs[1]) specs.add(cls.specs[1].id);
-      if (cls.specs[0]) moves.add(cls.specs[0].dashId);
-      if (cls.specs[1]) moves.add(cls.specs[1].dashId);
-    }
-    if (spent >= 6 || xp >= 400 || save.milestones.vexSlain || save.milestones.wardenSlain) {
-      if (cls.specs[2]) specs.add(cls.specs[2].id);
-      if (cls.specs[2]) moves.add(cls.specs[2].dashId);
-    }
+    if (moves.size === 0) moves.add(cls.dash.id);
     save.unlockedSpecs[c] = Array.from(specs);
     save.unlockedMoves[c] = Array.from(moves);
+    save.starterSlots[c] = starterSlotsFor(save, c);
   }
+}
+
+/** Equip is blocked until the class reaches the item's required level. */
+export function canEquip(save: SaveData, classId: ClassId, item: GearItem): boolean {
+  return meetsLevel(item, classLevel(save, classId));
+}
+
+/** Count a finished run on the class's own record. */
+export function recordClassRun(save: SaveData, classId: ClassId, r: { won: boolean; time: number; score: number; endlessTime: number }): void {
+  const rec = save.classRecords[classId] ?? (save.classRecords[classId] = emptyRecord());
+  rec.runs++;
+  if (r.won) rec.wins++;
+  rec.bestTime = Math.max(rec.bestTime, r.time);
+  rec.bestScore = Math.max(rec.bestScore, r.score);
+  rec.bestEndlessTime = Math.max(rec.bestEndlessTime, r.endlessTime);
 }
 
 /** Check hidden class-level & milestone secrets; returns newly awakened seals. */
@@ -205,7 +254,7 @@ export function checkAltarDiscoveries(save: SaveData): AltarSeal[] {
     if (save.awakenedSeals.includes(seal.id)) continue;
     if (seal.secretCheck(ctx)) {
       applyAltarSeal(save, seal);
-      save.leyEmbers += LEY_EMBER_SOURCES.altarDiscovery;
+      save.leyGems += LEY_GEM_SOURCES.altarDiscovery;
       found.push(seal);
     }
   }
@@ -220,11 +269,11 @@ export function offerAtAltar(save: SaveData, sealId: string): AltarSeal | null {
   if (!seal) return null;
   const g = seal.cost.gold ?? 0;
   const sc = seal.cost.scrap ?? 0;
-  const te = seal.cost.talentEssence ?? 0;
-  if (save.gold < g || save.scrap < sc || save.talentEssence < te) return null;
+  const lg = seal.cost.leyGems ?? 0;
+  if (save.gold < g || save.scrap < sc || save.leyGems < lg) return null;
   save.gold -= g;
   save.scrap -= sc;
-  save.talentEssence -= te;
+  save.leyGems -= lg;
   applyAltarSeal(save, seal);
   return seal;
 }
@@ -283,7 +332,7 @@ export function canRankUp(save: SaveData, classId: ClassId, node: TalentNode): b
   const ranks = save.talents[classId];
   const r = ranks[node.id] ?? 0;
   if (r >= node.maxRank) return false;
-  if (save.talentEssence < node.cost) return false;
+  if (save.leyGems < node.cost) return false;
   return pointsSpent(ranks, classId, node.tier) >= TIER_GATE[node.tier];
 }
 

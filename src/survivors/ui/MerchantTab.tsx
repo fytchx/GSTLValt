@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react';
 import { RARITY, SHOP, type ClassId } from '../data/index';
-import { LEY_EMBER_SOURCES } from '../data/currencies';
+import { LEY_GEM_SOURCES } from '../data/currencies';
 import type { SaveData } from '../engine/persistence';
 import type { GearItem } from '../engine/lootAndCraft';
 import { iconFor } from './icons';
@@ -68,10 +68,10 @@ export const MerchantTab: React.FC<Props> = ({ save, classId, buyCache, onBuyTok
         {iconFor('questScroll') && <img src={iconFor('questScroll')!} alt="" />}
         <div className="v2-shelf-copy">
           <b>Daily Quests</b>
-          <span>Three a day, {LEY_EMBER_SOURCES.dailyQuest} Ley Ember each. Coming soon.</span>
+          <span>Three a day, {LEY_GEM_SOURCES.dailyQuest} Ley Gem each. Coming soon.</span>
         </div>
         <V2Button tone="dark" disabled>
-          <img src={CURRENCY_ICONS.leyEmbers.src} alt="" /> Soon
+          <img src={CURRENCY_ICONS.leyGems.src} alt="" /> Soon
         </V2Button>
       </V2Frame>
     </div>

@@ -127,7 +127,7 @@ export const RunDevMenu: React.FC<RunProps> = ({ sim, onClose }) => {
                 <button className="sv-btn" onClick={act(() => (sim.goldFound += 100), '+100 Gold')}>
                   +100 run Gold
                 </button>
-                <button className="sv-btn" onClick={act(() => (sim.talentFound += 5), '+5 Talent Essence')}>
+                <button className="sv-btn" onClick={act(() => (sim.leyGemsFound += 5), '+5 Ley Gems (run)')}>
                   +5 run TE
                 </button>
                 <button
@@ -351,7 +351,7 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
             <CurrencyIcon kind="gold" size={14} /> {save.gold.toLocaleString()}
           </span>
           <span className="sv-wallet-item sv-cur-te">
-            <CurrencyIcon kind="talentEssence" size={14} /> {save.talentEssence}
+            <CurrencyIcon kind="leyGems" size={14} /> {save.leyGems}
           </span>
           <span className="sv-wallet-item sv-cur-scrap">
             <CurrencyIcon kind="scrap" size={14} /> {save.scrap.toLocaleString()}
@@ -374,7 +374,7 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
                   onClick={() => {
                     update((s) => {
                       s.gold += 5000;
-                      s.talentEssence += 100;
+                      s.leyGems += 100;
                       s.scrap += 1000;
                       s.rerollTokens = SHOP.maxRerollTokens;
                     });

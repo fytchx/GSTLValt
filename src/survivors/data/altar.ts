@@ -8,7 +8,7 @@ import type { ClassId } from './classes';
 export interface AltarCost {
   gold?: number;
   scrap?: number;
-  talentEssence?: number;
+  leyGems?: number;
 }
 
 export interface AltarContext {
@@ -44,17 +44,37 @@ export interface AltarSeal {
   secretCheck: (ctx: AltarContext) => boolean;
 }
 
-/** Hidden Class Mastery level from accumulated classXp (never shown raw). */
-export function classLevelForXp(xp: number): number {
-  let lv = 1;
-  let need = 120;
-  let rem = Math.max(0, xp);
-  while (rem >= need && lv < 20) {
+/** XP needed to go from class level `lv` to `lv + 1` (Level 0 based, uncapped). */
+export function xpForNextClassLevel(lv: number): number {
+  return Math.round(60 + lv * 35 + Math.pow(lv, 1.55) * 12);
+}
+
+export interface ClassXpProgress {
+  level: number;
+  /** XP into the current level. */
+  current: number;
+  /** XP the current level needs. */
+  needed: number;
+  /** 0..1 */
+  pct: number;
+}
+
+/** Visible class level and progress for accumulated classXp. Level 0 at 0 XP. */
+export function classXpProgress(xp: number): ClassXpProgress {
+  let lv = 0;
+  let rem = Math.max(0, Math.floor(xp));
+  let need = xpForNextClassLevel(0);
+  while (rem >= need && lv < 999) {
     rem -= need;
     lv++;
-    need = Math.round(need * 1.45);
+    need = xpForNextClassLevel(lv);
   }
-  return lv;
+  return { level: lv, current: rem, needed: need, pct: need > 0 ? rem / need : 0 };
+}
+
+/** Visible class level from accumulated classXp (0 at 0 XP). */
+export function classLevelForXp(xp: number): number {
+  return classXpProgress(xp).level;
 }
 
 export const ALTAR_SEALS: AltarSeal[] = [
@@ -68,7 +88,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'Something iron-bound rumbles beneath the Cells. Break the first jailer, or spill coin and essence.',
     lore: 'Before the Vaults flooded with ash, the outer guard struck their shields in unison to crack stone and bone alike. Krag kept the rhythm; now it answers your hand.',
     rewardText: 'Unlocks Warrior Starter: Thunder Clap (and Seismic Shatter / Colossus Smash synergies).',
-    cost: { gold: 80, talentEssence: 2 },
+    cost: { gold: 80, leyGems: 2 },
     secretCheck: (c) => c.kragSlain || classLevelForXp(c.classXp.warrior) >= 2,
   },
   {
@@ -80,7 +100,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'A torn war-banner hangs silent in the Yard. Endure five minutes of iron, or offer gold and essence.',
     lore: 'No horn survived the first riot, only throats raw with defiance. Those who stood past the fifth bell learned to turn breath itself into a weapon.',
     rewardText: 'Unlocks Warrior Draft Skill: Battle Shout.',
-    cost: { gold: 120, talentEssence: 3 },
+    cost: { gold: 120, leyGems: 3 },
     secretCheck: (c) => c.bestTime >= 300 && classLevelForXp(c.classXp.warrior) >= 2 || classLevelForXp(c.classXp.warrior) >= 3,
   },
   {
@@ -92,7 +112,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'Vex carved his tally into the Pits. Outlast him, or feed the Altar steel and blood.',
     lore: 'A dull blade kills slow; a jagged one teaches fear. The Pit-fighters honed their edges on prison grates so no wound would ever close.',
     rewardText: 'Unlocks Warrior Draft Skill: Rend.',
-    cost: { gold: 160, scrap: 30, talentEssence: 4 },
+    cost: { gold: 160, scrap: 30, leyGems: 4 },
     secretCheck: (c) => c.vexSlain || classLevelForXp(c.classXp.warrior) >= 4,
   },
 
@@ -106,7 +126,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'A hum lingers behind the iron bars. Felling the first keeper or mastering the arcane stirs it.',
     lore: 'The Ley-Vaults were never meant to hold prisoners—they were built to bottle a dying star. A single shard still drifts through the stone.',
     rewardText: 'Unlocks Mage Starter: Arcane Orb (and Arcane Meteor / Glacial Singularity synergies).',
-    cost: { gold: 80, talentEssence: 2 },
+    cost: { gold: 80, leyGems: 2 },
     secretCheck: (c) => c.kragSlain || classLevelForXp(c.classXp.mage) >= 2,
   },
   {
@@ -118,7 +138,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'Footsteps that burn never fade. Walk deep into the Yard as a scholar of flame, or pay the tithe.',
     lore: 'When the pyre-keepers sealed the lower grates, the stone drank their fire. Even now, the floor remembers how to ignite.',
     rewardText: 'Unlocks Mage Draft Skill: Pyre Trail.',
-    cost: { gold: 120, talentEssence: 3 },
+    cost: { gold: 120, leyGems: 3 },
     secretCheck: (c) => (c.bestTime >= 300 && classLevelForXp(c.classXp.mage) >= 2) || classLevelForXp(c.classXp.mage) >= 3,
   },
   {
@@ -130,7 +150,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'Vane hoards the ember, yet the deepest cell freezes. Topple him, or offer crystal and iron.',
     lore: 'Fire draws the eye, but cold finishes the sentence. Where the ley-lines thin, frost sharpens into glass.',
     rewardText: 'Unlocks Mage Draft Skill: Ice Lance.',
-    cost: { gold: 160, scrap: 30, talentEssence: 4 },
+    cost: { gold: 160, scrap: 30, leyGems: 4 },
     secretCheck: (c) => c.vaneSlain || classLevelForXp(c.classXp.mage) >= 4,
   },
 
@@ -154,7 +174,7 @@ export const ALTAR_SEALS: AltarSeal[] = [
     whisper: 'Chains pull even without hands. Reach the Deep Block, or pay the Altar in full.',
     lore: 'No inmate escapes the tenth bell on foot alone. The Vaults bend space inward toward anyone who lingers too long.',
     rewardText: 'Unlocks Shared Vault Skill (All Classes): Ley-Snare.',
-    cost: { gold: 140, scrap: 35, talentEssence: 2 },
+    cost: { gold: 140, scrap: 35, leyGems: 2 },
     secretCheck: (c) => c.bestTime >= 450 || classLevelForXp(c.classXp.warrior) >= 3 || classLevelForXp(c.classXp.mage) >= 3,
   },
 

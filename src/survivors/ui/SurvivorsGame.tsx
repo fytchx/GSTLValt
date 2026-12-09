@@ -4,9 +4,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
-import { SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
+import { CLASSES, SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, reforgeStat, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canRankUp, checkAltarDiscoveries, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { canEquip, canRankUp, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -23,8 +23,28 @@ import './uiV2.gen.css';
 import './uiV2.css';
 
 /** Build a run from the pick + whatever is saved for that class. */
-export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
-  const items = equippedItems(save, pick.classId);
+/** Enforce the level-gated loadout rules on whatever the hub sent. */
+export function sanitizePick(save: SaveData, pick: RunPick): RunPick {
+  const cls = CLASSES[pick.classId];
+  const slots = starterSlotsFor(save, pick.classId);
+  const unlocked = save.unlockedAbilities[pick.classId] ?? [];
+  const starters =
+    slots === 1
+      ? [cls.starters[0]]
+      : pick.starters.filter((id) => cls.starters.includes(id as never) && (id === cls.starters[0] || unlocked.includes(id))).slice(0, slots);
+  const specs = save.unlockedSpecs[pick.classId] ?? [];
+  const moves = save.unlockedMoves[pick.classId] ?? [cls.dash.id];
+  return {
+    ...pick,
+    starters: starters.length ? starters : [cls.starters[0]],
+    specId: pick.specId && specs.includes(pick.specId) ? pick.specId : undefined,
+    dashId: pick.dashId && moves.includes(pick.dashId) ? pick.dashId : moves[0] ?? cls.dash.id,
+  };
+}
+
+export function buildRunSetup(save: SaveData, rawPick: RunPick): RunSetup {
+  const pick = sanitizePick(save, rawPick);
+  const items = equippedItems(save, pick.classId).filter((i) => !i || canEquip(save, pick.classId, i));
   return {
     ...pick,
     bonuses: [gearBonus(items), talentBonus(pick.classId, save.talents[pick.classId])],
@@ -78,7 +98,7 @@ export const SurvivorsGame: React.FC = () => {
 
   const finish = useCallback(
     (sim: SurvivorsSim): RunRewards => {
-      let rewards: RunRewards = { gold: 0, talentEssence: 0, leyEmbers: 0, items: [] };
+      let rewards: RunRewards = { gold: 0, leyGems: 0, items: [], runScore: 0, classXpEarned: 0, score: { base: 0, actMul: 1, endlessMul: 1 } };
       update((s) => {
         rewards = runRewards(
           {
@@ -89,32 +109,45 @@ export const SurvivorsGame: React.FC = () => {
             goldFound: sim.goldFound,
             classId: sim.cls.id,
             chests: sim.chestsFound,
-            talentFound: sim.talentFound,
+            leyGemsFound: sim.leyGemsFound,
+            elitesSlain: Math.max(0, sim.elitesKilled - sim.mimicsKilled),
+            mimicsSlain: sim.mimicsKilled,
+            actIndex: sim.act.index,
+            actDuration: sim.act.duration,
           },
           Math.random,
           () => itemId(s),
         );
         s.gold += rewards.gold;
-        s.talentEssence += rewards.talentEssence;
-        s.leyEmbers += rewards.leyEmbers;
+        s.leyGems += rewards.leyGems;
         // free keystone rerolls are spent first, then bought tokens
         s.rerollTokens = Math.max(0, s.rerollTokens - Math.max(0, sim.rerollsUsed - sim.base.rerolls));
         // full inventory: salvage overflow automatically
         for (const it of rewards.items) {
           if (s.inventory.length < SHOP.inventoryCap) s.inventory.push(it);
-          else s.scrap += salvageValue(it);
+          else {
+            const v = salvageValue(it);
+            s.scrap += v.scrap;
+            s.leyGems += v.leyGems;
+          }
         }
         s.record.runs++;
         if (sim.state === 'won') s.record.wins++;
         s.record.bestTime = Math.max(s.record.bestTime, sim.stats.time);
+        recordClassRun(s, sim.cls.id, {
+          won: sim.state === 'won',
+          time: sim.stats.time,
+          score: rewards.runScore,
+          endlessTime: Math.max(0, sim.stats.time - sim.act.duration),
+        });
         s.lastEcho = {
           classId: sim.cls.id,
           level: sim.level,
           damageMul: Number(Math.max(1, sim.damageMul).toFixed(2)),
           label: `${sim.cls.name} Echo (Lv ${sim.level})`,
         };
-        // Chunk 8: hidden class mastery XP + milestone secrets + Blood Altar check
-        s.classXp[sim.cls.id] += Math.round(sim.stats.time * 0.8 + sim.stats.kills * 0.5 + (sim.state === 'won' ? 120 : 0));
+        // Class XP = 25% of the Descent Score; level unlocks sync below
+        s.classXp[sim.cls.id] += rewards.classXpEarned;
         s.milestones.maxRunLevel = Math.max(s.milestones.maxRunLevel, sim.level);
         if (sim.state === 'won') s.milestones.wardenSlain = true;
         for (const eid of sim.slainElites) {
@@ -124,6 +157,7 @@ export const SurvivorsGame: React.FC = () => {
           else if (eid === 'mimic') s.milestones.mimicSlain = true;
         }
         checkAltarDiscoveries(s);
+        syncProgressionUnlocks(s);
       });
       return rewards;
     },
@@ -131,7 +165,10 @@ export const SurvivorsGame: React.FC = () => {
   );
 
   const armory: ArmoryActions = {
-    equip: (classId, item) => update((s) => void (s.equipped[classId][item.slot] = item.id)),
+    equip: (classId, item) =>
+      update((s) => {
+        if (canEquip(s, classId, item)) s.equipped[classId][item.slot] = item.id;
+      }),
     unequip: (classId, item) =>
       update((s) => {
         if (s.equipped[classId][item.slot] === item.id) s.equipped[classId][item.slot] = null;
@@ -150,14 +187,16 @@ export const SurvivorsGame: React.FC = () => {
       update((s) => {
         const it = s.inventory.find((i) => i.id === item.id);
         if (!it) return;
-        const left = reforgeStat(it, statIndex, s.leyEmbers, Math.random);
-        if (left !== null) s.leyEmbers = left;
+        const left = reforgeStat(it, statIndex, s.leyGems, Math.random);
+        if (left !== null) s.leyGems = left;
       }),
     salvage: (item) =>
       update((s) => {
         const idx = s.inventory.findIndex((i) => i.id === item.id);
         if (idx < 0) return;
-        s.scrap += salvageValue(s.inventory[idx]);
+        const v = salvageValue(s.inventory[idx]);
+        s.scrap += v.scrap;
+        s.leyGems += v.leyGems;
         s.inventory.splice(idx, 1);
         for (const c of Object.keys(s.equipped) as ClassId[])
           for (const k of Object.keys(s.equipped[c]) as (keyof SaveData['equipped'][ClassId])[])
@@ -178,14 +217,14 @@ export const SurvivorsGame: React.FC = () => {
   const rankUp = (classId: ClassId, node: TalentNode) =>
     update((s) => {
       if (!canRankUp(s, classId, node)) return;
-      s.talentEssence -= node.cost;
+      s.leyGems -= node.cost;
       s.talents[classId][node.id] = (s.talents[classId][node.id] ?? 0) + 1;
       syncProgressionUnlocks(s);
     });
 
   const refund = (classId: ClassId) =>
     update((s) => {
-      for (const n of TALENT_TREES[classId]) s.talentEssence += (s.talents[classId][n.id] ?? 0) * n.cost;
+      for (const n of TALENT_TREES[classId]) s.leyGems += (s.talents[classId][n.id] ?? 0) * n.cost;
       s.talents[classId] = {};
     });
 

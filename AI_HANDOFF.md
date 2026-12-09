@@ -17,6 +17,14 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 **Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
 
+## Latest (2026-12-09 — Progression v3 phase 1, Hark)
+- SAVE_VERSION 3 (persistence.ts migrate: leyEmbers + talentEssence -> leyGems, requiredLevel backfilled, classRecords).
+- data/altar.ts: xpForNextClassLevel / classXpProgress / classLevelForXp (Level 0 based). lootAndCraft.ts: descentScore, runLeyGems, RunSummary, salvageValue -> {scrap, leyGems}, meetsLevel. persistence.ts: classLevel, starterSlotsFor (1 + talents.starter_slots), syncProgressionUnlocks (CLASS_UNLOCK_MILESTONES in classes.ts), canEquip, recordClassRun.
+- sim.ts: Ascendance gone; leyGemsFound + mimicsKilled; gem rolls use rng.gemRng (own stream, parity golden unchanged). 1..3 starters.
+- SurvivorsGame.sanitizePick enforces loadout rules; gear over the class level is ignored in runs and blocked in the Armory (Req. Lv badge).
+- Talent nodes temporarily cost Ley Gems (same numbers) until the phase 2 Gold+Gem tree. SkillTreeModal deleted.
+- NEXT: phase 2 = spec sections 5-7, phase 3 = section 8 (see docs/DECISIONS.md 12-09 Progression v3).
+
 ## Latest (2026-12-09 — Master hero art in menus + clean title, Hark)
 - `scripts/art/cut_masters.py`: keys art/masters/master_<id>.png -> public/assets/heroes/<id>_full.webp (640 tall) + <id>_bust.webp (160 sq). Bust crops in BUST table.
 - Campfire = CampfireShowcase (CampfireScene.tsx): one hero at a time, full master art with idle breathe (.v2-hero-art), bust chips + swipe to switch, tap hero for loadout. Armory doll uses the full master art behind the slots. HeroPortrait uses busts.

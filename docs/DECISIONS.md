@@ -51,3 +51,11 @@ Lore, secrets, class progression, random events, loot, and items feed each other
 ## 2026-12-09 — Menus fit one screen
 - No page scrolling in the hub. Long lists page (arrows + dots); details open as popovers; the loadout and settings open as bottom sheets.
 - Menu art comes from the Gemini UI pack v2 (docs/GEMINI_UI_PACK_V2_PROMPT.md). One painted backdrop per station.
+
+## 2026-12-09 — Progression v3 (Zane's spec, phase 1 built)
+- SAVE_VERSION 3. Per-class levels start at 0, curve `60 + lv*35 + lv^1.55*12`. Class XP = 25% of the Descent Score.
+- Level 0: one starter (`starters[0]`, auto) + base dash. Manual abilities unlock at Lv 5/18/22, specs at Lv 10/15/20; pick 1 of each.
+- Ascendance removed entirely.
+- Ley Gems replace Ley Embers and Talent Essence (1:1 on migrate). Sources: act clear 3 (4 in Act 2+), 5:00/8:00 survival on losses, 35% elites / 50% mimics, Legendary salvage 2 (3 at +3), seals 2, dailies 1, Endless +1 per 3:00 past 10:00, Ley Crystal Vein 1.
+- Gear needs class level: common 0, uncommon 3, rare 7, epic 12, legendary 17.
+- Still to build: phase 2 (forge 5 actions, class card + loadout sheet, Gold+Gem class tree) and phase 3 (enhancers, passives/shared/synergies, events/landmarks/mutators/pickups, dailies, Endless, the rest of the v2 screens).

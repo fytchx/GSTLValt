@@ -72,6 +72,8 @@ export interface RunRngStreams {
   readonly draftRng: PrngFn;
   /** In-combat crits, multicast, scatter, and general simulation rolls. */
   readonly combatRng: PrngFn;
+  /** Ley Gem drop rolls (own stream so gems never shift combat or loot parity). */
+  readonly gemRng: PrngFn;
 }
 
 export function createRunRng(seed?: number | string): RunRngStreams {
@@ -84,5 +86,6 @@ export function createRunRng(seed?: number | string): RunRngStreams {
     lootRng: mulberry32(numeric ^ 0xc2b2ae35),
     draftRng: mulberry32(numeric ^ 0x27d4eb2f),
     combatRng: mulberry32(numeric ^ 0x165667b1),
+    gemRng: mulberry32(numeric ^ 0x5bd1e995),
   };
 }

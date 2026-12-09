@@ -13,8 +13,9 @@ import {
   TALENT_TREES,
   type GearStat,
 } from '../src/survivors/data/index';
-import { enhance, enhanceCost, generateGear, REFORGE_COST, reforgeStat, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
-import { canRankUp, checkAltarDiscoveries, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
+import { descentScore, enhance, enhanceCost, generateGear, REFORGE_COST, reforgeStat, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
+import { classLevelForXp, classXpProgress, xpForNextClassLevel } from '../src/survivors/data/altar';
+import { canEquip, canRankUp, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 
@@ -80,12 +81,21 @@ runTest('rarity roll respects weights; caches never give Common', () => {
   for (let i = 0; i < 500; i++) assert.notEqual(rollRarity(rand, true), 'common');
 });
 
-runTest('salvage yields 5/12/25/50/100 Scrap (+half of enhance Scrap)', () => {
+runTest('salvage yields 5/12/25/50/100 Scrap (+half of enhance Scrap), Legendaries pay Ley Gems', () => {
   const rand = seeded(4);
-  assert.deepEqual(RARITIES.map((r) => salvageValue(generateGear('s', rand, { rarity: r }))), [5, 12, 25, 50, 100]);
+  assert.deepEqual(RARITIES.map((r) => salvageValue(generateGear('s', rand, { rarity: r })).scrap), [5, 12, 25, 50, 100]);
+  assert.deepEqual(RARITIES.map((r) => salvageValue(generateGear('s', rand, { rarity: r })).leyGems), [0, 0, 0, 0, 2]);
   const it = generateGear('s2', rand, { rarity: 'rare' });
   it.plus = 2;
-  assert.equal(salvageValue(it), 25 + Math.floor((10 + 25) / 2));
+  assert.equal(salvageValue(it).scrap, 25 + Math.floor((10 + 25) / 2));
+  const leg = generateGear('s3', rand, { rarity: 'legendary' });
+  leg.plus = 3;
+  assert.equal(salvageValue(leg).leyGems, 3);
+});
+
+runTest('v3: gear carries a class-level requirement by rarity', () => {
+  const rand = seeded(5);
+  assert.deepEqual(RARITIES.map((r) => generateGear('q', rand, { rarity: r }).requiredLevel), [0, 3, 7, 12, 17]);
 });
 
 runTest('enhancement +0..+5 costs the curve, needs both currencies, caps at +5', () => {
@@ -145,7 +155,7 @@ runTest('Haste really shortens cooldowns in the sim', () => {
 
 runTest('Skill Tree tier gates and costs', () => {
   const s = newSave();
-  s.talentEssence = 100;
+  s.leyGems = 100;
   const tree = TALENT_TREES.warrior;
   const t2 = tree.find((n) => n.tier === 2)!;
   const t1 = tree.find((n) => n.tier === 1)!;
@@ -232,8 +242,9 @@ runTest('gold is found in runs and rewards scale with time and wins', () => {
   const long = runRewards({ time: 420, level: 20, kills: 900, won: false, goldFound: 80, classId: 'warrior' }, seeded(1), next);
   const win = runRewards({ time: 640, level: 28, kills: 1800, won: true, goldFound: 150, classId: 'mage' }, seeded(1), next);
   assert.equal(short.items.length, 0);
-  assert.ok(long.gold > short.gold && long.talentEssence > short.talentEssence && long.items.length >= 2);
-  assert.ok(win.gold > long.gold && win.talentEssence >= 5);
+  assert.ok(long.gold > short.gold && long.runScore > short.runScore && long.items.length >= 2);
+  assert.ok(win.gold > long.gold && win.runScore > long.runScore && win.leyGems >= 3);
+  assert.equal(win.classXpEarned, Math.round(win.runScore * 0.25));
   assert.ok(RARITIES.indexOf(win.items[win.items.length - 1].rarity) >= 2, 'win guarantees a Rare+');
 });
 
@@ -260,7 +271,7 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   void STEP;
 });
 
-runTest('save v2: v1 saves migrate to 8 slots and Ley Embers', () => {
+runTest('save v3: v1/v2 saves migrate to 8 slots and Ley Gems', () => {
   const v1 = {
     version: 1,
     gold: 50,
@@ -269,22 +280,26 @@ runTest('save v2: v1 saves migrate to 8 slots and Ley Embers', () => {
   };
   const s = migrate(v1);
   assert.equal(s.version, SAVE_VERSION);
-  assert.equal(s.leyEmbers, 0);
+  assert.equal(s.leyGems, 0);
   assert.equal(s.equipped.mage.ring, 'a');
   assert.equal(s.equipped.mage.gloves, null);
   assert.equal(s.equipped.mage.offhand, null);
   assert.equal(GEAR_SLOTS.length, 8);
-  assert.equal(migrate({ leyEmbers: 7 }).leyEmbers, 7);
-  // Embers only from Act clears (not from plain runs)
+  assert.equal(migrate({ leyGems: 7 }).leyGems, 7);
+  // v2 Ley Embers + Talent Essence convert 1:1 into Ley Gems
+  assert.equal(migrate({ version: 2, leyEmbers: 4, talentEssence: 9 }).leyGems, 13);
+  assert.equal(s.inventory[0].requiredLevel, 7);
+  // plain short runs pay no gems; 5:00 survival pays one
   let n = 0;
   const next = () => `x${n++}`;
-  assert.equal(runRewards({ time: 300, level: 10, kills: 200, won: false, goldFound: 0, classId: 'mage' }, seeded(2), next).leyEmbers, 0);
-  assert.ok(runRewards({ time: 600, level: 25, kills: 900, won: true, goldFound: 0, classId: 'mage' }, seeded(2), next).leyEmbers > 0);
+  assert.equal(runRewards({ time: 240, level: 10, kills: 200, won: false, goldFound: 0, classId: 'mage' }, seeded(2), next).leyGems, 0);
+  assert.equal(runRewards({ time: 300, level: 10, kills: 200, won: false, goldFound: 0, classId: 'mage' }, seeded(2), next).leyGems, 1);
+  assert.ok(runRewards({ time: 600, level: 25, kills: 900, won: true, goldFound: 0, classId: 'mage' }, seeded(2), next).leyGems > 0);
   // Altar discoveries grant Embers
   const d = newSave();
   d.milestones.mimicSlain = true;
   const found = checkAltarDiscoveries(d);
-  assert.ok(found.length > 0 && d.leyEmbers > 0);
+  assert.ok(found.length > 0 && d.leyGems > 0);
 });
 
 runTest('variable frame steps (90/120 Hz) keep time exact and state sane', () => {
@@ -307,11 +322,11 @@ runTest('chunk 8: progressive unlocks, Blood Altar offerings & hidden discoverie
   // Cannot offer without currency
   assert.equal(offerAtAltar(s, 'seal_thunderClap'), null);
   s.gold = 100;
-  s.talentEssence = 3;
+  s.leyGems = 3;
   const awakened = offerAtAltar(s, 'seal_thunderClap');
   assert.ok(awakened);
   assert.equal(s.gold, 20);
-  assert.equal(s.talentEssence, 1);
+  assert.equal(s.leyGems, 1);
   assert.ok(s.unlockedAbilities.warrior.includes('thunderClap'));
 
   // Hidden milestone discovery (slaying Mimic awakens Blood Leech)
@@ -324,8 +339,8 @@ runTest('chunk 8: progressive unlocks, Blood Altar offerings & hidden discoverie
 runTest('chunk 8: Gear Reforge rerolls one stat line into a distinct stat', () => {
   const item = generateGear('g1', () => 0.1, { rarity: 'rare', classId: 'warrior' });
   const before = item.stats[0].stat;
-  assert.equal(reforgeStat(item, 0, 0, () => 0.9), null); // no Embers, no reforge
-  const w = reforgeStat(item, 0, REFORGE_COST.leyEmbers, () => 0.9);
+  assert.equal(reforgeStat(item, 0, 0, () => 0.9), null); // no gems, no reforge
+  const w = reforgeStat(item, 0, REFORGE_COST.leyGems, () => 0.9);
   assert.equal(w, 0);
   assert.notEqual(item.stats[0].stat, before);
   assert.equal(new Set(item.stats.map((x) => x.stat)).size, item.stats.length);
@@ -355,4 +370,51 @@ runTest('chunk 8: shared abilities cast and unlockedAbilities restricts draft po
   }
   assert.ok(t.hp < 500, 'Shared abilities should damage enemy');
   assert.ok(s2.hp > 100, 'Blood Leech should heal player');
+});
+
+runTest('v3: class levels start at 0 and gate manual abilities and specs', () => {
+  assert.equal(classLevelForXp(0), 0);
+  assert.equal(xpForNextClassLevel(0), 60);
+  const p = classXpProgress(70);
+  assert.equal(p.level, 1);
+  assert.equal(p.current, 10);
+  assert.equal(p.needed, xpForNextClassLevel(1));
+  const s = newSave();
+  syncProgressionUnlocks(s);
+  assert.deepEqual(s.unlockedSpecs.warrior, []);
+  assert.deepEqual(s.unlockedMoves.warrior, [CLASSES.warrior.dash.id]);
+  assert.equal(s.starterSlots.warrior, 1);
+  const xpAt = (lv: number) => {
+    let x = 0;
+    for (let i = 0; i < lv; i++) x += xpForNextClassLevel(i);
+    return x;
+  };
+  s.classXp.warrior = xpAt(5);
+  syncProgressionUnlocks(s);
+  assert.deepEqual(s.unlockedMoves.warrior, [CLASSES.warrior.specs[0].dashId]);
+  assert.deepEqual(s.unlockedSpecs.warrior, []);
+  s.classXp.warrior = xpAt(22);
+  syncProgressionUnlocks(s);
+  assert.equal(s.unlockedSpecs.warrior.length, 3);
+  assert.equal(s.unlockedMoves.warrior.length, 3);
+  // gear level requirement blocks equipping
+  const leg = generateGear('L', seeded(3), { rarity: 'legendary', classId: 'mage' });
+  assert.equal(canEquip(s, 'mage', leg), false);
+  assert.equal(canEquip(s, 'warrior', leg), true);
+  // per-class records
+  recordClassRun(s, 'mage', { won: true, time: 610, score: 4000, endlessTime: 10 });
+  assert.deepEqual(s.classRecords.mage, { runs: 1, wins: 1, bestTime: 610, bestScore: 4000, bestEndlessTime: 10 });
+  assert.equal(s.classRecords.warrior.runs, 0);
+  assert.equal(migrate(JSON.parse(JSON.stringify(s))).classRecords.mage.bestScore, 4000);
+});
+
+runTest('v3: Descent Score follows the formula', () => {
+  const r = { time: 600, level: 20, kills: 1000, won: true, goldFound: 0, classId: 'warrior' as const, elitesSlain: 3, mimicsSlain: 1, actIndex: 2, actDuration: 600 };
+  const base = 900 + 600 + 360 + 240 + 60 + 1200;
+  const d = descentScore(r);
+  assert.equal(d.base, base);
+  assert.equal(d.runScore, Math.round(base * 1.45));
+  assert.equal(d.classXpEarned, Math.round(d.runScore * 0.25));
+  // endless time multiplies
+  assert.ok(descentScore({ ...r, time: 900 }).endlessMul > 1);
 });

@@ -1,7 +1,7 @@
 // Armory (UI v2, no scrolling).
 // Gear: Reliquary paper doll (8 skull slots, weapon/offhand plinths), power line -> stats popover,
 //       paged 6x3 bag, item inspect popover with Equip/Unequip.
-// Forge: selected item on the anvil, stat lines with Reforge (Ley Embers), Enhance, Salvage, paged bag.
+// Forge: selected item on the anvil, stat lines with Reforge (Ley Gems), Enhance, Salvage, paged bag.
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -18,8 +18,8 @@ import {
   type GearSlot,
   type GearStat,
 } from '../data/index';
-import { enhanceCost, REFORGE_COST, type GearItem } from '../engine/lootAndCraft';
-import type { SaveData } from '../engine/persistence';
+import { enhanceCost, meetsLevel, REFORGE_COST, type GearItem } from '../engine/lootAndCraft';
+import { classLevel, type SaveData } from '../engine/persistence';
 import { enhancedValue, estimateItemPower } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
 import { iconFor } from './icons';
@@ -81,6 +81,7 @@ export const ArmoryOverlay: React.FC<{
   const [showStats, setShowStats] = useState(false);
   const [sort, setSort] = useState<SortMode>('rarity');
   const eq = save.equipped[classId];
+  const lv = classLevel(save, classId);
   const sel = save.inventory.find((i) => i.id === selId) ?? null;
   const equippedIds = new Set(Object.values(eq).filter(Boolean) as string[]);
   const inv = useMemo(() => {
@@ -189,8 +190,8 @@ export const ArmoryOverlay: React.FC<{
               rarity={it.rarity}
               selected={it.id === selId}
               check={equippedIds.has(it.id)}
-              badge={it.plus > 0 ? `+${it.plus}` : undefined}
-              title={it.name}
+              badge={!meetsLevel(it, lv) ? `Lv${it.requiredLevel}` : it.plus > 0 ? `+${it.plus}` : undefined}
+              title={meetsLevel(it, lv) ? it.name : `${it.name} (Req. Lv ${it.requiredLevel})`}
               onClick={() => pick(it)}
             >
               {icon(it)}
@@ -232,7 +233,7 @@ export const ArmoryOverlay: React.FC<{
                 {sel.plus > 0 && ` +${sel.plus}`}
               </div>
               <div className="v2-forge-sub">
-                {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)} · Reforge {REFORGE_COST.leyEmbers} Ember a line
+                {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)} · Reforge {REFORGE_COST.leyGems} Ember a line
               </div>
               <div className="v2-forge-lines">
                 {sel.stats.map((st, idx) => (
@@ -242,11 +243,11 @@ export const ArmoryOverlay: React.FC<{
                     {actions.reforge && (
                       <V2Button
                         tone="dark"
-                        disabled={save.leyEmbers < REFORGE_COST.leyEmbers}
-                        title={`Reforge this line (${REFORGE_COST.leyEmbers} Ley Ember)`}
+                        disabled={save.leyGems < REFORGE_COST.leyGems}
+                        title={`Reforge this line (${REFORGE_COST.leyGems} Ley Gem)`}
                         onClick={() => actions.reforge!(sel, idx)}
                       >
-                        ↻ <img src={CURRENCY_ICONS.leyEmbers.src} alt="" /> {REFORGE_COST.leyEmbers}
+                        ↻ <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {REFORGE_COST.leyGems}
                       </V2Button>
                     )}
                   </V2Frame>
@@ -340,6 +341,9 @@ export const ArmoryOverlay: React.FC<{
                 </div>
                 <div className="v2-pop-sub">
                   {RARITY[sel.rarity].name} {SLOT_NAMES[sel.slot]} · Pwr {estimateItemPower(sel)}
+                  {sel.requiredLevel > 0 && (
+                    <span className={`v2-req${meetsLevel(sel, lv) ? '' : ' bad'}`}> · Req. Lv {sel.requiredLevel}</span>
+                  )}
                 </div>
               </div>
               <V2IconButton className="v2-pop-close" glyph="✕" aria-label="Close" onClick={() => setInspect(false)} />
@@ -366,12 +370,14 @@ export const ArmoryOverlay: React.FC<{
                 <V2Button
                   tone="gold"
                   size="wide"
+                  disabled={!meetsLevel(sel, lv)}
                   onClick={() => {
+                    if (!meetsLevel(sel, lv)) return;
                     actions.equip(classId, sel);
                     setInspect(false);
                   }}
                 >
-                  Equip
+                  {meetsLevel(sel, lv) ? 'Equip' : `Req. Lv ${sel.requiredLevel}`}
                 </V2Button>
               )}
             </div>

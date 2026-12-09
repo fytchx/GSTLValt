@@ -45,9 +45,12 @@ runTest('2-of-3 starter selection: chosen pair owned, third goes to the draft po
     assert.ok(sim.draftPool().includes(cls.starters[0]));
     for (const e of cls.extras) assert.ok(sim.draftPool().includes(e));
   }
-  // invalid picks fall back to the first two
+  // invalid picks fall back to the first starter (one slot, SAVE_VERSION 3)
   const bad = new SurvivorsSim({ classId: 'mage', starters: ['heroicStrike', 'cleave'] });
-  assert.deepEqual(bad.abilities.map((a) => a.def.id), CLASSES.mage.starters.slice(0, 2));
+  assert.deepEqual(bad.abilities.map((a) => a.def.id), CLASSES.mage.starters.slice(0, 1));
+  // a single starter is a valid loadout
+  const one = new SurvivorsSim({ classId: 'warrior', starters: ['heroicStrike'] });
+  assert.deepEqual(one.starters, ['heroicStrike']);
 });
 
 runTest('stats: Warrior 240 HP / 18% def, Mage 180 HP / 8% def; defense reduces damage', () => {
@@ -318,33 +321,27 @@ runTest('specs: every class has 3 specs whose ids and ability refs resolve', () 
   for (const cls of Object.values(CLASSES)) {
     assert.equal(cls.specs.length, 3, cls.id);
     for (const sp of cls.specs) {
-      for (const id of [sp.id, sp.ascendance.id]) {
+      for (const id of [sp.id]) {
         assert.ok(!seen.has(id) && !ABILITIES[id], `id clash ${id}`);
         seen.add(id);
       }
       assert.ok(cls.starters.includes(sp.startingAbilityId as never), `${sp.id} start`);
       const h = sp.passiveHooks;
-      for (const ref of [h.onCritAbilityId, h.everyNthCast?.abilityId, h.onHurt?.abilityId, sp.ascendance.pulseAbilityId]) {
+      for (const ref of [h.onCritAbilityId, h.everyNthCast?.abilityId, h.onHurt?.abilityId]) {
         if (ref) assert.ok(ABILITIES[ref], `${sp.id} -> ${ref}`);
       }
     }
   }
 });
 
-runTest('specs: starting ability is locked in and Ascendance charges, fires and ends', () => {
+runTest('specs: starting ability is locked in (slot count kept)', () => {
   for (const cls of Object.values(CLASSES)) {
     for (const sp of cls.specs) {
       const sim = new SurvivorsSim({ classId: cls.id, specId: sp.id, starters: cls.starters.filter((s) => s !== sp.startingAbilityId).slice(0, 2), seed: 3 });
       assert.ok(sim.starters.includes(sp.startingAbilityId), `${sp.id} lock`);
+      assert.equal(sim.starters.length, 2);
       sim.hp = sim.maxHp = 1e9;
-      let fired = false;
-      for (let t = 0; t < 240 && !fired; t += 1) {
-        steps(sim, 1);
-        if (sim.ascendanceReady) fired = sim.activateAscendance();
-      }
-      assert.ok(fired, `${sp.id} never charged`);
-      steps(sim, sp.ascendance.duration + 0.5);
-      assert.equal(sim.ascTime, 0, `${sp.id} ascendance ended`);
+      steps(sim, 20);
     }
   }
 });
@@ -352,7 +349,6 @@ runTest('specs: starting ability is locked in and Ascendance charges, fires and 
 runTest('no spec = base class (parity safe)', () => {
   const sim = new SurvivorsSim({ classId: 'warrior', seed: 1 });
   assert.equal(sim.spec, null);
-  assert.equal(sim.ascendanceReady, false);
 });
 
 runTest('chunk1: string seed produces identical draft cards and isolated sub-streams', () => {

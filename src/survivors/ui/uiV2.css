@@ -385,3 +385,4 @@
 .v2-tab { color: #b9ae98; text-shadow: 0 1px 2px #000; }
 .v2-tab.on { color: #ffe3a0; text-shadow: 0 0 8px rgba(255, 200, 110, 0.55), 0 1px 2px #000; }
 .v2-np-portrait .sv-kit-portrait::after { display: none; }
+.v2-req { color: #c9b98f; } .v2-req.bad { color: #ff6a5a; font-weight: 700; }

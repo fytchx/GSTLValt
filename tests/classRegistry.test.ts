@@ -33,7 +33,6 @@ runTest('registry: each class is complete', () => {
     for (const k of ['color', 'resourceColor', 'auraColor'] as const) assert.match(cls[k], /^#[0-9a-f]{6}$/i, `${cls.id}.${k}`);
     for (const sp of cls.specs) {
       assert.ok(sig.includes(sp.startingAbilityId), `${cls.id}/${sp.id}: starting ability not in kit`);
-      assert.ok(sp.ascendance.charge.amount > 0, `${cls.id}/${sp.id}: Ascendance has no fill rule`);
     }
   }
 });
@@ -47,7 +46,7 @@ runTest('registry: ability, synergy and class ids never collide', () => {
     for (const a of s.pair) assert.ok(kit.includes(a) || ABILITIES[a]?.shared, `synergy ${s.id}: ${a} not in ${s.classId} kit`);
   }
   for (const c of Object.values(CLASSES)) for (const sp of c.specs) {
-    assert.ok(!ab.has(sp.id) && !ab.has(sp.ascendance.id), `${sp.id}: spec/ascendance id collides`);
+    assert.ok(!ab.has(sp.id), `${sp.id}: spec id collides`);
   }
 });
 

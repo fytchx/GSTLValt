@@ -17,7 +17,7 @@ function canAfford(save: SaveData, c: AltarCost): boolean {
   return (
     save.gold >= (c.gold ?? 0) &&
     save.scrap >= (c.scrap ?? 0) &&
-    save.talentEssence >= (c.talentEssence ?? 0)
+    save.leyGems >= (c.leyGems ?? 0)
   );
 }
 
@@ -179,10 +179,10 @@ export const AltarTab: React.FC<Props> = ({ save, onOffer }) => {
                               {seal.cost.scrap}
                             </span>
                           )}
-                          {(seal.cost.talentEssence ?? 0) > 0 && (
+                          {(seal.cost.leyGems ?? 0) > 0 && (
                             <span className="sv-trader-cost">
-                              <img src={CURRENCY_ICONS.talentEssence.src} alt="" width={13} height={13} className="ui-px" />
-                              {seal.cost.talentEssence}
+                              <img src={CURRENCY_ICONS.leyGems.src} alt="" width={13} height={13} className="ui-px" />
+                              {seal.cost.leyGems}
                             </span>
                           )}
                         </UiButton>

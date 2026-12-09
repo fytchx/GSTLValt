@@ -64,20 +64,6 @@ export interface ClassResourceConfig {
   };
 }
 
-/** Ascendance ultimate. Ids live in their own namespace (`asc_*`). (chunk 4) */
-export interface AscendanceDefinition {
-  id: string;
-  name: string;
-  duration: number;
-  description: string;
-  /** How the Ascendance meter fills. Required so every class answers it. */
-  charge: { source: 'kills' | 'resourceCaps' | 'time'; amount: number };
-  statBonuses?: StatBonuses;
-  pulseAbilityId?: string;
-  pulseInterval?: number;
-  /** Damage/size scale for the pulse (default 1). */
-  pulseScale?: number;
-}
 
 /** Specialization (chunk 4). Ids live in their own namespace (`spec_*`). */
 export interface SpecDefinition {
@@ -111,7 +97,6 @@ export interface SpecDefinition {
     /** When hurt, cast this ability (thorns), max once per `icd` s. */
     onHurt?: { abilityId: string; scale: number; icd: number };
   };
-  ascendance: AscendanceDefinition;
 }
 
 export interface DashDefinition {
@@ -195,20 +180,17 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       {
         id: 'spec_arms', name: 'Arms', startingAbilityId: 'heroicStrike', dashId: 'armsCharge',
         passiveDescription: 'Crits apply Rend. Enemies below 30% HP take +35% damage.',
-        passiveHooks: { execute: { belowPct: 0.3, bonus: 0.35 }, onCritAbilityId: 'rend', onCritScale: 0.6, onCritIcd: 0.6 },
-        ascendance: { id: 'asc_bladestorm', name: 'Bladestorm', duration: 8, description: 'Spin for 8s, cleaving in every direction.', charge: { source: 'kills', amount: 120 }, statBonuses: { moveSpeed: 0.2 }, pulseAbilityId: 'thunderClap', pulseInterval: 0.5, pulseScale: 0.8 },
+        passiveHooks: { execute: { belowPct: 0.3, bonus: 0.35 }, onCritAbilityId: 'rend', onCritScale: 0.6, onCritIcd: 0.6 }
       },
       {
         id: 'spec_fury', name: 'Fury', startingAbilityId: 'cleave', dashId: 'furyEnrage',
         passiveDescription: '+10% Attack Speed. Every 4th melee cast hurls a free Throwing Axe.',
-        passiveHooks: { statBonuses: { attackSpeed: 0.1 }, everyNthCast: { n: 4, tag: 'melee', abilityId: 'throwingAxe', scale: 1 } },
-        ascendance: { id: 'asc_avatar_slaughter', name: 'Avatar of Slaughter', duration: 10, description: '10s of +30% Multi-Cast and +30% Attack Speed.', charge: { source: 'kills', amount: 120 }, statBonuses: { multicast: 0.3, attackSpeed: 0.3 } },
+        passiveHooks: { statBonuses: { attackSpeed: 0.1 }, everyNthCast: { n: 4, tag: 'melee', abilityId: 'throwingAxe', scale: 1 } }
       },
       {
         id: 'spec_protection', name: 'Protection', startingAbilityId: 'thunderClap', dashId: 'protectionBulwark',
         passiveDescription: '30% of your Defense becomes damage. Getting hit sends out a thorns shockwave.',
-        passiveHooks: { defenseToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } },
-        ascendance: { id: 'asc_unbreakable', name: 'Unbreakable Bastion', duration: 10, description: '+50% Defense for 10s, Thunder Clap every 2s.', charge: { source: 'kills', amount: 120 }, statBonuses: { defense: 0.5 }, pulseAbilityId: 'thunderClap', pulseInterval: 2 },
+        passiveHooks: { defenseToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } }
       },
     ],
     initialUnlocks: ['heroicStrike', 'cleave', 'throwingAxe'],
@@ -244,20 +226,17 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       {
         id: 'spec_pyromancy', name: 'Pyromancy', startingAbilityId: 'fireball', dashId: 'pyromancyToggle',
         passiveDescription: 'Crits ignite: a free Fireball. Burning enemies take +15% damage.',
-        passiveHooks: { onCritAbilityId: 'fireball', onCritScale: 0.5, onCritIcd: 0.8, statusDamage: { status: 'burn', bonus: 0.15 } },
-        ascendance: { id: 'asc_combustion', name: 'Combustion', duration: 10, description: '10s of +100% Crit Chance and +20% damage.', charge: { source: 'kills', amount: 120 }, statBonuses: { crit: 1, damage: 0.2 } },
+        passiveHooks: { onCritAbilityId: 'fireball', onCritScale: 0.5, onCritIcd: 0.8, statusDamage: { status: 'burn', bonus: 0.15 } }
       },
       {
         id: 'spec_cryomancy', name: 'Cryomancy', startingAbilityId: 'frostNova', dashId: 'cryomancyIceBlock',
         passiveDescription: 'Chilled enemies take +20% damage from all sources.',
-        passiveHooks: { statusDamage: { status: 'chill', bonus: 0.2 } },
-        ascendance: { id: 'asc_glacial', name: 'Glacial Singularity', duration: 10, description: 'Frost Nova bursts from you every 1.2s for 10s.', charge: { source: 'kills', amount: 120 }, pulseAbilityId: 'frostNova', pulseInterval: 1.2 },
+        passiveHooks: { statusDamage: { status: 'chill', bonus: 0.2 } }
       },
       {
         id: 'spec_arcanist', name: 'Arcanist', startingAbilityId: 'arcaneOrb', dashId: 'arcanistBlink',
         passiveDescription: '+15% Multi-Cast chance.',
-        passiveHooks: { statBonuses: { multicast: 0.15 } },
-        ascendance: { id: 'asc_ley_overload', name: 'Ley-Overload', duration: 8, description: 'Chain Lightning arcs every 0.5s for 8s, +20% Multi-Cast.', charge: { source: 'kills', amount: 120 }, statBonuses: { multicast: 0.2 }, pulseAbilityId: 'chainLightning', pulseInterval: 0.5 },
+        passiveHooks: { statBonuses: { multicast: 0.15 } }
       },
     ],
     initialUnlocks: ['fireball', 'frostNova', 'chainLightning'],
@@ -296,20 +275,17 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       {
         id: 'spec_vindication', name: 'Vindication', startingAbilityId: 'zealotStrike', dashId: 'vindicationSprint',
         passiveDescription: 'Crits call down a Judgment.',
-        passiveHooks: { onCritAbilityId: 'judgment', onCritScale: 0.6, onCritIcd: 0.7 },
-        ascendance: { id: 'asc_avenging_wrath', name: 'Avenging Wrath', duration: 10, description: '10s of +100% Attack Speed and +30% Crit.', charge: { source: 'kills', amount: 120 }, statBonuses: { attackSpeed: 1, crit: 0.3 } },
+        passiveHooks: { onCritAbilityId: 'judgment', onCritScale: 0.6, onCritIcd: 0.7 }
       },
       {
         id: 'spec_sentinel', name: 'Sentinel', startingAbilityId: 'judgment', dashId: 'sentinelBarrier',
         passiveDescription: '+15% Defense.',
-        passiveHooks: { statBonuses: { defense: 0.15 }, blockCdrSeconds: 0.25 },
-        ascendance: { id: 'asc_guardian', name: 'Guardian of the Spire', duration: 10, description: '+45% Defense for 10s, Iron Aegis every 1.5s.', charge: { source: 'kills', amount: 120 }, statBonuses: { defense: 0.45 }, pulseAbilityId: 'ironAegis', pulseInterval: 1.5 },
+        passiveHooks: { statBonuses: { defense: 0.15 }, blockCdrSeconds: 0.25 }
       },
       {
         id: 'spec_inquisition', name: 'Inquisition', startingAbilityId: 'purgingFlame', dashId: 'inquisitionBlind',
         passiveDescription: 'Burns and bleeds deal 35% more. Each kill heals 0.5% Max HP.',
-        passiveHooks: { dotTickRateMult: 1.35, onKillHealPct: 0.005 },
-        ascendance: { id: 'asc_wrath_spire', name: 'Wrath of the Spire', duration: 10, description: 'Judgment falls every 0.8s for 10s.', charge: { source: 'kills', amount: 120 }, pulseAbilityId: 'judgment', pulseInterval: 0.8 },
+        passiveHooks: { dotTickRateMult: 1.35, onKillHealPct: 0.005 }
       },
     ],
     // no Blood Altar secrets for the Paladin yet: whole kit open from the start
@@ -327,3 +303,31 @@ export const CLASS_ORDER = Object.keys(CLASSES) as ClassId[];
 export const INITIAL_CLASS_ABILITIES = Object.fromEntries(
   CLASS_ORDER.map((id) => [id, CLASSES[id].initialUnlocks]),
 ) as Record<ClassId, string[]>;
+
+/** What a class level unlocks (SAVE_VERSION 3). `index` is into `cls.specs`. */
+export interface ClassUnlockMilestone {
+  level: number;
+  kind: 'manual' | 'spec';
+  index: 0 | 1 | 2;
+}
+
+export const CLASS_UNLOCK_MILESTONES: ClassUnlockMilestone[] = [
+  { level: 5, kind: 'manual', index: 0 },
+  { level: 10, kind: 'spec', index: 0 },
+  { level: 15, kind: 'spec', index: 1 },
+  { level: 18, kind: 'manual', index: 1 },
+  { level: 20, kind: 'spec', index: 2 },
+  { level: 22, kind: 'manual', index: 2 },
+];
+
+/** Level a spec or manual ability id unlocks at for `cls` (0 = always), or undefined if it is not one. */
+export function unlockLevelFor(cls: ClassDefinition, id: string): number | undefined {
+  if (id === cls.dash.id) return 0;
+  for (const m of CLASS_UNLOCK_MILESTONES) {
+    const sp = cls.specs[m.index];
+    if (!sp) continue;
+    if (m.kind === 'spec' && sp.id === id) return m.level;
+    if (m.kind === 'manual' && sp.dashId === id) return m.level;
+  }
+  return undefined;
+}

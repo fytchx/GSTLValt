@@ -14,6 +14,8 @@ export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legend
 export interface RarityDef {
   id: Rarity;
   name: string;
+  /** Class level needed to equip. */
+  requiredLevel: number;
   /** EXACT number of rolled stats (tested). */
   stats: number;
   salvage: number; // Scrap
@@ -26,12 +28,13 @@ export interface RarityDef {
   cacheWeight: number;
 }
 
+/** Class level needed to equip, by rarity (SAVE_VERSION 3). */
 export const RARITY: Record<Rarity, RarityDef> = {
-  common: { id: 'common', name: 'Common', stats: 1, salvage: 5, power: 1, color: '#c9ccd6', weight: 50, cacheWeight: 0 },
-  uncommon: { id: 'uncommon', name: 'Uncommon', stats: 2, salvage: 12, power: 1.2, color: '#5cd675', weight: 28, cacheWeight: 45 },
-  rare: { id: 'rare', name: 'Rare', stats: 3, salvage: 25, power: 1.45, color: '#4f9dff', weight: 14, cacheWeight: 35 },
-  epic: { id: 'epic', name: 'Epic', stats: 4, salvage: 50, power: 1.75, color: '#b06cff', weight: 6, cacheWeight: 15 },
-  legendary: { id: 'legendary', name: 'Legendary', stats: 5, salvage: 100, power: 2.1, color: '#ff9a2e', weight: 2, cacheWeight: 5 },
+  common: { id: 'common', requiredLevel: 0, name: 'Common', stats: 1, salvage: 5, power: 1, color: '#c9ccd6', weight: 50, cacheWeight: 0 },
+  uncommon: { id: 'uncommon', requiredLevel: 3, name: 'Uncommon', stats: 2, salvage: 12, power: 1.2, color: '#5cd675', weight: 28, cacheWeight: 45 },
+  rare: { id: 'rare', requiredLevel: 7, name: 'Rare', stats: 3, salvage: 25, power: 1.45, color: '#4f9dff', weight: 14, cacheWeight: 35 },
+  epic: { id: 'epic', requiredLevel: 12, name: 'Epic', stats: 4, salvage: 50, power: 1.75, color: '#b06cff', weight: 6, cacheWeight: 15 },
+  legendary: { id: 'legendary', requiredLevel: 17, name: 'Legendary', stats: 5, salvage: 100, power: 2.1, color: '#ff9a2e', weight: 2, cacheWeight: 5 },
 };
 
 /** Stats gear can roll. The first four are the core stats. */

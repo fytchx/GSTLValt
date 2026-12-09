@@ -62,8 +62,6 @@ export const SurvivorsHUD: React.FC<{
   const hpText = useRef<HTMLSpanElement>(null);
   const xpRef = useRef<HTMLDivElement>(null);
   const resRef = useRef<HTMLDivElement>(null);
-  const ascFill = useRef<HTMLDivElement>(null);
-  const ascBtn = useRef<HTMLButtonElement>(null);
   const resWrap = useRef<HTMLDivElement>(null);
   const lvRef = useRef<HTMLSpanElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
@@ -147,8 +145,6 @@ export const SurvivorsHUD: React.FC<{
     let lastHp = -1;
     let lastXp = -1;
     let lastRes = -1;
-    let lastAsc = -1;
-    let lastAscSt = 'x';
     let lastBurst = false;
     let lastCd = -1;
     const frame = (now: number) => {
@@ -199,15 +195,6 @@ export const SurvivorsHUD: React.FC<{
       const xpQ = Math.round((sim.xp / sim.xpNext) * 400);
       if (xpQ !== lastXp && xpRef.current) xpRef.current.style.width = `${xpQ / 4}%`;
       lastXp = xpQ;
-      if (sim.spec && ascFill.current) {
-        const a = sim.spec.ascendance;
-        const q = sim.ascTime > 0 ? Math.round((sim.ascTime / a.duration) * 100) : Math.round((sim.ascCharge / a.charge.amount) * 100);
-        if (q !== lastAsc) ascFill.current.style.height = `${q}%`;
-        lastAsc = q;
-        const st = sim.ascTime > 0 ? 'on' : sim.ascendanceReady ? 'ready' : '';
-        if (st !== lastAscSt && ascBtn.current) ascBtn.current.dataset.st = st;
-        lastAscSt = st;
-      }
       const res = sim.cls.resource;
       if (res && resRef.current) {
         const rq = Math.round((sim.resource / res.max) * 100);
@@ -233,7 +220,7 @@ export const SurvivorsHUD: React.FC<{
         }
         if (killsRef.current) killsRef.current.textContent = `${sim.stats.kills}`;
         if (goldRef.current) goldRef.current.textContent = `${sim.goldFound}`;
-        if (teRef.current) teRef.current.textContent = `${sim.talentFound}`;
+        if (teRef.current) teRef.current.textContent = `${sim.leyGemsFound}`;
         if (chestRef.current) chestRef.current.textContent = `${sim.chestsFound}`;
         if (waveRef.current) waveRef.current.textContent = sim.wardenSpawned ? sim.act.name : sim.wave.name;
         const chips = chipsRef.current?.children;
@@ -479,7 +466,7 @@ export const SurvivorsHUD: React.FC<{
         <div className="sv-row sv-row-sub">
           <span ref={waveRef} className="sv-wave">{sim.wave.name}</span>
           <span className="sv-hud-stat sv-te" title="Talent Essence">
-            <CurrencyIcon kind="talentEssence" size={13} />
+            <CurrencyIcon kind="leyGems" size={13} />
             <span ref={teRef}>0</span>
           </span>
           <span className="sv-hud-stat sv-chests" title="Gear Chests">
@@ -545,22 +532,6 @@ export const SurvivorsHUD: React.FC<{
         {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}
         <span>{sim.move.name.toUpperCase()}</span>
       </button>
-
-      {sim.spec && (
-        <button
-          ref={ascBtn}
-          className={`sv-asc${settings.leftHanded ? ' sv-left' : ''}`}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            if (sim.activateAscendance()) buzz(30);
-          }}
-          aria-label={sim.spec.ascendance.name}
-          style={{ '--asc-color': sim.cls.auraColor } as React.CSSProperties}
-        >
-          <div ref={ascFill} className="sv-asc-fill" />
-          <span>{sim.spec.ascendance.name.split(' ').pop()!.toUpperCase()}</span>
-        </button>
-      )}
 
       {banner && <div className="sv-banner">{banner}</div>}
       {eliteBanner && (

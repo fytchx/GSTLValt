@@ -142,14 +142,13 @@ export const UI_PACK = {
   },
 } as const;
 
-export type CurrencyKey = 'gold' | 'talentEssence' | 'scrap' | 'leyEmbers' | 'rerollTokens' | 'bossSkulls';
+export type CurrencyKey = 'gold' | 'scrap' | 'leyGems' | 'rerollTokens' | 'bossSkulls';
 
 /** Single centralized mapping for currency icons so placeholder swaps take 1 line. */
 export const CURRENCY_ICONS: Record<CurrencyKey, { src: string; label: string }> = {
   gold: { src: UI_PACK.icons.items.goldPouch, label: 'Gold' },
-  talentEssence: { src: UI_PACK.icons.items.crystalCluster, label: 'Talent Essence' },
   scrap: { src: UI_PACK.icons.items.scrapMetal, label: 'Scrap' },
-  leyEmbers: { src: iconFor('leyEmber') ?? UI_PACK.icons.items.crystalCluster, label: 'Ley Embers' },
+  leyGems: { src: iconFor('leyEmber') ?? UI_PACK.icons.items.crystalCluster, label: 'Ley Gems' },
   rerollTokens: { src: UI_PACK.icons.items.keyOrnate, label: 'Reroll Tokens' },
   bossSkulls: { src: UI_PACK.icons.items.skullCrowned, label: 'Warden Trophies' },
 };
