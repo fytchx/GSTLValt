@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: Cleanup pass (sprite outlines, git untracking, CSS tidy, this file), 2026-12-08.
+every chunk. Last update: Class/Item/Economy spec chunks 1-3 (Hark), 2026-12-08 night.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -9,8 +9,9 @@ Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
 branch `main` (survivors became the whole game on 2026-12-07; the old ARPG is preserved under the git tag `arpg-final`). The owner edits on an
 Android phone with Termux and sometimes in Google AI Studio.
 
-Source of truth for design: `docs/SURVIVORS_MASTER_HANDOFF.md` (owner's master
-plan: classes, synergies, gear, currencies, skill trees, chunks 4-7).
+Source of truth for design: `docs/CLASS_ITEM_ECONOMY_SPEC.md` (owner-adopted
+structure for classes, abilities, procs and gear; see "Spec build" below for
+where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF.md`.
 
 ## Run / test
 ```
@@ -18,7 +19,8 @@ npm install
 npm run dev          # dev server :3000 (slow on phones; use preview to judge perf)
 npm run build && npm run preview   # production build on :4173
 npx tsc --noEmit     # typecheck
-npm test             # survivors, meta and settings tests
+npm test             # all tests incl. class registry + gameplay parity
+npm run golden       # ONLY after an intended gameplay change: rewrites tests/fixtures/classParity.json
 ```
 URL flags: `?debug` shows FPS and
 enemy count; in debug, **L** grants a level.
@@ -219,6 +221,38 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Armory: paper doll backdrop with 6 slot squares (rarity glow, silhouettes when empty), total gear stat plaque, item tooltip with compare arrows, 5-column bag grid. The old right-column overflow is gone.
 - Talents: nodes as round frames with icons on the class backdrop, chain links between tiers (lit when the tier is open), tap -> detail box -> Learn.
 - Weapon overlays: warrior walk now from art/v2/warrior_walk_empty.jpg; 8 weapons from art/v2/weapons.jpg packed as atlas frames weapon/w0..w7. renderer `WEAPON_HOLDERS` (hand anchor art px, grip fraction), swing on cast (raise behind, slam through), levelled on Charge, `setWeapon(name)` hashes the equipped weapon's name to a sprite (RunSetup.weaponName). Anchors need live tuning on device. Paladin/mage still have baked weapons.
+
+## Spec build: Class, Item & Economy Evolution (docs/CLASS_ITEM_ECONOMY_SPEC.md)
+Seven chunks, one commit each. Rules that hold for every chunk:
+- **No class names in engine code.** Anything class-specific is data in `data/classes.ts` (`ClassDefinition`). `tests/classRegistry.test.ts` fails if a class entry is incomplete or ids collide.
+- **Parity guard.** `tests/classParity.test.ts` runs 9 seeded 90s runs and compares to `tests/fixtures/classParity.json`. A refactor must keep it identical. For an intended gameplay change, run `npm run golden` and commit the fixture in the same commit.
+- **Id namespaces.** Abilities, synergies, specs (`spec_*`) and Ascendances (`asc_*`) never share an id. The spec reuses `seismicShatter` and `wrathOfTheSpire` as ability/Ascendance names but they are SYNERGY ids already: use `asc_*` / new ability ids instead.
+- **Only primary casts** feed resources, procs and `everyNth`. Multi-Cast copies, burst extra casts and proc casts never trigger procs (no chains).
+
+### Chunk 1 (DONE, 0e67450 + 6528c47): ClassDefinition schema
+`data/classes.ts`: `DamageTag` + `DAMAGE_TAGS`, `StatBonuses = Partial<StatBonus>`, `ClassResourceConfig`, `SpecDefinition`, `AscendanceDefinition` (has a required `charge` fill rule), `DashDefinition`, `ClassDefinition` (affinityTags, dash, starters, extras, initialUnlocks, resource, specs[], color/resourceColor/auraColor). `signatureAbilities(cls)`. `CLASS_ORDER` derives from the registry. Old `ClassDef` / `INITIAL_CLASS_ABILITIES` kept as deprecated aliases. Renderer aura colour comes from data. Deleted the orphaned root prototype (`src/survivors/{SurvivorsGame.tsx,data.ts,sim.ts,render.ts,survivors.css}`).
+
+### Chunk 2 (DONE, 7f60f26): tags, two-pool draft, 5 slots
+`AbilityDef` now has `pool: 'class'|'neutral'`, `classId`, `tags`. `SHARED_ABILITIES` derives from `pool === 'neutral'` (add a neutral ability and every class can draft it). Draft weights in `sim.buildChoices`: class 60 / neutral 20 (integers keep the seeded shuffle exact), x`TAG_DRAFT_WEIGHT` (1.35) when the ability shares a tag with `sim.buildTags()` = drafted abilities + `SimOptions.tagBias` (feed equipped gear tags here in chunk 7). `MAX_ABILITIES = 5`; HUD chips shrink to 40px at 5 (`kit.css`). `ELITE_RULES.essenceMul = 1.15` on elite XP.
+
+### Chunk 3 (DONE, afa27eb): class resources
+Generic engine in `sim.ts` ("class resource" section): `gainResource('cast'|'hurt'|'block', abilityDef)`, `onBlock()` (no block mechanic yet: call it when shields/absorbs land in chunk 4), `fireBurst`, `applyNextCast`, `castProxy(id, scale)` (casts an unowned ability at a scale; ground abilities drop at the feet). `burstStat(key)` feeds haste/attackSpeed/multicast/crit/moveSpeed. `sim.resourceCaps` counts fills (Ascendance can charge from it). Config differs from the spec on purpose: `gains[]` (several triggers, `every`, `tag`, `speedType`) instead of one `gainTrigger`. Fury: melee cast +8, hurt +12, cap 100 -> Bloodrage 4s +25% AS/MS + next cast resets its cd. Ley-Charges: every 3rd spell cast +1, cap 4 -> next cast x3 + 50% cd refund. Zeal: every 4th cast +1, block +1, cap 5 -> next cast +1 copy + Hallowed Ground at 60%. HUD: thin resource bar under HP (`.sv-res`), glows during a burst. Fury gains per melee CAST, not per enemy hit (tune later if it feels slow).
+
+### Chunk 4 (TODO): specs + Ascendance, one class per commit
+1. Fill `specs` (3 per class) in `data/classes.ts` from spec section 2.2. Rename colliding ids (`asc_bladestorm`, `asc_wrath_spire`...). Each Ascendance needs `charge` (suggest `{ source: 'resourceCaps', amount: 3 }`).
+2. Engine: `SimOptions.specId`; apply `passiveHooks` generically (statBonuses into run stats; onCritAbilityId via castProxy; onKillHealPct in the kill path; dotTickRateMult in zone/burn ticks; blockCdrSeconds in onBlock; defenseToDamageRatio in damage calc). Starting ability = `spec.startingAbilityId` replaces starter slot 1 (keep pick-2 UX: the spec ability is locked in, player picks 1 more).
+3. Ascendance: meter from `charge`, a HUD button next to Dash, timed `statBonuses` + `pulseAbilityId` every `pulseInterval` via castProxy.
+4. Hero tab: spec picker under the class splash. Persist chosen spec per class in SaveData (bump save version, migrate).
+5. New signature abilities the specs need that do not exist yet (arcaneMeteor, leyWard, sanctifiedShield-as-ability, seismic ability under a new id) are new `kind`s: add them only when a spec needs them, with icons (arcaneMeteor icon already exists).
+
+### Chunk 5 (TODO): neutral Ley-Spells
+Existing neutrals: boneVolley, ironAegis, bloodLeech, leySnare. Spec moves `pyreTrail` (Mage) to neutral and `ironAegis` to Paladin: owner has not decided; ask before moving. Add soulSiphon, thornCarapace, hexWard, astralOrbit as new kinds. Max-rank mutation picks the build's dominant tag with a FIXED tie-break order (DAMAGE_TAGS order) so seeded runs stay deterministic. Spec's table uses `dash`, `haste`, `defense`, `crit` as tags: those are not DamageTags; key those mutations off stats or the trigger instead.
+
+### Chunk 6 (TODO): item proc engine
+`ItemProcDefinition` on GearItem. Use `tagFilter?: DamageTag[]` (spec items say "melee or radiant") and add `'onHurt'` to `ProcTrigger` (Aegis of the Penitent uses it). Dispatcher in sim with per-item `icd` (min 0.2s), seeded `this.rand()` for `chance`, never `Math.random`. Proc casts go through castProxy and are flagged so they cannot trigger procs.
+
+### Chunk 7 (TODO): gear tags + reforging
+Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the spec's 4. Add `eliteSkull` to `data/currencies.ts` + SaveData (spec calls it existing; it is not). Tag affixes on GearItem; pass equipped tags to `SimOptions.tagBias`. Merge "Reforge Tag" into the existing Armory reforge (`reforgeStat` in lootAndCraft.ts) as a second mode; cost 25 Scrap + 50 Gold, escalating. Tier +1..+5 reuses existing enhancement. Decide: class-locked Legendary ENHANCERS (data/gear.ts) vs class-agnostic gear: keep them as the class layer unless the owner says otherwise. Decide gloves/offhand slots (art exists in ui/kit/screens) BEFORE adding affixes: changing slots later breaks saves.
 
 ## NEXT (in order)
 0. Weapon overlay sprites from the weapons sheet (gear-driven look), Paladin altar secrets + enhancers + own FX for Judgment, merge the older survivors.css passes into kit.css (style lock cleanup), music player once tracks are chosen.
