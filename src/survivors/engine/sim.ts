@@ -431,6 +431,8 @@ export class SurvivorsSim {
   pinnedChoice: Choice | null = null;
   /** Seconds left on the player's attack pose (renderer only). */
   castFlash = 0;
+  /** Render-only: id of the ability behind the latest cast flash (picks the hero's pose strip). */
+  castPose = '';
   /** Sprite VFX cues for the renderer; it drains this every frame. */
   vfxEvents: VfxEvent[] = [];
   private vfxLast = new Map<string, number>();
@@ -2408,7 +2410,10 @@ export class SurvivorsSim {
       if (a.cd <= 0) {
         if (this.cast(a)) {
           a.cd = a.cooldown;
-          if (a.def.kind !== 'trail') this.castFlash = 0.18;
+          if (a.def.kind !== 'trail') {
+            this.castFlash = 0.18;
+            this.castPose = a.def.id;
+          }
           const snd = CAST_SFX[a.def.kind];
           if (snd) this.sfxQueue.push(snd);
           this.applyNextCast(a);

@@ -9,8 +9,10 @@ import { POWER_UPS } from '../data/crates';
 import { Lighting } from './lighting';
 import { VfxPlayer } from './vfx';
 import { ABILITY_VFX } from '../data/vfx';
+import { ABILITIES } from '../data/abilities';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
+import type { Rect } from './art/atlasData';
 
 type Sprite = HTMLCanvasElement;
 
@@ -1205,6 +1207,11 @@ export class SurvivorsRenderer {
 
   /** Seconds since the hero fell (drives the death strip). */
   private deathT = 0;
+  /** Cast pose playback (renderer-only clock). */
+  private poseFrames: Rect[] | undefined;
+  private poseLeft = 0;
+  private poseClock = 0;
+  private lastFlash = 0;
 
   // corpse pool (death frames left on the floor for a moment)
   private cX = new Float32Array(80);
@@ -1276,6 +1283,20 @@ export class SurvivorsRenderer {
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
     const idle = a.frames(sheet, 'idle');
+    // a new cast (flash restarted) starts that ability's pose strip
+    const dtp = Math.min(0.1, Math.max(0, sim.time - this.poseClock));
+    this.poseClock = sim.time;
+    this.poseLeft -= dtp;
+    if (sim.castFlash > this.lastFlash + 0.01 && sim.castFlash > 0.17) {
+      const pf = a.frames(sheet, poseFor(sheet, sim.castPose)) ?? atk;
+      if (pf && pf.length > 2) {
+        this.poseFrames = pf;
+        this.poseLeft = pf.length / POSE_FPS;
+      }
+    }
+    this.lastFlash = sim.castFlash;
+    const ascId = sim.spec?.ascendance.id;
+    const asc = ascId && ASC_POSE[ascId] ? a.frames(sheet, ASC_POSE[ascId]) : undefined;
     const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
     const charge = a.frames(sheet, 'charge');
     let fr = idle ? idle[((sim.time * 5) | 0) % idle.length] : walk[0];
@@ -1284,11 +1305,13 @@ export class SurvivorsRenderer {
     else this.deathT = 0;
     if (death && sim.state === 'dead') fr = death[Math.min(death.length - 1, (this.deathT / 0.12) | 0)];
     else if (charge && sim.dashTime > 0) fr = charge[((sim.time * 14) | 0) % charge.length];
-    else if (atk && sim.castFlash > 0) {
-      // the strip plays across the cast flash (0.18 s); old 2-pose sheets still get windup -> attack
-      const t = 1 - sim.castFlash / 0.18;
-      fr = atk.length > 2 ? atk[Math.min(atk.length - 1, (t * atk.length) | 0)] : (wind && sim.castFlash > 0.11 ? wind[0] : atk[0]);
-    } else if (moving) fr = walk[((sim.time * 9) | 0) % walk.length];
+    else if (this.poseLeft > 0 && this.poseFrames) {
+      // the cast's own strip, played once at POSE_FPS
+      const pf = this.poseFrames;
+      fr = pf[Math.min(pf.length - 1, ((pf.length / POSE_FPS - this.poseLeft) * POSE_FPS) | 0)];
+    } else if (atk && atk.length <= 2 && sim.castFlash > 0) fr = wind && sim.castFlash > 0.11 ? wind[0] : atk[0];
+    else if (asc && sim.ascTime > 0) fr = asc[((sim.time * 14) | 0) % asc.length];
+    else if (moving) fr = walk[((sim.time * 9) | 0) % walk.length];
     const flip = sim.faceX < 0;
     const hold = WEAPON_HOLDERS[sheet];
     const dead = sim.state === 'dead';
@@ -1400,6 +1423,31 @@ const ART_HEIGHT: Record<string, number> = {
   // elites with their own bodies (about their old scaled-base size), the Mimic and the Dark Trader
   krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44,
 };
+
+/** Hero pose strips play at this rate (a 6-frame swing lasts ~0.4 s). */
+const POSE_FPS = 15;
+/**
+ * Which pose strip a cast plays, per hero sheet: by ability id first, then by
+ * ability kind, else the sheet's 'attack' strip. New abilities fall back cleanly.
+ */
+const POSE_BY_ID: Record<string, Record<string, string>> = {
+  paladin: { judgment: 'overhead', blessedBanner: 'cast', ironAegis: 'cast', purgingFlame: 'slam', brandOfFaith: 'slam' },
+  warrior: { thunderClap: 'slam', battleShout: 'cast' },
+  mage: { arcaneOrb: 'orb', chainLightning: 'staff', frostNova: 'cast', boneVolley: 'staff' },
+};
+const POSE_BY_KIND: Record<string, Record<string, string>> = {
+  paladin: { nova: 'slam', shout: 'cast', aegis: 'cast' },
+  warrior: { nova: 'slam', shout: 'cast', aegis: 'cast' },
+  mage: { orb: 'orb', nova: 'cast', chain: 'staff', volley: 'staff', aegis: 'cast' },
+};
+function poseFor(sheet: string, abilityId: string): string {
+  const id = POSE_BY_ID[sheet]?.[abilityId];
+  if (id) return id;
+  const kind = ABILITIES[abilityId]?.kind;
+  return (kind && POSE_BY_KIND[sheet]?.[kind]) || 'attack';
+}
+/** Ascendances that loop a pose strip while active (Bladestorm spins). */
+const ASC_POSE: Record<string, string> = { asc_bladestorm: 'whirl' };
 
 const DECOR_FX = new Set(['arc', 'crescent', 'nova', 'synergy', 'shout']);
 const NO_TEXTS: never[] = [];

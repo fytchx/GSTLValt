@@ -81,7 +81,7 @@ DROP = {
 # whose centre lies on that side of the biggest piece's centre
 DROP_SIDE = {'elites/vane/vane_walk_6f.png': 'left'}
 # per-strip speck threshold (fraction of the biggest piece) when the default 1.5% keeps junk
-SPECK = {'elites/vane/vane_walk_6f.png': 0.08}
+SPECK = {'elites/vane/vane_walk_6f.png': 0.08, 'heroes/paladin/paladin_attack_sweep_6f.png': 0.04}
 
 FLOOR = ['world/prison_tiles/floor_01_cracked_slate.png', 'world/prison_tiles/floor_02_damp_ash.png',
          'world/prison_tiles/floor_03_worn_flagstone.png', 'world/prison_tiles/floor_04_drain_grate.png']
@@ -186,6 +186,39 @@ def cut_frames(rel):
     return frames, moved
 
 
+def despill(px):
+    """Pull magenta spill out of keyed art: pink-violet pixels where red and blue
+    both sit well above green and close to each other (the key colour), on the
+    2 px edge band everywhere, plus strong hot-pink anywhere (glows keyed on magenta).
+    Real violets (mage robes, Vane's ley) have blue well above red and are left alone."""
+    a = px.astype(np.int16)
+    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3] > ALPHA
+    edge = al & ~ndimage.binary_erosion(al, iterations=2)
+    pinkish = (r > g + 40) & (b > g + 40) & (np.abs(r - b) < 70)
+    hot = pinkish & (r > 170) & (b > 120)
+    m = (pinkish & edge) | hot
+    lo = np.minimum(r, b)
+    tgt = g + (lo - g) // 3
+    b2 = np.where(m, np.minimum(b, tgt + 10), b)
+    r2 = np.where(m & (r - tgt > 90), r - (r - tgt) // 4, r)
+    out = px.copy()
+    out[..., 0] = np.clip(r2, 0, 255)
+    out[..., 2] = np.clip(b2, 0, 255)
+    return out
+
+
+def goldify(px):
+    """Paladin only: his conjured shield glow was keyed on magenta and came out
+    pink. Light pink (bright red, blue above green) -> holy gold."""
+    a = px.astype(np.int16)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    m = (a[..., 3] > ALPHA) & (r > 200) & (b > g + 10) & (b > 120)
+    out = px.copy()
+    out[..., 1] = np.where(m, np.clip(g + (r - g) // 3, 0, 255), g)
+    out[..., 2] = np.where(m, np.clip(g // 2, 0, 255), b)
+    return out
+
+
 def save(px, name):
     Image.fromarray(px, 'RGBA').save(os.path.join(OUT, name))
     return name
@@ -200,7 +233,7 @@ def main():
         meta['anims'][sheet] = {}
         for anim, rel in anims.items():
             frames, moved = cut_frames(rel)
-            meta['anims'][sheet][anim] = [save(f, f'{sheet}_{anim}_{k}.png') for k, f in enumerate(frames)]
+            meta['anims'][sheet][anim] = [save(goldify(despill(f)) if sheet == 'paladin' else despill(f), f'{sheet}_{anim}_{k}.png') for k, f in enumerate(frames)]
             if moved:
                 print(f'  {rel}: moved {moved} stray pieces back')
         ra = REF_ANIM.get(sheet, 'walk')
