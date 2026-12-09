@@ -1,0 +1,552 @@
+/* =====================================================================
+   SCREENS LAYER (2026-12-08): Hero select, Armory (paper doll + bag) and
+   Talent tree, drawn with the Flow screen sheets (ui/kit/screens via
+   screenArt.ts). Loaded after kit.css.
+   ===================================================================== */
+
+/* ---------- class crests (shared by Hero / Armory / Talents) ---------- */
+.sv-crests {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 2px 0 8px;
+}
+.sv-crest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #8d8576;
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sv-crest img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  transition: transform 0.15s, filter 0.15s;
+}
+.sv-crest.on {
+  color: var(--kit-gold, #e0b45c);
+}
+.sv-crest.on img {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 8px rgba(255, 190, 90, 0.55));
+}
+
+/* ---------- Hero select: splash showcase ---------- */
+.sv-splash {
+  position: relative;
+  height: min(58vh, 470px);
+  min-height: 330px;
+  margin: 0 -4px 10px;
+  background-color: #0d0b10;
+  background-size: cover;
+  background-position: center 22%;
+  border: 1px solid rgba(224, 180, 92, 0.35);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8), 0 10px 26px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.sv-splash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 40%, rgba(8, 6, 10, 0.78) 68%, rgba(8, 6, 10, 0.96) 100%);
+  pointer-events: none;
+}
+.sv-splash-info {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  z-index: 1;
+}
+.sv-splash-info h2 {
+  margin: 0;
+  font-family: 'Cinzel', serif;
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  color: var(--sv-cls-color, #e0b45c);
+  text-shadow: 0 2px 0 #000, 0 0 18px rgba(0, 0, 0, 0.9);
+}
+.sv-splash-title {
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbb994;
+  margin-top: -2px;
+}
+.sv-splash-info .sv-hero-flavor {
+  margin: 6px 0 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #e6dccb;
+  text-shadow: 0 1px 2px #000;
+}
+.sv-splash-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sv-splash-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background: rgba(10, 8, 12, 0.72);
+  border: 1px solid rgba(224, 180, 92, 0.35);
+  font-size: 12px;
+  color: #eadfc8;
+}
+.sv-splash-arrow {
+  position: absolute;
+  top: 38%;
+  z-index: 2;
+  width: 34px;
+  height: 52px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.35);
+  color: #e0b45c;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sv-splash-arrow.l {
+  left: 0;
+}
+.sv-splash-arrow.r {
+  right: 0;
+}
+.sv-splash-help {
+  position: absolute !important;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+}
+
+/* starter abilities as icon tiles */
+.sv-starter-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+.sv-stile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #d9cfbd;
+  cursor: pointer;
+}
+.sv-stile.on {
+  border-color: var(--sv-ab-color);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--sv-ab-color) 30%, transparent);
+}
+.sv-stile.locked {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.sv-stile-icon {
+  position: relative;
+  width: 56px;
+  height: 56px;
+}
+.sv-stile-icon img {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #3a3226;
+  box-shadow: 0 0 0 1px #000;
+}
+.sv-stile.on .sv-stile-icon img {
+  border-color: var(--sv-ab-color);
+  box-shadow: 0 0 10px var(--sv-ab-color);
+}
+.sv-stile:not(.on):not(.locked) .sv-stile-icon img {
+  filter: saturate(0.55) brightness(0.8);
+}
+.sv-stile-check {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: #e0b45c;
+  color: #1a1208;
+  font-weight: 700;
+  font-size: 13px;
+  border: 1px solid #000;
+}
+.sv-stile-name {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.15;
+}
+.sv-stile-cd {
+  font-size: 10px;
+  color: #8d8576;
+}
+.sv-stile-desc {
+  margin: 8px 2px 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #cfc5b3;
+  min-height: 34px;
+}
+
+/* Begin Run stays reachable */
+.sv-launch-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 8px 2px 6px !important;
+  background: linear-gradient(to top, rgba(10, 8, 12, 0.98) 70%, rgba(10, 8, 12, 0));
+}
+
+/* ---------- Armory: paper doll ---------- */
+.sv-doll {
+  position: relative;
+  width: min(100%, 380px);
+  aspect-ratio: 520 / 760;
+  margin: 0 auto 8px;
+  background-size: 100% 100%;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+.sv-doll-hero {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.sv-doll-slot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 22%;
+}
+.sv-doll-l0 { left: 3%; top: 16%; }
+.sv-doll-l1 { left: 3%; top: 39%; }
+.sv-doll-l2 { left: 3%; top: 62%; }
+.sv-doll-r0 { right: 3%; top: 16%; }
+.sv-doll-r1 { right: 3%; top: 39%; }
+.sv-doll-r2 { right: 3%; top: 62%; }
+.sv-doll-label {
+  font-family: 'Cinzel', serif;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbb994;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+
+/* item squares (doll slots + bag cells) */
+.sv-sq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+.sv-sq:disabled {
+  cursor: default;
+}
+.sv-sq.has {
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--sv-rarity-color) 55%, transparent);
+}
+.sv-sq.on {
+  outline: 2px solid var(--sv-rarity-color);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 18px var(--sv-rarity-color), 0 0 10px color-mix(in srgb, var(--sv-rarity-color) 60%, transparent);
+}
+.sv-sq-icon {
+  width: 60% !important;
+  height: 60% !important;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 2px #000);
+}
+.sv-sq-sil {
+  width: 52%;
+  height: 52%;
+  object-fit: contain;
+  opacity: 0.35;
+}
+.sv-sq-plus {
+  position: absolute;
+  right: 12%;
+  top: 8%;
+  font-family: 'Silkscreen', 'Pixelify Sans', monospace;
+  font-size: 10px;
+  color: #ffe2a0;
+  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000;
+}
+.sv-sq-eq {
+  position: absolute;
+  left: 12%;
+  bottom: 8%;
+  font-family: 'Silkscreen', monospace;
+  font-size: 9px;
+  color: #9fe39f;
+  text-shadow: 1px 1px 0 #000;
+}
+.sv-sq.r-legendary.has {
+  animation: sv-leg-pulse 2.4s ease-in-out infinite;
+}
+@keyframes sv-leg-pulse {
+  50% {
+    box-shadow: inset 0 0 22px var(--sv-rarity-color);
+  }
+}
+
+/* total gear stats plaque */
+.sv-statplaque {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin: 0 auto 10px;
+  padding: 4px 6px;
+  border-style: solid;
+  border-width: 16px;
+  border-image-slice: 40 fill;
+  border-image-width: 16px;
+  font-size: 12.5px;
+  color: #eadfc8;
+}
+.sv-statplaque-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sv-statplaque-empty {
+  color: #8d8576;
+  font-style: italic;
+}
+
+/* item tooltip / detail */
+.sv-tooltip {
+  border-style: solid;
+  border-width: 18px;
+  border-image-slice: 30 fill;
+  border-image-width: 18px;
+  padding: 2px 4px;
+  margin-bottom: 10px;
+  background: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sv-rarity-color) 35%, transparent);
+}
+.sv-cmp {
+  width: 12px;
+  height: 12px;
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+
+/* bag grid */
+.sv-bag-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbb994;
+  margin: 4px 4px 4px;
+}
+.sv-bag {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-style: solid;
+  border-width: 10px;
+  border-image-slice: 24 fill;
+  border-image-width: 10px;
+  margin-bottom: 8px;
+}
+
+/* ---------- Talent tree ---------- */
+.sv-tree {
+  position: relative;
+  padding: 26px 14px 22px;
+  background-color: #0e0c10;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(224, 180, 92, 0.3);
+  box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.85);
+  margin-bottom: 10px;
+}
+.sv-tree-tier.locked .sv-tnode {
+  filter: grayscale(1) brightness(0.55);
+}
+.sv-tree-tier-label {
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #cbb994;
+  text-shadow: 0 1px 2px #000;
+  margin-bottom: 6px;
+}
+.sv-tree-tier-label em {
+  font-style: normal;
+  color: #8d8576;
+  letter-spacing: 0.04em;
+}
+.sv-tree-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  align-items: start;
+}
+.sv-tree-link {
+  height: 30px;
+  margin: 2px auto;
+  width: 60%;
+  background-repeat: no-repeat;
+  background-size: 100% 12px;
+  background-position: center;
+  opacity: 0.35;
+  position: relative;
+}
+.sv-tree-link.open {
+  opacity: 0.9;
+  filter: drop-shadow(0 0 4px rgba(255, 200, 110, 0.6));
+}
+.sv-tnode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: #d9cfbd;
+}
+.sv-tnode-art {
+  position: relative;
+  width: 70px;
+  height: 70px;
+}
+.sv-tnode.key .sv-tnode-art {
+  width: 84px;
+  height: 84px;
+}
+.sv-tnode-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sv-tnode-icon {
+  position: absolute;
+  left: 18%;
+  top: 18%;
+  width: 64%;
+  height: 64%;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: saturate(0.4) brightness(0.65);
+  transition: filter 0.15s;
+}
+.sv-tnode.key .sv-tnode-icon {
+  left: 22%;
+  top: 24%;
+  width: 56%;
+  height: 56%;
+}
+.sv-tnode.some .sv-tnode-icon {
+  filter: none;
+}
+.sv-tnode.can .sv-tnode-art {
+  animation: sv-node-ready 1.8s ease-in-out infinite;
+}
+@keyframes sv-node-ready {
+  50% {
+    filter: drop-shadow(0 0 6px rgba(255, 210, 120, 0.75));
+  }
+}
+.sv-tnode.maxed .sv-tnode-art {
+  filter: drop-shadow(0 0 8px rgba(255, 196, 90, 0.85));
+}
+.sv-tnode.sel .sv-tnode-art {
+  filter: drop-shadow(0 0 7px #fff3d0);
+}
+.sv-tnode-rank {
+  font-family: 'Silkscreen', 'Pixelify Sans', monospace;
+  font-size: 11px;
+  color: #ffe2a0;
+  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000;
+  margin-top: -4px;
+}
+.sv-tnode.maxed .sv-tnode-rank {
+  color: #ffd27a;
+}
+.sv-tnode-name {
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+  max-width: 96px;
+}
+.sv-tdetail {
+  border-style: solid;
+  border-width: 18px;
+  border-image-slice: 30 fill;
+  border-image-width: 18px;
+  padding: 0 4px;
+  margin-bottom: 10px;
+  color: #eadfc8;
+}
+.sv-tdetail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: 'Cinzel', serif;
+}
+.sv-tdetail-head b {
+  color: #ffd27a;
+  font-size: 15px;
+}
+.sv-tdetail-head span {
+  font-size: 12px;
+  color: #cbb994;
+}
+.sv-tdetail p {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.sv-tdetail .sv-btn {
+  width: 100%;
+}
+.sv-tdetail-max {
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  color: #ffd27a;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}

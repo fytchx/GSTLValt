@@ -21,7 +21,9 @@ import { enhanceCost, REFORGE_COST, type GearItem } from '../engine/lootAndCraft
 import type { SaveData } from '../engine/persistence';
 import { enhancedValue } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
-import { CurrencyIcon, GearIcon, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, GearIcon, SpritePreview, UiGlyph } from './OrnateUI';
+import { kit, kitBg } from './screenArt';
+import { ClassCrests } from './SkillTreeModal';
 
 export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
@@ -32,13 +34,14 @@ export interface ArmoryActions {
   buyCache: (classId: ClassId) => GearItem | null;
 }
 
-const SLOT_ICONS: Record<GearSlot, string> = {
-  weapon: 'slot_sword',
-  helm: 'slot_helm',
-  armor: 'slot_chest',
-  boots: 'winged_boot',
-  relic: 'slot_amulet',
-  ring: 'slot_ring',
+/** Empty-slot silhouette per gear slot (ui/kit/screens/sil_*.png). */
+const SLOT_SIL: Record<GearSlot, string> = {
+  weapon: 'sil_weapon',
+  helm: 'sil_helm',
+  armor: 'sil_armor',
+  boots: 'sil_boots',
+  relic: 'sil_relic',
+  ring: 'sil_ring',
 };
 
 function totals(item: GearItem | null | undefined): Partial<Record<GearStat, number>> {
@@ -48,35 +51,36 @@ function totals(item: GearItem | null | undefined): Partial<Record<GearStat, num
   return out;
 }
 
-const ItemCard: React.FC<{
-  item: GearItem;
+/** One square: an equipped slot on the paper doll or a bag cell. */
+const ItemSquare: React.FC<{
+  item?: GearItem | null;
+  slot?: GearSlot;
+  kind: 'slot' | 'bag';
   selected?: boolean;
-  equippedHere?: boolean;
+  equipped?: boolean;
   onClick?: () => void;
-}> = ({ item, selected, equippedHere, onClick }) => {
-  const r = RARITY[item.rarity];
+}> = ({ item, slot, kind, selected, equipped, onClick }) => {
+  const r = item ? RARITY[item.rarity] : null;
   return (
     <button
-      className={`sv-item${selected ? ' on' : ''}`}
-      style={{ '--sv-rarity-color': r.color } as React.CSSProperties}
+      className={`sv-sq sv-sq-${kind}${item ? ' has' : ''}${selected ? ' on' : ''}${item ? ' r-' + item.rarity : ''}`}
+      style={{ '--sv-rarity-color': r?.color ?? 'transparent', backgroundImage: kitBg(kind === 'slot' ? 'slotM' : 'bagCell') } as React.CSSProperties}
       onClick={onClick}
+      disabled={!onClick}
+      aria-label={item ? item.name : slot ? SLOT_NAMES[slot] + ' (empty)' : 'Empty'}
     >
-      <div className="sv-item-icon-box" style={{ borderColor: r.color }}>
-        <GearIcon slot={item.slot} seedKey={item.name + item.rarity} size={26} />
-      </div>
-      <div className="sv-item-copy">
-        <span className="sv-item-name" style={{ color: r.color }}>
-          {item.name}
-          {item.plus > 0 && ` +${item.plus}`}
-          {equippedHere && <em> E</em>}
-        </span>
-        <span className="sv-item-meta">
-          {r.name} {SLOT_NAMES[item.slot]}
-        </span>
-      </div>
+      {item ? (
+        <GearIcon slot={item.slot} seedKey={item.name + item.rarity} size={kind === 'slot' ? 34 : 30} className="sv-sq-icon" />
+      ) : slot && kit(SLOT_SIL[slot]) ? (
+        <img className="sv-sq-sil" src={kit(SLOT_SIL[slot])} alt="" draggable={false} />
+      ) : null}
+      {item && item.plus > 0 && <span className="sv-sq-plus">+{item.plus}</span>}
+      {equipped && <span className="sv-sq-eq">E</span>}
     </button>
   );
 };
+
+const STAT_ORDER: GearStat[] = ['haste', 'attackSpeed', 'mastery', 'crit', 'defense', 'maxHp', 'moveSpeed', 'multicast', 'pull'];
 
 export const ArmoryOverlay: React.FC<{
   save: SaveData;
@@ -127,69 +131,42 @@ export const ArmoryOverlay: React.FC<{
         )}
       </div>
 
-      {onSelectClass && (
-        <div className="sv-seg sv-seg-tight" role="tablist" aria-label="Armory Class">
-          {CLASS_ORDER.map((id) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={id === classId}
-              className={id === classId ? 'on' : ''}
-              onClick={() => onSelectClass(id)}
-            >
-              {CLASSES[id].name}
-            </button>
-          ))}
-        </div>
-      )}
+      {onSelectClass && <ClassCrests classId={classId} onSelect={onSelectClass} />}
 
-      <OrnatePanel className="sv-armory-slots-panel" simpleCorners>
-        <div className="sv-paperdoll">
-          <div className="sv-paperdoll-col">
-            {(['weapon', 'helm', 'armor'] as GearSlot[]).map((slot) => {
-              const it = save.inventory.find((i) => i.id === eq[slot]);
-              return (
-                <div key={slot} className="sv-slot">
-                  <div className="sv-slot-label">{SLOT_NAMES[slot]}</div>
-                  {it ? (
-                    <ItemCard item={it} selected={it.id === selId} onClick={() => setSelId(it.id)} />
-                  ) : (
-                    <div className="sv-slot-empty">
-                      <UiGlyph name={SLOT_ICONS[slot]} size={18} className="sv-slot-empty-icon" />
-                      <span>Empty</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="sv-paperdoll-hero">
-            <SpritePreview sheet={classId} size={92} glowColor={CLASSES[classId].color} />
-            <div className="sv-paperdoll-name">{CLASSES[classId].name}</div>
-          </div>
-          <div className="sv-paperdoll-col">
-            {(['boots', 'relic', 'ring'] as GearSlot[]).map((slot) => {
-              const it = save.inventory.find((i) => i.id === eq[slot]);
-              return (
-                <div key={slot} className="sv-slot">
-                  <div className="sv-slot-label">{SLOT_NAMES[slot]}</div>
-                  {it ? (
-                    <ItemCard item={it} selected={it.id === selId} onClick={() => setSelId(it.id)} />
-                  ) : (
-                    <div className="sv-slot-empty">
-                      <UiGlyph name={SLOT_ICONS[slot]} size={18} className="sv-slot-empty-icon" />
-                      <span>Empty</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+      <div className="sv-doll" style={{ backgroundImage: kitBg('doll') }}>
+        {GEAR_SLOTS.map((slot, i) => {
+          const it = save.inventory.find((x) => x.id === eq[slot]);
+          return (
+            <div key={slot} className={`sv-doll-slot sv-doll-${i < 3 ? 'l' : 'r'}${i % 3}`}>
+              <ItemSquare item={it} slot={slot} kind="slot" selected={!!it && it.id === selId} onClick={it ? () => setSelId(it.id) : undefined} />
+              <span className="sv-doll-label">{SLOT_NAMES[slot]}</span>
+            </div>
+          );
+        })}
+        <div className="sv-doll-hero">
+          <SpritePreview sheet={classId} size={128} glowColor={CLASSES[classId].color} />
         </div>
-      </OrnatePanel>
+      </div>
+
+      <div className="sv-statplaque" style={{ borderImageSource: kitBg('statPlaque') }}>
+        {(() => {
+          const sum: Partial<Record<GearStat, number>> = {};
+          for (const slot of GEAR_SLOTS) {
+            const t = totals(save.inventory.find((x) => x.id === eq[slot]));
+            for (const k in t) sum[k as GearStat] = (sum[k as GearStat] ?? 0) + (t[k as GearStat] ?? 0);
+          }
+          const keys = STAT_ORDER.filter((k) => (sum[k] ?? 0) !== 0);
+          if (!keys.length) return <span className="sv-statplaque-empty">No gear bonuses yet</span>;
+          return keys.map((k) => (
+            <span key={k} className="sv-statplaque-row">
+              <UiGlyph name={k} size={14} /> {fmtStat(k, sum[k]!)}
+            </span>
+          ));
+        })()}
+      </div>
 
       {sel && (
-        <OrnatePanel className="sv-detail" accentColor={RARITY[sel.rarity].color} simpleCorners>
+        <div className="sv-detail sv-tooltip" style={{ borderImageSource: kitBg('tooltip'), '--sv-rarity-color': RARITY[sel.rarity].color } as React.CSSProperties}>
           <div className="sv-detail-head">
             <div className="sv-item-icon-box" style={{ borderColor: RARITY[sel.rarity].color }}>
               <GearIcon slot={sel.slot} seedKey={sel.name + sel.rarity} size={28} />
@@ -238,6 +215,7 @@ export const ArmoryOverlay: React.FC<{
               <span>{current ? 'vs equipped: ' : 'Slot empty: '}</span>
               {deltas.map((x) => (
                 <span key={x.stat} className={x.d >= 0 ? 'up' : 'down'}>
+                  <img className="sv-cmp" src={kit(x.d >= 0 ? 'cmpUp' : 'cmpDown')} alt="" />
                   {fmtDelta(x.stat, x.d)}{' '}
                 </span>
               ))}
@@ -278,7 +256,7 @@ export const ArmoryOverlay: React.FC<{
               Salvage
             </button>
           </div>
-        </OrnatePanel>
+        </div>
       )}
 
       <div className="sv-cache-bar">
@@ -302,20 +280,28 @@ export const ArmoryOverlay: React.FC<{
         {note && <span className="sv-cache-note">{note}</span>}
       </div>
 
-      <div className="sv-inv">
-        {inv.length === 0 && (
-          <div className="sv-empty-card">
-            No gear yet. Survive at least 1:00 in a run for a drop, or forge an Armory Cache above.
-          </div>
-        )}
+      <div className="sv-bag-head">
+        <span>Bag</span>
+        <span>
+          {save.inventory.length}/{SHOP.inventoryCap}
+        </span>
+      </div>
+      {inv.length === 0 && (
+        <div className="sv-empty-card">No gear yet. Survive at least 1:00 in a run for a drop, or forge an Armory Cache above.</div>
+      )}
+      <div className="sv-bag" style={{ borderImageSource: kitBg('bagBack') }}>
         {inv.map((it) => (
-          <ItemCard
+          <ItemSquare
             key={it.id}
             item={it}
+            kind="bag"
             selected={it.id === selId}
-            equippedHere={equippedIds.has(it.id)}
+            equipped={equippedIds.has(it.id)}
             onClick={() => setSelId(it.id)}
           />
+        ))}
+        {Array.from({ length: Math.max(0, Math.min(SHOP.inventoryCap, Math.ceil((inv.length + 1) / 5) * 5) - inv.length) }, (_, i) => (
+          <ItemSquare key={'e' + i} kind="bag" />
         ))}
       </div>
       <p className="sv-hint">

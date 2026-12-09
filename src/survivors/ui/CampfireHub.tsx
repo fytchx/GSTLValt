@@ -1,5 +1,5 @@
 import { unlockAudio } from '../audio/sfx';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
   CLASSES,
@@ -15,9 +15,10 @@ import { activeEnhancers, computeRunStats, gearBonus, talentBonus, type StatBonu
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { fmtTime } from './format';
 import { iconFor } from './icons';
-import { CurrencyIcon, HeroPortrait, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
-import { SkillTreeModal } from './SkillTreeModal';
+import { ClassCrests, SkillTreeModal } from './SkillTreeModal';
+import { kitBg } from './screenArt';
 import { AltarTab } from './AltarTab';
 import type { TalentNode } from '../data/index';
 
@@ -88,6 +89,8 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [showGuide, setShowGuide] = useState<boolean>(() => save.record.runs === 0);
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const swipeX = useRef(0);
 
   const cls = CLASSES[setup.classId];
   const move = MOVEMENT[cls.movement];
@@ -95,6 +98,12 @@ export const CampfireHub: React.FC<HubProps> = ({
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
     setSetup({ classId: id, starters: CLASSES[id].starters.slice(0, 2) });
+  };
+
+  const cycleClass = (dir: number) => {
+    const i = CLASS_ORDER.indexOf(setup.classId);
+    pickClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
+    setInfoId(null);
   };
 
   const toggleStarter = (id: string) => {
@@ -156,82 +165,66 @@ export const CampfireHub: React.FC<HubProps> = ({
       <main className="sv-hub-body">
         {tab === 'hero' && (
           <div className="sv-hub-view sv-enter-anim" key="tab-hero">
-            <div className="sv-class-tabs" role="tablist" aria-label="Select Legend">
-              {CLASS_ORDER.map((id) => {
-                const c = CLASSES[id];
-                const active = id === setup.classId;
-                return (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={active}
-                    className={`sv-class-tab${active ? ' on' : ''}`}
-                    style={{ '--sv-cls-color': c.color } as React.CSSProperties}
-                    onClick={() => pickClass(id)}
-                  >
-                    <span className="sv-class-tab-name">{c.name}</span>
-                    <span className="sv-class-tab-sub">{c.title}</span>
-                  </button>
-                );
-              })}
+            <ClassCrests classId={setup.classId} onSelect={pickClass} />
+
+            <div
+              className={`sv-splash sv-cls-${setup.classId}`}
+              style={{ backgroundImage: kitBg(`splash_${setup.classId}`), '--sv-cls-color': cls.color } as React.CSSProperties}
+              onTouchStart={(e) => (swipeX.current = e.touches[0].clientX)}
+              onTouchEnd={(e) => {
+                const dx = e.changedTouches[0].clientX - swipeX.current;
+                if (Math.abs(dx) > 50) cycleClass(dx < 0 ? 1 : -1);
+              }}
+            >
+              <button className="sv-splash-arrow l" aria-label="Previous class" onClick={() => cycleClass(-1)}>
+                ‹
+              </button>
+              <button className="sv-splash-arrow r" aria-label="Next class" onClick={() => cycleClass(1)}>
+                ›
+              </button>
+              <button
+                type="button"
+                className="sv-help-toggle sv-splash-help"
+                aria-expanded={showGuide}
+                onClick={() => setShowGuide((v) => !v)}
+                title="Controls & Rules"
+              >
+                ?
+              </button>
+              <div className="sv-splash-info">
+                <h2>{cls.name}</h2>
+                <div className="sv-splash-title">{cls.title}</div>
+                <p className="sv-hero-flavor">{cls.flavor}</p>
+                <div className="sv-splash-stats">
+                  <span>
+                    <UiGlyph name="maxHp" size={14} />
+                    <b>{Math.round(effective.stats.maxHp)}</b>
+                  </span>
+                  <span>
+                    <UiGlyph name="defense" size={14} />
+                    <b>{Math.round(effective.stats.defense * 100)}%</b>
+                  </span>
+                  <span>
+                    <UiGlyph name="crit" size={14} />
+                    <b>{Math.round(effective.stats.crit * 100)}%</b>
+                  </span>
+                  {effective.stats.haste > 0 && (
+                    <span>
+                      <UiGlyph name="haste" size={14} />
+                      <b>+{Math.round(effective.stats.haste * 100)}%</b>
+                    </span>
+                  )}
+                  {effective.stats.mastery > 0 && (
+                    <span>
+                      <UiGlyph name="mastery" size={14} />
+                      <b>+{Math.round(effective.stats.mastery * 100)}%</b>
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
             <OrnatePanel className="sv-hero-card" accentColor={cls.color}>
-              <div className="sv-hero-top">
-                <div className="sv-hero-portrait">
-                  <HeroPortrait classId={setup.classId} size={88} glowColor={cls.color} />
-                </div>
-                <div className="sv-hero-info">
-                  <div className="sv-hero-name-row">
-                    <h2 style={{ color: cls.color }}>{cls.name}</h2>
-                    <button
-                      type="button"
-                      className="sv-help-toggle"
-                      aria-expanded={showGuide}
-                      onClick={() => setShowGuide((v) => !v)}
-                      title="Controls & Rules"
-                    >
-                      ?
-                    </button>
-                  </div>
-                  <p className="sv-hero-flavor">{cls.flavor}</p>
-                  <div className="sv-hero-stats">
-                    <span>
-                      <UiGlyph name="heart_plus" size={14} />
-                      <b>{Math.round(effective.stats.maxHp)}</b> HP
-                    </span>
-                    <span className="sv-sep" aria-hidden="true">·</span>
-                    <span>
-                      <UiGlyph name="armor_shield" size={14} />
-                      <b>{Math.round(effective.stats.defense * 100)}%</b> Def
-                    </span>
-                    <span className="sv-sep" aria-hidden="true">·</span>
-                    <span>
-                      <UiGlyph name="crit_star" size={14} />
-                      <b>{Math.round(effective.stats.crit * 100)}%</b> Crit
-                    </span>
-                    {effective.stats.haste > 0 && (
-                      <>
-                        <span className="sv-sep" aria-hidden="true">·</span>
-                        <span>
-                          <UiGlyph name="lightning" size={14} />
-                          <b>+{Math.round(effective.stats.haste * 100)}%</b> Haste
-                        </span>
-                      </>
-                    )}
-                    {effective.stats.mastery > 0 && (
-                      <>
-                        <span className="sv-sep" aria-hidden="true">·</span>
-                        <span>
-                          <UiGlyph name="crossed_swords" size={14} />
-                          <b>+{Math.round(effective.stats.mastery * 100)}%</b> Mastery
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
               {effective.enhancers.length > 0 && (
                 <div className="sv-hero-enhancers">
                   {effective.enhancers.map((id) => (
@@ -275,7 +268,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                 <span className="sv-pick-count">{setup.starters.length} / 2</span>
               </div>
 
-              <div className="sv-starters">
+              <div className="sv-starter-tiles">
                 {cls.starters.map((id) => {
                   const a = ABILITIES[id];
                   const unlocked = save.unlockedAbilities[setup.classId].includes(id);
@@ -284,29 +277,34 @@ export const CampfireHub: React.FC<HubProps> = ({
                   return (
                     <button
                       key={id}
-                      className={`sv-starter${on ? ' on' : ''}${!unlocked ? ' sv-card-disabled' : ''}`}
+                      className={`sv-stile${on ? ' on' : ''}${!unlocked ? ' locked' : ''}${infoId === id ? ' info' : ''}`}
                       style={{ '--sv-ab-color': unlocked ? a.color : '#424654' } as React.CSSProperties}
                       disabled={!unlocked}
                       aria-pressed={on}
-                      onClick={() => toggleStarter(id)}
+                      onClick={() => {
+                        setInfoId(id);
+                        toggleStarter(id);
+                      }}
                     >
-                      <span className="sv-starter-icon" style={{ borderColor: on ? a.color : '#424654' }}>
-                        {img ? <img src={img} alt="" /> : <span style={{ color: a.color }}>{a.glyph}</span>}
+                      <span className="sv-stile-icon">
+                        {img ? <img src={img} alt="" draggable={false} /> : <span style={{ color: a.color }}>{a.glyph}</span>}
+                        {on && <span className="sv-stile-check">✓</span>}
                       </span>
-                      <span className="sv-starter-body">
-                        <span className="sv-starter-top">
-                          <span className="sv-starter-name">{unlocked ? a.name : '??? · Sealed at Altar'}</span>
-                          <span className="sv-starter-cd">{a.cooldown}s</span>
-                        </span>
-                        <span className="sv-starter-text">{unlocked ? a.description : 'Awaken this oath at the Blood Altar.'}</span>
-                      </span>
-                      <span className={`sv-starter-check${on ? ' on' : ''}`} aria-hidden="true">
-                        {on ? '✓' : ''}
-                      </span>
+                      <span className="sv-stile-name">{unlocked ? a.name : 'Sealed'}</span>
+                      <span className="sv-stile-cd">{unlocked ? `${a.cooldown}s` : 'Altar'}</span>
                     </button>
                   );
                 })}
               </div>
+              {(() => {
+                const id = infoId && cls.starters.includes(infoId as never) ? infoId : setup.starters[setup.starters.length - 1];
+                const a = id ? ABILITIES[id] : null;
+                return a ? (
+                  <div className="sv-stile-desc">
+                    <b style={{ color: a.color }}>{a.name}</b> {a.description}
+                  </div>
+                ) : null;
+              })()}
 
               <div className="sv-syn-preview">
                 {syn ? (
