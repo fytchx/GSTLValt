@@ -54,6 +54,11 @@ export class Atlas {
     return ATLAS.floor;
   }
 
+  /** Floor decorations (bones, grates, braziers...) scattered on the floor. */
+  get props(): Rect[] {
+    return ATLAS.props ?? [];
+  }
+
   get image(): Src | undefined {
     return this.srcs[0];
   }
@@ -61,14 +66,17 @@ export class Atlas {
   /**
    * Draw a frame with its feet at (x, footY), `h` world px tall (width keeps
    * the frame's aspect). Art faces right; flip mirrors it.
+   * With `sheet`, `h` is the height of that character's STANDING frame and
+   * every frame uses the same px scale, so a crouch is shorter than a walk.
    */
-  draw(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, white: boolean): void {
+  draw(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, white: boolean, sheet?: string): void {
     const src = this.srcs[(flip ? 1 : 0) + (white ? 2 : 0)];
     if (!r || !src) return;
     const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
     // Frames carry OUTLINE px of baked outline on each side: scale so the
     // body itself is still `h` tall and the feet (not the outline) sit on footY.
-    const px = h / (r[3] - 2 * OUTLINE);
+    const ref = sheet ? ATLAS.ref?.[sheet] : undefined;
+    const px = ref ? h / ref : h / (r[3] - 2 * OUTLINE);
     const dh = r[3] * px;
     const w = r[2] * px;
     ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - dh + OUTLINE * px, w, dh);

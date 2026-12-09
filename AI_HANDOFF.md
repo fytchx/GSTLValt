@@ -156,7 +156,18 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Legacy ARPG files removed again (251 files: `src/{canvas,components,data,engine,theme,types}`, root `assets/` and `data/`, old docs and tests, old `public/assets`). The 2026-12-07 cleanup never reached GitHub because copying a zip over a clone doesn't delete files. Kept: `public/assets/arena/dungeon_bg.png` (title screen) and `docs/ROADMAP.md` (current). Nothing in the game imported them.
 - `survivors.css`: removed 57 declarations that a later rule for the same selector always overrode. No visual change.
 
+### Art v2 import (DONE, 2026-12-08)
+- New Flow sheets (PoE-meets-pixel) live in `art/v2/*.jpg`: warrior/mage/paladin walk + poses (+ charge/death), thrall, stalker, hexer, warden, floor (12 tiles), props (14).
+- `scripts/art/extract_v2.py` cuts them: magenta key, blob split (fixed column split for touching sprites, `split` for merged blobs), speck removal, and ONE px scale per character so every sheet's standing frame is `REF[char]` art px tall (poses and walks line up). Writes `art/frames/<char>_<anim>_<k>.png` + `art/frames/v2.json`.
+- `scripts/art/pack.py` now packs v2 characters, floor tiles and props (pickups still from v1). `atlasData.ts` gains `props` and `ref`.
+- `Atlas.draw(..., sheet)` draws every frame of a character at `h / ATLAS.ref[sheet]` px, so crouch/slam frames are shorter than walk frames instead of stretched.
+- Anims per character: walk x4, windup, attack, plus warrior/paladin cleave x2, spin, shout, charge, death x2; mage cast, hit, death x2; enemies death frames. Renderer uses walk/windup/attack, and the `charge` frame while dashing. Death, cleave, spin, shout frames are packed but not used yet.
+- Floor: seeded weighted tile pick (74% plain, 16% detailed, 10% rough, random mirror) + ~45 props on the 1536 px repeating floor, kept 40 px off the wrap edge, then a 38% dark gloom tint.
+- Paladin art is packed (`paladin`, ART_HEIGHT 47) but there is no Paladin class yet.
+- Rebuild: `pip install numpy pillow scipy && python3 scripts/art/extract_v2.py && python3 scripts/art/pack.py`.
+
 ## NEXT (in order)
+0. Lighting + particles chunk: dark vignette with a light radius around the hero, glowing braziers (prop index 8), ember/dust particles, additive glow on hits. Then: death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
 2. Merge the three UI passes in `survivors.css` into one set of rules per selector and drop the `!important`s (needs visual checks on device).
 3. Split `engine/sim.ts` (2,100+ lines): move random events (Mimic, Trader), elite kits and Warden patterns into `engine/events.ts`, `engine/elites.ts`, `engine/warden.ts`. Pure move, tests must stay green.

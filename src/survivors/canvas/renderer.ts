@@ -38,16 +38,47 @@ export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
   const T = 64;
   const tiles = atlas?.ready ? atlas.floorTiles : null;
   if (tiles && atlas?.image) {
-    // painted stone tiles: mostly plain (0-8, 15), some mossy (9-11), rare grates (12-14)
+    // art v2 floor: 12 tiles. 0-3 plain (most), 4-7 detailed (cracked, moss,
+    // grate, blood), 8-11 rough (rubble, puddle, scorch, straw). Weighted
+    // seeded pick per cell so the 1536 px repeat never reads as a pattern.
     const img = atlas.image;
-    for (let y = 0, ty = 0; y < H; y += T, ty++) {
-      for (let x = 0, tx = 0; x < W; x += T, tx++) {
-        const t = tiles[(ty & 3) * 4 + (tx & 3)];
-        g.drawImage(img, t[0], t[1], t[2], t[3], x, y, T, T);
+    const n = tiles.length;
+    const pick = (): number => {
+      if (n < 12) return Math.floor(r() * n);
+      const v = r();
+      if (v < 0.74) return Math.floor(r() * 4);
+      if (v < 0.9) return 4 + Math.floor(r() * 4);
+      return 8 + Math.floor(r() * 4);
+    };
+    for (let y = 0; y < H; y += T) {
+      for (let x = 0; x < W; x += T) {
+        const t = tiles[pick()];
+        const flipX = r() < 0.5;
+        if (flipX) {
+          g.save();
+          g.translate(x + T, y);
+          g.scale(-1, 1);
+          g.drawImage(img, t[0], t[1], t[2], t[3], 0, 0, T, T);
+          g.restore();
+        } else {
+          g.drawImage(img, t[0], t[1], t[2], t[3], x, y, T, T);
+        }
       }
     }
-    // subtle vignette tint so characters and spells pop cleanly
-    g.fillStyle = 'rgba(8,10,16,0.18)';
+    // scattered props (bones, skulls, grates, rubble, braziers, cages).
+    // Kept clear of the tile's wrap edge so the repeat has no cut props.
+    const props = atlas.props;
+    if (props.length) {
+      const count = Math.round((W * H) / 52000);
+      for (let i = 0; i < count; i++) {
+        const p = props[Math.floor(r() * props.length)];
+        const px = 40 + r() * (W - 80 - p[2]);
+        const py = 40 + r() * (H - 80 - p[3]);
+        g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), p[2], p[3]);
+      }
+    }
+    // dungeon gloom: darken the stone so characters and spells pop
+    g.fillStyle = 'rgba(6,8,14,0.38)';
     g.fillRect(0, 0, W, H);
   }
   // flagstones (fallback until the atlas loads)
@@ -629,11 +660,11 @@ export class SurvivorsRenderer {
 
     if (art && sim.dashTime > 0) {
       const a = this.atlas;
-      const dfr = a.frames(pid, 'attack')?.[0] ?? a.frames(pid, 'walk')?.[0];
+      const dfr = a.frames(pid, 'charge')?.[0] ?? a.frames(pid, 'attack')?.[0] ?? a.frames(pid, 'walk')?.[0];
       if (dfr) {
         for (let g = 1; g <= 2; g++) {
           ctx.globalAlpha = 0.34 - g * 0.11;
-          a.draw(ctx, dfr, sim.px - sim.dashDx * g * 18, sim.py + 14 - sim.dashDy * g * 18, ART_HEIGHT[pid] ?? 44, sim.faceX < 0, true);
+          a.draw(ctx, dfr, sim.px - sim.dashDx * g * 18, sim.py + 14 - sim.dashDy * g * 18, ART_HEIGHT[pid] ?? 44, sim.faceX < 0, true, pid);
         }
         ctx.globalAlpha = 1;
       }
@@ -961,7 +992,7 @@ export class SurvivorsRenderer {
     } else if (!still) {
       fr = walk[((sim.time * (sheet === 'stalker' ? 10 : 6) + e.id * 0.37) | 0) % walk.length];
     }
-    a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0);
+    a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0, sheet);
     return true;
   }
 
@@ -976,11 +1007,13 @@ export class SurvivorsRenderer {
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
     const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
+    const charge = a.frames(sheet, 'charge');
     let fr = walk[0];
-    if (wind && sim.castFlash > 0.11) fr = wind[0];
+    if (charge && sim.dashTime > 0) fr = charge[0];
+    else if (wind && sim.castFlash > 0.11) fr = wind[0];
     else if (atk && sim.castFlash > 0) fr = atk[0];
     else if (moving) fr = walk[((sim.time * 7) | 0) % walk.length];
-    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, blink);
+    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, blink, sheet);
     return true;
   }
 
@@ -996,7 +1029,7 @@ export class SurvivorsRenderer {
 }
 
 /** On-screen height (world px) of each sheet's frames. */
-const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, thrall: 36, stalker: 26, hexer: 36, warden: 84 };
+const ART_HEIGHT: Record<string, number> = { warrior: 44, mage: 44, paladin: 47, thrall: 36, stalker: 24, hexer: 36, warden: 84 };
 
 const DECOR_FX = new Set(['arc', 'crescent', 'nova', 'synergy', 'shout']);
 const NO_TEXTS: never[] = [];
