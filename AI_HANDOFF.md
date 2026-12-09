@@ -15,6 +15,8 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 > Read docs/GUARDRAILS.md before changing anything.
 
+**Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
+
 ## Latest (2026-12-09 — One UI skin + audit, Hark)
 - `public/assets/ui-pack` is now the ONLY UI skin. Old kit frames (`ui/kit/*.png`), `public/assets/ui-gothic`, `cut_ui.py`, and `hollow_frames.py` were removed. kit.css and survivors.css sv-* rules now point at ui-pack.
 - `scripts/art/defringe_pack.py` cleans the magenta halo from pack cutouts; run it on every new pack drop. Icons are downscaled to 128 px.

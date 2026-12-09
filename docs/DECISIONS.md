@@ -1,0 +1,40 @@
+# Dreadspire Decisions Log
+
+The owner's decisions, newest first. When a decision changes, rewrite its entry instead of adding a contradicting line. Specs (CLASS_ITEM_ECONOMY_SPEC, SURVIVORS_MASTER_HANDOFF) say what was proposed. This file says what was chosen.
+
+## 2026-12-09: Crafting, slots, menus
+
+### Gear
+- **8 slots:** weapon, offhand, helm, armor, gloves, boots, ring, relic. Gloves and offhand are being added.
+- **Gear is shared** across classes. **Legendary enhancers stay class-locked**, and they are the class layer on loot.
+- **Saves:** existing progress may be wiped. No migration is needed for this change, but bump `SAVE_VERSION`.
+
+### Crafting (Forge)
+- Salvage, Enhance +1..+5, and Reforge Stat stay as built.
+- **Reforge is infinite.** There is no per-item cap and no escalating lockout. Rerolling one item forever is allowed.
+- **Reforging uses a dedicated currency** (name TBD), separate from Gold and Scrap, earned only from:
+  1. **3 daily quests**
+  2. **Finishing an Act run**
+  3. **Reaching milestones in Endless**
+  4. **Discovering Altar content** (seals and secrets)
+- Gold and Scrap still pay for Enhance and Caches. The reforge currency is how play time (dailies, clears, depth, discovery) gates gear perfection.
+- Tag Reforge (swapping damage tags) is a mode of the same Reforge and uses the same currency.
+
+### Design pillar: everything is intertwined
+Lore, secrets, class progression, random events, loot, and items feed each other. No system stands alone:
+- Altar discoveries pay the reforge currency and unlock sealed spells and lore.
+- Random events (Mimic, Dark Trader) can reveal Altar secrets and drop items.
+- Class progression (hidden class XP, talents, ascendance) unlocks Altar seals, which point to loot (enhancers, procs).
+- Item lore text points to Altar secrets and Endless milestones.
+- When adding content, say in its data entry which other systems it touches.
+
+### Menus (agreed)
+- Title, then **Campfire** (hero select and start).
+- Campfire stations: **Armory** (tabs: Gear, which is equip + bag, and Forge, which is enhance, reforge, salvage), **Altar** (tabs: Talents, Seals, Ascendance; the Talents tab merges into it), and **Merchant** (Armory Cache, reroll tokens, daily quests).
+- **Settings** is a gear icon in the top bar, not a tab.
+- **Portrait only.** Add a web manifest with `orientation: portrait` and a rotate-your-phone card for landscape.
+
+### Still open
+- The reforge currency's name and icon.
+- Daily quest list and reset time.
+- Endless mode is still deferred (ROADMAP). Its milestones are the hook for it.
