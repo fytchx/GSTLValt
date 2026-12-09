@@ -1,6 +1,6 @@
 // Sprite atlas: one PNG (canvas/art/atlas.png, built by scripts/art/pack.py)
 // plus three variants made once at load: mirrored, white (hit flash) and
-// white-mirrored. Drawing is a single drawImage from one of four images.
+// white-mirrored, plus cached solid-color silhouettes for character outlines.
 
 import { ATLAS, FX_ATLAS, OUTLINE, type Rect } from './art/atlasData';
 
@@ -9,6 +9,7 @@ type Src = HTMLImageElement | HTMLCanvasElement;
 export class Atlas {
   ready = false;
   private srcs: Src[] = []; // [normal, flipped, white, whiteFlipped]
+  private tints = new Map<string, Src>();
   private listeners: (() => void)[] = [];
 
   load(url: string): void {
@@ -34,6 +35,7 @@ export class Atlas {
         return c;
       };
       this.srcs = [img, flip, white(img), white(flip)];
+      this.tints.clear();
       this.ready = true;
       for (const f of this.listeners) f();
       this.listeners.length = 0;
@@ -63,6 +65,26 @@ export class Atlas {
     return this.srcs[0];
   }
 
+  private tint(color: string, flip: boolean): Src | undefined {
+    const base = this.srcs[flip ? 1 : 0];
+    if (!base) return undefined;
+    const key = `${color}|${flip ? 1 : 0}`;
+    let c = this.tints.get(key);
+    if (!c) {
+      const cv = document.createElement('canvas');
+      cv.width = base.width;
+      cv.height = base.height;
+      const g = cv.getContext('2d')!;
+      g.drawImage(base, 0, 0);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = color;
+      g.fillRect(0, 0, cv.width, cv.height);
+      this.tints.set(key, cv);
+      c = cv;
+    }
+    return c;
+  }
+
   /**
    * Draw a frame with its feet at (x, footY), `h` world px tall (width keeps
    * the frame's aspect). Art faces right; flip mirrors it.
@@ -80,6 +102,29 @@ export class Atlas {
     const dh = r[3] * px;
     const w = r[2] * px;
     ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - dh + OUTLINE * px, w, dh);
+  }
+
+  /**
+   * Draw a super-thin colored silhouette outline behind a character frame
+   * (4 cardinal offsets at `thickness` world px).
+   */
+  drawOutline(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, color: string, thickness = 0.8, alpha = 0.85, sheet?: string): void {
+    const src = this.tint(color, flip);
+    if (!r || !src) return;
+    const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
+    const ref = sheet ? ATLAS.ref?.[sheet] : undefined;
+    const px = ref ? h / ref : h / (r[3] - 2 * OUTLINE);
+    const dh = r[3] * px;
+    const w = r[2] * px;
+    const dx = x - w / 2;
+    const dy = footY - dh + OUTLINE * px;
+    const prev = ctx.globalAlpha;
+    ctx.globalAlpha = prev * alpha;
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx - thickness, dy, w, dh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx + thickness, dy, w, dh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx, dy - thickness, w, dh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx, dy + thickness, w, dh);
+    ctx.globalAlpha = prev;
   }
 
   /**

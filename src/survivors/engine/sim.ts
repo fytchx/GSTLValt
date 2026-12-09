@@ -206,7 +206,7 @@ export interface VfxEvent {
   radius: number;
 }
 
-export type ZoneKind = 'pyre' | 'fissure' | 'snare';
+export type ZoneKind = 'pyre' | 'hallowed' | 'fissure' | 'snare';
 
 export interface Zone {
   kind: ZoneKind;
@@ -882,7 +882,7 @@ export class SurvivorsSim {
     f.src = this.curSrc;
     if (this.curSrc) {
       const bolt = kind === 'bolt';
-      this.emitVfx(this.curSrc, 'cast', bolt ? x2 : x, bolt ? y2 : y, angle, radius);
+      this.emitVfx(this.curSrc, 'cast', bolt ? x2 : x, bolt ? y2 : y, angle, radius, bolt);
       if (kind === 'blink') this.emitVfx(this.curSrc, 'end', x2, y2, 0, radius, true);
     }
     // area attacks smash crates they cover (arcs/crescents count by distance only)
@@ -1192,7 +1192,7 @@ export class SurvivorsSim {
     a.radius *= scale;
     a.range *= scale;
     // ground effects drop at the hero's feet even when standing still
-    if (def.kind === 'trail') this.addZone('pyre', this.px, this.py, a.radius, a.damage, a.duration);
+    if (def.kind === 'trail') { this.addZone(def.id === 'hallowedGround' ? 'hallowed' : 'pyre', this.px, this.py, a.radius, a.damage, a.duration); this.emitVfx(def.id, 'cast', this.px, this.py, 0, a.radius); }
     else this.cast(a);
     this.inProc = was;
   }
@@ -1262,7 +1262,8 @@ export class SurvivorsSim {
       case 'trail': {
         // Drops a patch only while moving.
         if (Math.sqrt(this.input.mx * this.input.mx + this.input.my * this.input.my) < 0.2 && this.dashTime <= 0) return false;
-        this.addZone('pyre', this.px, this.py, a.radius, a.damage, a.duration);
+        this.addZone(d.id === 'hallowedGround' ? 'hallowed' : 'pyre', this.px, this.py, a.radius, a.damage, a.duration);
+        this.emitVfx(d.id, 'cast', this.px, this.py, 0, a.radius);
         return true;
       }
       default:
@@ -1285,7 +1286,7 @@ export class SurvivorsSim {
           this.hitCone(reachS, ang, 0.9, a.damage, undefined, true);
           const low = this.queryCopy(this.px, this.py, reachS);
           for (const e of low) if (e.hp < e.maxHp * 0.3) this.hurtEnemy(e, a.damage, true, false, false);
-          this.pushFx('crescent', this.px, this.py, ang, 0.9, reachS, '#ff4d4d', 0.3);
+          { const s = this.curSrc; this.curSrc = ''; this.pushFx('crescent', this.px, this.py, ang, 0.9, reachS, '#ff4d4d', 0.3); this.curSrc = s; }
         } else {
           this.hurtEnemy(target, a.damage);
           const splash = this.queryCopy(tx, ty, a.radius);
@@ -1303,7 +1304,7 @@ export class SurvivorsSim {
             this.stunEnemy(e, 0.6);
             this.hurtEnemy(e, a.damage * 0.7, true);
           }
-          this.pushFx('nova', tx, ty, 0, 0, r, '#fff2c2', 0.32);
+          { const s = this.curSrc; this.curSrc = ''; this.pushFx('nova', tx, ty, 0, 0, r, '#fff2c2', 0.32); this.curSrc = s; }
         }
         if (this.synergies.has('colossusSmash')) {
           const r = 100;
@@ -1313,7 +1314,7 @@ export class SurvivorsSim {
             this.stunEnemy(e, 0.8);
             this.hurtEnemy(e, a.damage * 0.6, true);
           }
-          this.pushFx('nova', tx, ty, 0, 0, r, '#ffe08a', 0.3);
+          { const s = this.curSrc; this.curSrc = ''; this.pushFx('nova', tx, ty, 0, 0, r, '#ffe08a', 0.3); this.curSrc = s; }
         }
         return true;
       }
@@ -1338,7 +1339,7 @@ export class SurvivorsSim {
         for (const [sx, sy] of toShatter) {
           const ring = this.queryCopy(sx, sy, 64);
           for (const e of ring) this.hurtEnemy(e, a.damage * 0.7, true);
-          this.pushFx('nova', sx, sy, 0, 0, 64, '#c9a36a', 0.25);
+          { const s = this.curSrc; this.curSrc = ''; this.pushFx('nova', sx, sy, 0, 0, 64, '#c9a36a', 0.25); this.curSrc = s; }
         }
         this.pushFx('arc', this.px, this.py, ang, a.arc, a.range, d.color, 0.22);
         return true;
@@ -1353,6 +1354,7 @@ export class SurvivorsSim {
       }
       case 'orb': {
         this.spread(a.count, ang, 0.5, (dx, dy) => this.fireShot('orb', this.px, this.py, dx, dy, d.range, a.damage, a.duration, 9999, true, 0, a.radius, 0));
+        this.emitVfx(this.curSrc, 'cast', this.px, this.py, ang, a.radius);
         return true;
       }
       case 'lance': {
@@ -1469,7 +1471,7 @@ export class SurvivorsSim {
     this.dashTime = m.duration;
     this.dashHit.clear();
     this.curSrc = 'charge';
-    this.pushFx('dash', this.px, this.py, Math.atan2(dy, dx), 0, m.distance, m.color, m.duration + 0.15);
+    this.pushFx('dash', this.px, this.py, Math.atan2(dy, dx), 0, m.distance, this.cls.id === 'paladin' ? '#ffd27a' : m.color, m.duration + 0.15);
     this.curSrc = '';
   }
 
@@ -2460,7 +2462,7 @@ export class SurvivorsSim {
       let n = 0;
       for (const e of zap) {
         if (n++ >= 3) break;
-        this.pushFx('bolt', s.x, s.y, 0, 0, 0, '#b37dff', 0.1, e.x, e.y);
+        this.pushFx('bolt', s.x, s.y, 0, 0, 0, s.src === 'judgment' ? '#fff2c2' : '#b37dff', 0.12, e.x, e.y);
         if (n === 1) this.emitVfx(s.src, 'hit', e.x, e.y, 0, 0);
         this.hurtEnemy(e, s.damage, false, false, n === 1);
       }

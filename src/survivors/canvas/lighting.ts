@@ -210,7 +210,7 @@ export class Lighting {
   /** Additive world-space lights and particles. Call with the world transform. */
   drawLights(ctx: CanvasRenderingContext2D, time: number, heroX: number, heroY: number,
     vx0: number, vy0: number, vw: number, vh: number,
-    shots: ReadonlyArray<{ x: number; y: number; kind: string; alive: boolean }>, shotColor: Record<string, string>): void {
+    shots: ReadonlyArray<{ x: number; y: number; kind: string; src?: string; alive: boolean }>, shotColor: Record<string, string>): void {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.imageSmoothingEnabled = true;
@@ -233,7 +233,7 @@ export class Lighting {
     });
     // projectiles glow
     for (const s of shots) {
-      const col = shotColor[s.kind];
+      const col = (s.src && shotColor[s.src]) || shotColor[s.kind];
       if (!s.alive || !col) continue;
       if (s.x < vx0 - 40 || s.x > vx0 + vw + 40 || s.y < vy0 - 40 || s.y > vy0 + vh + 40) continue;
       ctx.globalAlpha = 0.5;

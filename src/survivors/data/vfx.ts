@@ -35,8 +35,8 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
   fireball: { flight: { clip: 'projectiles/fireball-flight', scale: 0.7 }, hit: { clip: 'fire/fireball-impact', scale: 0.9, speed: 1.4 } },
   frostNova: { cast: { clip: 'ice/frost-nova', fit: 2.1, speed: 1.5 } },
   arcaneOrb: { flight: { clip: 'arcane/arcane-orb-projectile', scale: 0.45 }, hit: { clip: 'projectiles/arcane-bolt-impact', scale: 0.6, speed: 1.6 } },
-  chainLightning: { cast: { clip: 'lightning/static-burst', scale: 0.55, speed: 1.6 } },
-  pyreTrail: { cast: { clip: 'fire/ground-flames', scale: 0.7, speed: 1.2 } },
+  chainLightning: { cast: { clip: 'lightning/static-burst', scale: 0.6, speed: 1.6 } },
+  pyreTrail: { cast: { clip: 'fire/ground-flames', fit: 2.2, speed: 1.4 } },
   iceLance: { flight: { clip: 'projectiles/ice-shard-flight', scale: 0.75 }, hit: { clip: 'projectiles/ice-shard-impact', scale: 0.8, speed: 1.5 } },
   blink: { cast: { clip: 'arcane/blink-out', scale: 0.8, speed: 1.6 }, end: { clip: 'arcane/teleport-in', scale: 0.9, speed: 1.6 } },
   // Paladin
@@ -44,10 +44,10 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
   purgingFlame: { cast: { clip: 'fire/fire-breath', fit: 1.4, rot: true, speed: 2 } },
   judgment: {
     flight: { clip: 'projectiles/holy-lance-flight', scale: 0.8 },
-    hit: { clip: 'holy/holy-smite', scale: 0.55, speed: 1.6 },
-    cast: { clip: 'explosions/holy-explosion', fit: 2, speed: 1.6 },
+    hit: { clip: 'holy/holy-smite', scale: 0.65, speed: 1.6 },
+    cast: { clip: 'explosions/holy-explosion', fit: 1.8, speed: 1.6 },
   },
-  hallowedGround: { cast: { clip: 'holy/purify', scale: 0.55, speed: 1.3 } },
+  hallowedGround: { cast: { clip: 'holy/purify', fit: 2.2, speed: 1.4 } },
   blessedBanner: { cast: { clip: 'holy/holy-nova', fit: 2, speed: 1.6 } },
   brandOfFaith: { cast: { clip: 'fire/fire-breath', fit: 1.3, rot: true, speed: 2.2 } },
   // Neutral

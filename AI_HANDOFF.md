@@ -15,7 +15,16 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 > Read docs/GUARDRAILS.md before changing anything.
 
-## Latest (2026-12-08 night, Hark)
+## Latest (2026-12-08 late night)
+- **VFX & Spell Polish + Class-Colored Character Outline:**
+  - `canvas/atlas.ts` + `canvas/renderer.ts`: Added cached solid-color silhouette tinting (`Atlas.drawOutline`) and a super-thin (`0.8` world px) class-colored outline (`sim.cls.color`) behind the active player sprite.
+  - `engine/sim.ts` + `canvas/renderer.ts` + `data/vfx.ts` + `canvas/lighting.ts`:
+    - `pyreTrail` (`pyre`) and `hallowedGround` (`hallowed`) now emit their sprite VFX (`fire/ground-flames`, `holy/purify`) and render as layered glowing ground rings/pools instead of flat circles (including `leySnare` and `fissure`).
+    - `chainLightning` and `orb` zaps now always draw jagged multi-segment lightning bolts (`bolt`) alongside `static-burst` on every jump (unthrottled).
+    - Paladin `judgment` now glows and zaps in holy gold (`#ffd873` / `#fff2c2`) instead of arcane purple, and emits `holy-explosion` on cast. Paladin Charge dash streak also uses gold (`#ffd27a`).
+    - Synergy effects (`sweepingStrikes`, `colossusSmash`, `seismicShatter`, `wrathOfTheSpire`) clear `curSrc` so they render dedicated synergy arcs/novas instead of replaying the parent melee clip; `dash` and `blink` motion trails now draw underneath their sprite clips.
+
+## Previous (2026-12-08 night, Hark)
 - Sprite VFX on every spell + Charge/Blink: PVFX Foundry pack (CC0, art/vfx/ keeps only used sheets + LICENSE) -> `scripts/art/pack_vfx.py /path/to/pvfx` -> canvas/art/vfx.png + vfxData.ts. Mapping per ability in `data/vfx.ts` (cast/flight/hit/end, fit/scale/speed/rot/add). Sim tags casts + shots with `curSrc` and queues `vfxEvents`; `canvas/vfx.ts` VfxPlayer plays them. Old shape FX still draw underneath.
 - NEXT: docs/TARGETING_AGITATION_SPEC.md (owner's spec: utility targeting by targetIntent + hidden Ley-Agitation director), then spec Chunks 5-7.
 

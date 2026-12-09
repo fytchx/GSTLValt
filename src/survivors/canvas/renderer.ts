@@ -338,7 +338,7 @@ function gemSprite(color: string, size: number): Sprite {
 
 /** Glow colour per projectile kind (additive). */
 const SHOT_GLOW: Record<string, string> = {
-  axe: '#ffb060', fireball: '#ff7a2a', orb: '#a070ff', lance: '#9fdcff', bone: '#d8cfb8', hex: '#c040ff',
+  axe: '#ffb060', fireball: '#ff7a2a', orb: '#a070ff', judgment: '#ffd873', lance: '#9fdcff', bone: '#d8cfb8', hex: '#c040ff',
 };
 
 export class SurvivorsRenderer {
@@ -522,16 +522,24 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // ground zones (Pyre Trail)
+    // ground zones (Pyre Trail, Hallowed Ground, Ley-Snare, Fissures)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const z of sim.zones) {
       if (z.x < left || z.x > right || z.y < top || z.y > bottom) continue;
-      ctx.globalAlpha = 0.25 + 0.35 * (z.life / z.maxLife);
-      ctx.fillStyle = z.kind === 'fissure' ? '#e0622e' : z.kind === 'snare' ? '#8f7cff' : '#ff8a3d';
-      ctx.beginPath();
-      ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+      const lifeRatio = Math.max(0, z.life / z.maxLife);
+      const col = z.kind === 'fissure' ? '#e0622e'
+        : z.kind === 'snare' ? '#9c7bff'
+        : z.kind === 'hallowed' ? '#ffd873'
+        : '#ff8a3d';
+      const gl = this.light.glow(col);
+      ctx.globalAlpha = (0.28 + 0.25 * lifeRatio);
+      ctx.drawImage(gl, z.x - z.radius * 1.15, z.y - z.radius * 1.15, z.radius * 2.3, z.radius * 2.3);
+      ctx.globalAlpha = (0.35 + 0.35 * lifeRatio);
+      ctx.drawImage(this.light.ring(col), z.x - z.radius, z.y - z.radius * 0.72, z.radius * 2, z.radius * 1.44);
     }
+    ctx.restore();
+    ctx.globalAlpha = 1;
 
     // gems
     for (const g of sim.gems) {
@@ -822,7 +830,7 @@ export class SurvivorsRenderer {
     ctx.globalCompositeOperation = 'lighter';
     for (const f of sim.fx) {
       if (f.kind === 'slam' || f.kind === 'ringSlam' || f.kind === 'line') continue;
-      if (f.src && ABILITY_VFX[f.src]?.cast && this.vfx.ready) continue; // sprite clip replaces the shape
+      if (f.src && ABILITY_VFX[f.src]?.cast && this.vfx.ready && f.kind !== 'bolt' && f.kind !== 'dash' && f.kind !== 'blink') continue; // sprite clip replaces the shape
       if (this.reducedFx && DECOR_FX.has(f.kind)) continue;
       const p = f.life / f.maxLife;
       ctx.globalAlpha = Math.max(0, p);
@@ -856,14 +864,30 @@ export class SurvivorsRenderer {
         ctx.arc(f.x, f.y, f.radius * (0.7 + 0.3 * (1 - p)), f.angle - f.arc, f.angle + f.arc);
         ctx.stroke();
       } else if (f.kind === 'bolt') {
-        ctx.lineWidth = 2.5;
+        const dx = f.x2 - f.x;
+        const dy = f.y2 - f.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const seed = ((f.x * 13 + f.y * 7 + f.x2 * 3) | 0);
+        const j1 = ((seed & 7) - 3.5) * 3.2;
+        const j2 = (((seed >> 3) & 7) - 3.5) * 3.2;
+        const p1x = f.x + dx * 0.33 + nx * j1;
+        const p1y = f.y + dy * 0.33 + ny * j1;
+        const p2x = f.x + dx * 0.67 + nx * j2;
+        const p2y = f.y + dy * 0.67 + ny * j2;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
         ctx.moveTo(f.x, f.y);
-        const mx = (f.x + f.x2) / 2 + (((f.x * 7) | 0) % 9) - 4;
-        const my = (f.y + f.y2) / 2 + (((f.y * 5) | 0) % 9) - 4;
-        ctx.lineTo(mx, my);
+        ctx.lineTo(p1x, p1y);
+        ctx.lineTo(p2x, p2y);
         ctx.lineTo(f.x2, f.y2);
         ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.lineCap = 'butt';
       } else if (f.kind === 'blink') {
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -1220,6 +1244,7 @@ export class SurvivorsRenderer {
     // a raised weapon sits behind the body, a lowered one in front
     const behind = weapon && rot < -0.6;
     if (weapon && behind) a.drawHeld(ctx, weapon[0], wx, wy, ws, 0.5, hold!.grip, rot, flip);
+    if (!dead) a.drawOutline(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, sim.cls.color, 0.8, 0.85, sheet);
     a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, false, sheet);
     if (weapon && !behind) a.drawHeld(ctx, weapon[0], wx, wy, ws, 0.5, hold!.grip, rot, flip);
     if (blink) {
