@@ -426,3 +426,8 @@
 .v2-trow .v2-btn img { width: 11px; height: 11px; }
 .v2-tlist { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 .v2-tsec { font: 700 11px/1 'Cinzel', serif; color: #e2b04f; letter-spacing: 0.08em; margin: 4px 0 1px; }
+.v2-daily-head { display: flex; align-items: center; gap: 6px; font: 700 12px/1 'Cinzel', serif; color: var(--v2-text); margin-top: 2px; }
+.v2-daily-head img { width: 20px; height: 20px; image-rendering: pixelated; }
+.v2-daily-head span { margin-left: auto; font: 400 10px/1 system-ui, sans-serif; color: var(--v2-muted); }
+.v2-daily .v2-shelf-copy { gap: 1px; }
+.v2-daily .v2-btn img { width: 11px; height: 11px; }

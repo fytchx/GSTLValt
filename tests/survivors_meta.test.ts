@@ -13,9 +13,10 @@ import {
   TALENT_TREES,
   type GearStat,
 } from '../src/survivors/data/index';
+import { dailyQuestsFor } from '../src/survivors/data/dailyQuests';
 import { descentScore, enhance, enhanceCost, generateGear, REROLL_AFFIX_COST, REROLL_VALUE_COST, rerollAffix, rerollEnchant, rerollValue, statRange, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
 import { classLevelForXp, classXpProgress, xpForNextClassLevel } from '../src/survivors/data/altar';
-import { canEquip, canRankUp, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
+import { canEquip, canRankUp, claimDaily, recordDailyProgress, syncDaily, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 
@@ -451,4 +452,22 @@ runTest('v3 Endless Descent: the Warden does not end the run, elites keep coming
   const w2 = normal.spawnEnemy('warden', normal.px + 300, normal.py);
   (normal as unknown as { killEnemy(e: unknown): void }).killEnemy(w2);
   assert.equal(normal.state, 'won');
+});
+
+runTest('v3 daily quests: 3 distinct per UTC day, progress, claim once, reset next day', () => {
+  const qs = dailyQuestsFor('2026-12-10');
+  assert.equal(qs.length, 3);
+  assert.equal(new Set(qs.map((q) => q.metric)).size, 3);
+  assert.deepEqual(dailyQuestsFor('2026-12-10').map((q) => q.id), qs.map((q) => q.id));
+  const s = newSave();
+  for (let i = 0; i < 20; i++) recordDailyProgress(s, { kills: 2000, elites: 5, time: 610, won: true, gold: 400, level: 25 }, '2026-12-10');
+  const g0 = s.gold;
+  const gems0 = s.leyGems;
+  assert.ok(claimDaily(s, qs[0].id, '2026-12-10'));
+  assert.equal(claimDaily(s, qs[0].id, '2026-12-10'), false);
+  assert.equal(s.gold, g0 + qs[0].gold);
+  assert.equal(s.leyGems, gems0 + 1);
+  syncDaily(s, '2026-12-11');
+  assert.deepEqual(s.daily.claimed, []);
+  assert.equal(migrate({ version: 2 }).daily.day, '');
 });

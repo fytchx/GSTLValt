@@ -153,6 +153,7 @@ interface HubProps {
   onRefundTalents: (classId: ClassId) => void;
   onOfferAltar: (sealId: string) => void;
   onBuyToken: () => void;
+  onClaimDaily: (questId: string) => void;
   onDev?: () => void;
 }
 
@@ -166,6 +167,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   onRefundTalents,
   onOfferAltar,
   onBuyToken,
+  onClaimDaily,
   onDev,
 }) => {
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
@@ -486,7 +488,7 @@ export const CampfireHub: React.FC<HubProps> = ({
 
         {tab === 'merchant' && (
           <div className="v2-view sv-enter-anim" key="tab-merchant">
-            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} />
+            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
           </div>
         )}
       </main>

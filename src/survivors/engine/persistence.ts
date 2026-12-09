@@ -6,6 +6,7 @@ import { CLASSES, CLASS_UNLOCK_MILESTONES, type ClassId } from '../data/classes'
 import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
+import { dailyQuestsFor, DAILY_QUEST_GEMS, utcDayKey, type DailyQuestDef } from '../data/dailyQuests';
 import { LEGACY_TALENT_COST, TALENT_TREES, nextRankCost, type TalentNode } from '../data/talentTrees';
 import { meetsLevel, type GearItem } from './lootAndCraft';
 import type { Equipped } from './statCalc';
@@ -65,6 +66,8 @@ export interface SaveData {
   awakenedSeals: string[];
   milestones: SaveMilestones;
   lastEcho?: SoulEchoSnapshot;
+  /** Daily quests: UTC day, progress per quest id, quests already claimed. */
+  daily: { day: string; progress: Record<string, number>; claimed: string[] };
   classRecords: Record<ClassId, ClassRecord>;
 }
 
@@ -80,6 +83,7 @@ export function newSave(): SaveData {
   const classes = Object.keys(CLASSES) as ClassId[];
   return {
     version: SAVE_VERSION,
+    daily: { day: '', progress: {}, claimed: [] },
     gold: 0,
     scrap: 0,
     leyGems: 0,
@@ -122,6 +126,14 @@ export function migrate(raw: unknown): SaveData {
     nextItemId: num(r.nextItemId, 1),
     record: { ...base.record, ...(r.record ?? {}) },
     lastEcho: r.lastEcho && typeof r.lastEcho.label === 'string' ? r.lastEcho : undefined,
+    daily:
+      r.daily && typeof r.daily.day === 'string'
+        ? {
+            day: r.daily.day,
+            progress: { ...(r.daily.progress ?? {}) },
+            claimed: Array.isArray(r.daily.claimed) ? r.daily.claimed.filter((x: unknown) => typeof x === 'string') : [],
+          }
+        : { day: '', progress: {}, claimed: [] },
   };
   const ids = new Set(s.inventory.map((i) => i.id));
   for (const c of Object.keys(base.equipped) as ClassId[]) {
@@ -358,4 +370,42 @@ export function refundTalents(save: SaveData, classId: ClassId): void {
   }
   save.talents[classId] = {};
   syncProgressionUnlocks(save);
+}
+
+// ---- Daily quests
+
+/** Reset progress when the UTC day changed; returns today's quests. */
+export function syncDaily(save: SaveData, day: string = utcDayKey()): DailyQuestDef[] {
+  if (save.daily.day !== day) save.daily = { day, progress: {}, claimed: [] };
+  return dailyQuestsFor(day);
+}
+
+export interface DailyRunStats {
+  kills: number;
+  elites: number;
+  time: number;
+  won: boolean;
+  gold: number;
+  level: number;
+}
+
+/** Feed one finished run into today's quests. */
+export function recordDailyProgress(save: SaveData, r: DailyRunStats, day: string = utcDayKey()): void {
+  for (const q of syncDaily(save, day)) {
+    const cur = save.daily.progress[q.id] ?? 0;
+    const add: Record<string, number> = { kills: r.kills, elites: r.elites, runs: 1, wins: r.won ? 1 : 0, gold: r.gold };
+    if (q.metric === 'survive') save.daily.progress[q.id] = Math.max(cur, r.time);
+    else if (q.metric === 'level') save.daily.progress[q.id] = Math.max(cur, r.level);
+    else save.daily.progress[q.id] = cur + (add[q.metric] ?? 0);
+  }
+}
+
+/** Claim a finished quest's Gold + Ley Gems. */
+export function claimDaily(save: SaveData, questId: string, day: string = utcDayKey()): boolean {
+  const q = syncDaily(save, day).find((x) => x.id === questId);
+  if (!q || save.daily.claimed.includes(q.id) || (save.daily.progress[q.id] ?? 0) < q.target) return false;
+  save.daily.claimed.push(q.id);
+  save.gold += q.gold;
+  save.leyGems += DAILY_QUEST_GEMS;
+  return true;
 }

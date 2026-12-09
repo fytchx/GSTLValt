@@ -6,7 +6,7 @@ import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
 import { CLASSES, SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, rerollAffix, rerollEnchant, rerollValue, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canEquip, rankUpTalent, refundTalents, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { canEquip, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -131,6 +131,14 @@ export const SurvivorsGame: React.FC = () => {
             s.leyGems += v.leyGems;
           }
         }
+        recordDailyProgress(s, {
+          kills: sim.stats.kills,
+          elites: Math.max(0, sim.elitesKilled - sim.mimicsKilled),
+          time: sim.stats.time,
+          won: sim.state === 'won' || sim.wardenSlain,
+          gold: sim.goldFound,
+          level: sim.level,
+        });
         s.record.runs++;
         if (sim.state === 'won' || sim.wardenSlain) s.record.wins++;
         s.record.bestTime = Math.max(s.record.bestTime, sim.stats.time);
@@ -279,6 +287,7 @@ export const SurvivorsGame: React.FC = () => {
           onRefundTalents={refund}
           onOfferAltar={(sealId) => update((s) => { offerAtAltar(s, sealId); })}
           onDev={DEV_MENU ? () => setShowDev(true) : undefined}
+          onClaimDaily={(id) => update((s) => { claimDaily(s, id); })}
           onBuyToken={() =>
             update((s) => {
               if (s.gold < SHOP.rerollTokenCost || s.rerollTokens >= SHOP.maxRerollTokens) return;
