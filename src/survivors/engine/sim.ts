@@ -224,6 +224,8 @@ export type FxKind = 'arc' | 'nova' | 'slam' | 'ringSlam' | 'line' | 'dash' | 's
 
 export interface Fx {
   kind: FxKind;
+  /** Ability that made it ('' = none); a sprite clip replaces its shape. */
+  src: string;
   x: number;
   y: number;
   x2: number;
@@ -877,6 +879,7 @@ export class SurvivorsSim {
     if (this.fx.length > 90) return;
     const f = this.fxPool.pop() ?? ({} as Fx);
     f.kind = kind; f.x = x; f.y = y; f.x2 = x2; f.y2 = y2; f.angle = angle; f.arc = arc; f.radius = radius; f.color = color; f.life = life; f.maxLife = life; f.alive = true;
+    f.src = this.curSrc;
     if (this.curSrc) {
       const bolt = kind === 'bolt';
       this.emitVfx(this.curSrc, 'cast', bolt ? x2 : x, bolt ? y2 : y, angle, radius);

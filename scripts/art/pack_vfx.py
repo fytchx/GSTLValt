@@ -21,7 +21,7 @@ OUT_PNG = os.path.join(ROOT, 'src', 'survivors', 'canvas', 'art', 'vfx.png')
 OUT_TS = os.path.join(ROOT, 'src', 'survivors', 'canvas', 'art', 'vfxData.ts')
 
 EFFECTS = [
-    'melee/axe-smear', 'melee/greatsword-sweep', 'melee/hammer-smash', 'impacts/hit-spark', 'impacts/metal-clang',
+    'melee/axe-smear', 'melee/greatsword-sweep', 'melee/sword-combo', 'impacts/hit-spark', 'impacts/metal-clang',
     'impacts/shockwave-ring', 'impacts/block-guard', 'impacts/ground-slam', 'lightning/thunderclap', 'shadow/blood-slash',
     'fire/fire-breath', 'fire/flamethrower', 'fire/fireball-impact', 'fire/ground-flames', 'holy/holy-nova', 'holy/holy-smite',
     'holy/purify', 'projectiles/holy-lance-flight', 'projectiles/holy-lance-impact', 'projectiles/fireball-flight',

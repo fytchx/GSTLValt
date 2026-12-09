@@ -8,6 +8,7 @@ import { iconFor } from '../ui/icons';
 import { POWER_UPS } from '../data/crates';
 import { Lighting } from './lighting';
 import { VfxPlayer } from './vfx';
+import { ABILITY_VFX } from '../data/vfx';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
 
@@ -821,6 +822,7 @@ export class SurvivorsRenderer {
     ctx.globalCompositeOperation = 'lighter';
     for (const f of sim.fx) {
       if (f.kind === 'slam' || f.kind === 'ringSlam' || f.kind === 'line') continue;
+      if (f.src && ABILITY_VFX[f.src]?.cast && this.vfx.ready) continue; // sprite clip replaces the shape
       if (this.reducedFx && DECOR_FX.has(f.kind)) continue;
       const p = f.life / f.maxLife;
       ctx.globalAlpha = Math.max(0, p);

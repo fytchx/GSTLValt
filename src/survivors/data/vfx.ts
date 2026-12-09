@@ -40,7 +40,7 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
   iceLance: { flight: { clip: 'projectiles/ice-shard-flight', scale: 0.75 }, hit: { clip: 'projectiles/ice-shard-impact', scale: 0.8, speed: 1.5 } },
   blink: { cast: { clip: 'arcane/blink-out', scale: 0.8, speed: 1.6 }, end: { clip: 'arcane/teleport-in', scale: 0.9, speed: 1.6 } },
   // Paladin
-  zealotStrike: { cast: { clip: 'melee/hammer-smash', fit: 2.3, rot: true, speed: 1.7, add: false } },
+  zealotStrike: { cast: { clip: 'melee/sword-combo', fit: 2.2, rot: true, speed: 1.8 } }, // a swing, not a ground slam
   purgingFlame: { cast: { clip: 'fire/fire-breath', fit: 1.4, rot: true, speed: 2 } },
   judgment: {
     flight: { clip: 'projectiles/holy-lance-flight', scale: 0.8 },
