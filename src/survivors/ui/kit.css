@@ -326,3 +326,7 @@
   min-width: 0 !important;
   flex: 1 1 0 !important;
 }
+
+/* 5-slot loadout: shrink chips so 5 + the dash button fit a 360px-wide phone */
+.sv-chips[data-n='5'] { gap: 4px; }
+.sv-chips[data-n='5'] .sv-chip { width: 40px; height: 40px; }

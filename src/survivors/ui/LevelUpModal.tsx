@@ -34,7 +34,7 @@ export const LevelUpModal: React.FC<Props> = ({ level, choices, rerolls, onPick,
             </span>
             <span className="sv-card-body">
               <span className="sv-card-name">
-                <span>{c.name}{c.type === 'unlock' ? (ABILITIES[c.id]?.shared ? ' · Vault' : ' · Class') : ''}</span>
+                <span>{c.name}{c.type === 'unlock' ? (ABILITIES[c.id]?.pool === 'neutral' ? ' · Vault' : ' · Class') : ''}</span>
                 <em>{c.type === 'stat' && c.rarity ? c.rarity.toUpperCase() : c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
               </span>
               <span className="sv-card-text">{c.text}</span>

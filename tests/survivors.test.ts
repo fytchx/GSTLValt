@@ -135,7 +135,7 @@ runTest('Essence gives XP and a level pauses for 3 choices; reroll redraws', () 
   assert.equal(sim.state, 'playing');
 });
 
-runTest('max 4 abilities, Lv5 cap', () => {
+runTest('max 5 abilities, Lv5 cap', () => {
   const sim = new SurvivorsSim({ classId: 'mage', seed: 7 });
   for (let i = 0; i < 60; i++) {
     sim.grantLevel();
@@ -144,7 +144,7 @@ runTest('max 4 abilities, Lv5 cap', () => {
       sim.choose(Math.max(0, idx));
     }
   }
-  assert.equal(sim.abilities.length, 4);
+  assert.equal(sim.abilities.length, 5);
   for (const a of sim.abilities) assert.ok(a.level <= MAX_ABILITY_LEVEL);
 });
 
@@ -247,4 +247,31 @@ runTest('steady state: a full mid-run swarm stays fast and bounded (both classes
     assert.ok(sim.enemies.length <= RUN.maxEnemies);
     assert.ok(ms < 2);
   }
+});
+
+runTest('two-pool draft: only own class + neutral; tag-matching abilities drafted more often', () => {
+  const count = (bias: any[]) => {
+    const hits: Record<string, number> = {};
+    for (let seed = 1; seed <= 300; seed++) {
+      const sim = new SurvivorsSim({ classId: 'mage', seed, tagBias: bias });
+      sim.abilities.length = 0; // isolate the bias from starter tags
+      sim.level = 2; (sim as any).pendingLevels = 1;
+      for (const c of sim.buildChoices()) {
+        if (c.type !== 'unlock') continue;
+        const d = ABILITIES[c.id];
+        assert.ok(d.pool === 'neutral' || d.classId === 'mage', `${c.id} leaked into mage draft`);
+        hits[c.id] = (hits[c.id] ?? 0) + 1;
+      }
+    }
+    return hits;
+  };
+  const plain = count([]);
+  const shielded = count(['shield']);
+  assert.ok((shielded.ironAegis ?? 0) > (plain.ironAegis ?? 0), `ironAegis ${shielded.ironAegis} vs ${plain.ironAegis}`);
+});
+
+runTest('loadout holds 5 abilities', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 3 });
+  for (const id of ['thunderClap', 'throwingAxe', 'rend']) sim.setAbilityLevel(id, 1);
+  assert.equal(sim.abilities.length, 5);
 });

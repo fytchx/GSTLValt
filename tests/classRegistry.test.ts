@@ -48,3 +48,17 @@ runTest('registry: ability, synergy and class ids never collide', () => {
     assert.ok(!ab.has(sp.id) && !ab.has(sp.ascendance.id), `${sp.id}: spec/ascendance id collides`);
   }
 });
+
+runTest('abilities: pool, classId and tags are consistent with class kits', () => {
+  for (const a of Object.values(ABILITIES)) {
+    assert.ok(a.tags.length > 0, `${a.id}: no tags`);
+    for (const t of a.tags) assert.ok(DAMAGE_TAGS.includes(t), `${a.id}: bad tag ${t}`);
+    if (a.pool === 'neutral') assert.equal(a.classId, undefined, `${a.id}: neutral with classId`);
+    else {
+      assert.ok(a.classId && CLASSES[a.classId], `${a.id}: class ability without a class`);
+      assert.ok(signatureAbilities(CLASSES[a.classId]).includes(a.id), `${a.id}: not in ${a.classId} kit`);
+    }
+  }
+  for (const cls of Object.values(CLASSES))
+    for (const id of signatureAbilities(cls)) assert.equal(ABILITIES[id].classId, cls.id, `${id} classId`);
+});

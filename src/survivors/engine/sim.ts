@@ -28,6 +28,8 @@ import {
   RUN,
   SHARED_ABILITIES,
   SYNERGIES,
+  TAG_DRAFT_WEIGHT,
+  signatureAbilities,
   spawnRate,
   waveAt,
   xpToNext,
@@ -40,6 +42,7 @@ import {
   type RandomEventKind,
   type ClassDef,
   type ClassId,
+  type DamageTag,
   type EnemyKind,
   type MovementDef,
 } from '../data/index';
@@ -294,6 +297,8 @@ export interface SimOptions {
   actId?: ActId;
   /** Chunk 8: unlocked ability IDs (class + shared). Defaults to all when omitted. */
   unlockedAbilities?: string[];
+  /** Extra DamageTags that bias the draft (equipped gear affixes, chunk 7). */
+  tagBias?: DamageTag[];
 }
 
 function rng(seed: number): () => number {
@@ -336,6 +341,7 @@ export class SurvivorsSim {
   readonly rand: () => number;
   readonly starters: string[];
   readonly unlockedSet: Set<string> | null;
+  readonly tagBias: DamageTag[];
   slainElites: string[] = [];
 
   state: RunState = 'playing';
@@ -451,6 +457,7 @@ export class SurvivorsSim {
     this.enhancers = new Set(opts.enhancers ?? []);
     this.act = ACTS[opts.actId ?? 'prison'];
     this.unlockedSet = opts.unlockedAbilities ? new Set(opts.unlockedAbilities) : null;
+    this.tagBias = [...(opts.tagBias ?? [])];
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
     this.starters = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
     for (const id of this.starters) this.addAbility(id);
@@ -549,8 +556,16 @@ export class SurvivorsSim {
 
   /** Abilities that may still be drafted: unpicked starter + class extras. */
   draftPool(): string[] {
-    const all = [...this.cls.starters, ...this.cls.extras, ...SHARED_ABILITIES];
+    // Two pools: this class's locked kit, then every neutral Ley-Spell.
+    const all = [...signatureAbilities(this.cls), ...SHARED_ABILITIES];
     return all.filter((id) => !this.starters.includes(id) && (!this.unlockedSet || this.unlockedSet.has(id)));
+  }
+
+  /** DamageTags of drafted abilities + any extra bias (equipped gear, chunk 7). */
+  buildTags(): Set<DamageTag> {
+    const out = new Set<DamageTag>(this.tagBias);
+    for (const a of this.abilities) for (const t of a.def.tags) out.add(t);
+    return out;
   }
 
   private wouldComplete(id: string, toLevel: number): string | undefined {
@@ -630,6 +645,13 @@ export class SurvivorsSim {
     const pushWeighted = (c: Choice, w: number) => {
       for (let i = 0; i < w; i++) weighted.push(c);
     };
+    // Integer weights so the deterministic shuffle stays exact:
+    // class 60 / neutral 20, x TAG_DRAFT_WEIGHT when it shares a tag with the build.
+    const buildTags = this.buildTags();
+    const weightOf = (d: AbilityDef) => {
+      const base = d.pool === 'neutral' ? 20 : 60;
+      return d.tags.some((t) => buildTags.has(t)) ? Math.round(base * TAG_DRAFT_WEIGHT) : base;
+    };
     for (const a of this.abilities) {
       if (a.level >= MAX_ABILITY_LEVEL) continue;
       const to = a.level + 1;
@@ -639,14 +661,14 @@ export class SurvivorsSim {
         completesSynergy: this.wouldComplete(a.def.id, to),
         synergyHint: this.hintFor(a.def.id),
       };
-      pushWeighted(c, a.def.shared ? 1 : 3);
+      pushWeighted(c, weightOf(a.def));
     }
     if (this.abilities.length < MAX_ABILITIES) {
       for (const id of this.draftPool()) {
         if (ownedIds.has(id)) continue;
         const d = ABILITIES[id];
         const c: Choice = { type: 'unlock', id, name: d.name, glyph: d.glyph, color: d.color, level: 1, text: d.description, synergyHint: this.hintFor(id) };
-        pushWeighted(c, d.shared ? 1 : 3);
+        pushWeighted(c, weightOf(d));
       }
     }
     if (weighted.length === 0) return this.buildStatChoices();
@@ -1393,7 +1415,7 @@ export class SurvivorsSim {
 
   private killElite(e: Enemy): void {
     const def = this.eliteDef(e);
-    this.dropGem(e.x, e.y, def?.xp ?? 20);
+    this.dropGem(e.x, e.y, Math.round((def?.xp ?? 20) * ELITE_RULES.essenceMul));
     this.goldFound += ELITE_RULES.gold;
     this.talentFound += ELITE_RULES.talentCluster;
     this.elitesKilled++;

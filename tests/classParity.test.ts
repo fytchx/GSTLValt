@@ -1,10 +1,13 @@
-// Chunk 1 guard: the ClassDefinition migration must not change gameplay.
-// Runs each class for 90 simulated seconds on fixed seeds and compares a
-// fingerprint with the one captured before the migration.
+// Gameplay parity guard. Runs each class for 90 simulated seconds on fixed
+// seeds and compares a fingerprint with tests/fixtures/classParity.json.
+// A refactor must leave it identical. Only an INTENDED gameplay change
+// regenerates it:  npm run golden   (then commit the fixture with the change).
 import assert from 'node:assert/strict';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 import { CLASSES } from '../src/survivors/data/index';
-import golden from './fixtures/classParity.json';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const FIXTURE = 'tests/fixtures/classParity.json';
 
 export function fingerprint(classId: string, seed: number) {
   const sim = new SurvivorsSim({ classId: classId as any, seed });
@@ -34,8 +37,10 @@ const out: Record<string, unknown> = {};
 for (const id of ids) for (const seed of [1, 7, 42]) out[`${id}/${seed}`] = fingerprint(id, seed);
 
 if (process.env.WRITE_GOLDEN) {
-  console.log(JSON.stringify(out, null, 2));
+  writeFileSync(FIXTURE, JSON.stringify(out, null, 2) + '\n');
+  console.log(`wrote ${FIXTURE}`);
 } else {
+  const golden = JSON.parse(readFileSync(FIXTURE, 'utf8'));
   for (const k of Object.keys(golden)) assert.deepEqual(out[k], (golden as any)[k], k);
   console.log(`PASS class parity: ${Object.keys(golden).length} seeded runs identical to pre-migration`);
 }
