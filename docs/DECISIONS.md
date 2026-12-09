@@ -59,3 +59,7 @@ Lore, secrets, class progression, random events, loot, and items feed each other
 - Ley Gems replace Ley Embers and Talent Essence (1:1 on migrate). Sources: act clear 3 (4 in Act 2+), 5:00/8:00 survival on losses, 35% elites / 50% mimics, Legendary salvage 2 (3 at +3), seals 2, dailies 1, Endless +1 per 3:00 past 10:00, Ley Crystal Vein 1.
 - Gear needs class level: common 0, uncommon 3, rare 7, epic 12, legendary 17.
 - Still to build: phase 2 (forge 5 actions, class card + loadout sheet, Gold+Gem class tree) and phase 3 (enhancers, passives/shared/synergies, events/landmarks/mutators/pickups, dailies, Endless, the rest of the v2 screens).
+
+## 2026-12-09 — Progression v3 phase 3 part A (built)
+- Endless Descent unlocks after the first Warden kill. The Warden kill pays as a clear and the run continues; it ends on death. A two-affix elite every 90s, +15% enemy HP per minute past the act (ENDLESS in sim.ts).
+- Daily quests: 3 per UTC day from a pool of 9 (no two on the same metric), resetting at 00:00 UTC. Each pays its Gold + 1 Ley Gem, claimed in the Merchant.

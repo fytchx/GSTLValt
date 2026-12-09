@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: one UI skin + audit (Hark), 2026-12-09.
+every chunk. Last update: Progression v3 phase 3 part A (Hark), 2026-12-09.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -16,6 +16,29 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 > Read docs/GUARDRAILS.md before changing anything.
 
 **Owner decisions live in `docs/DECISIONS.md`. Read it before design work, and log new choices there.**
+
+## Start here (5 minutes)
+1. `npm install`, then `npm run dev` (or `npx vite build && npx vite preview --port 4173`).
+2. Every change must pass: `npx tsc --noEmit`, `npm test`, `npm run build`. One small commit per chunk.
+3. Read, in order: `docs/GUARDRAILS.md`, `docs/DECISIONS.md` (owner rules win), then the "Latest" sections below.
+4. Map: tuning/content in `src/survivors/data/`, simulation in `engine/sim.ts`, saves in `engine/persistence.ts`, canvas in `canvas/`, menus in `ui/` (CampfireHub.tsx = hub, V2.tsx + uiV2.css = UI pack v2 primitives), audio in `audio/`.
+
+### Rules that bite
+- Save shape changes: bump nothing unless needed, but always extend `migrate()` in persistence.ts and add a test.
+- `tests/fixtures/classParity.json` is a golden replay. Intentional gameplay changes: `npm run golden`, and say so in the commit. Otherwise parity must hold.
+- Seeded content: adding to a seeded pool (mutators, events) changes what seeds pick, which needs the golden regenerated.
+- Menus show master art only (public/assets/heroes), never tiny sprites. Menus fit one phone screen with no scrolling.
+- Sounds stay soft/sampled. No synth beeps (sfx.ts SAMPLE_MAP).
+- Pixel icons: 32x32, max 16 colours, no AA. Glow FX art on pure black, additive.
+- `DEV_MENU` in ui/DevMenu.tsx must be false before a release.
+- Nothing has been browser-tested by Hark; the owner checks on an Android phone.
+
+### Next tasks (Progression v3 section 8, in this order)
+1. Passives to 12+ in `data/passives.ts` (lifesteal, +1 projectile, +AoE size, chilled shatter, kill-streak ramp, low-HP vow). Hook them in `hurtEnemy` / `killEnemy` in sim.ts, the same way the enhancers there do.
+2. Shared Vault abilities 4 -> 8 in `data/abilities.ts`: Chain Frost, Soul Harvest, Spire Bolt, Cinder Ring. Then 6 new cross-tag synergies in `data/synergies.ts`.
+3. Landmarks in `data/runEvents.ts` (+ leyCrystalVein that pays 1 Ley Gem, soulBrazier, forgottenArmory) and mid-run events (+ cursedObelisk, wanderingPriest, leyStormSurge). Regenerate the golden.
+4. v2 screens: Altar Seals as a 4-wide `frame_medallion` grid (AltarTab.tsx), LevelUpModal on `frame_card_tall_<rarity>`, Pause, RunEndModal with the Descent Score breakdown (RunRewards.score), a Class XP bar, Ley Gems and gear earned.
+Tuning numbers everywhere are first guesses; keep them in data files, not inline.
 
 ## Latest (2026-12-09 — Progression v3 phase 2, Hark)
 - Class tree (data/talentTrees.ts): 6 nodes per class, row 1 shared core (starter_slots max 2, vault_tempo), row 2 four class nodes; costs Gold + Ley Gems per rank (nextRankCost). persistence: rankUpTalent / refundTalents (full refund); v1/v2 ranks refund as Ley Gems on migrate (LEGACY_TALENT_COST). TalentsV2 redrawn (Vault Core / Class Path rows).
