@@ -652,15 +652,13 @@ export class SurvivorsRenderer {
       const col = sim.eliteDef(e)?.color ?? '#e0a040';
       const fy = e.y + e.radius * 0.9;
       const pulse = 1 + 0.08 * Math.sin(sim.time * 5);
-      ctx.globalAlpha = 0.28;
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.ellipse(e.x, fy, e.radius * 1.5 * pulse, e.radius * 0.6 * pulse, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      const rw = e.radius * 3.4 * pulse;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(this.light.ring(col), e.x - rw / 2, fy - rw * 0.2, rw, rw * 0.4);
+      ctx.globalAlpha = 0.25;
+      ctx.drawImage(this.light.glow(col), e.x - rw / 2, fy - rw * 0.2, rw, rw * 0.4);
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
 
@@ -697,24 +695,21 @@ export class SurvivorsRenderer {
       }
       if (!any) continue;
       ctx.strokeStyle = RING_COLORS[k];
-      ctx.lineWidth = k === 0 ? 2.5 : 1.5;
+      ctx.lineWidth = k === 0 ? 2 : 1.2;
+      ctx.globalAlpha = 0.6;
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // player aura + dash afterimages (artistic flare so hero always pops in swarms)
     const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
     const pid = sim.cls.id;
-    const auraCol = pid === 'warrior' ? '#f07b3f' : '#9c7bff';
+    const auraCol = pid === 'warrior' ? '#f07b3f' : pid === 'paladin' ? '#ffd27a' : '#9c7bff';
     const auraPulse = 1 + 0.08 * Math.sin(sim.time * 5);
-    ctx.globalAlpha = 0.16;
-    ctx.fillStyle = auraCol;
-    ctx.beginPath();
-    ctx.ellipse(sim.px, sim.py + 13, 21 * auraPulse, 8 * auraPulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = auraCol;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.3;
+    ctx.drawImage(this.light.glow(auraCol), sim.px - 26 * auraPulse, sim.py + 13 - 10 * auraPulse, 52 * auraPulse, 20 * auraPulse);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
     if (art && sim.dashTime > 0) {
@@ -756,7 +751,13 @@ export class SurvivorsRenderer {
     const fxOk = this.fxa.ready;
     for (const sh of sim.shots) {
       if (sh.x < left || sh.x > right || sh.y < top || sh.y > bottom) continue;
-      if (fxOk && this.drawShotFx(ctx, sim, sh)) continue;
+      if (fxOk) {
+        const glowy = sh.kind !== 'axe' && sh.kind !== 'bone';
+        if (glowy) ctx.globalCompositeOperation = 'lighter';
+        const done = this.drawShotFx(ctx, sim, sh);
+        if (glowy) ctx.globalCompositeOperation = 'source-over';
+        if (done) continue;
+      }
       if (sh.kind === 'axe') {
         ctx.fillStyle = '#d99947';
         ctx.save();
@@ -812,7 +813,9 @@ export class SurvivorsRenderer {
       }
     }
 
-    // ability effects
+    // ability effects: additive light, so they glow instead of looking painted on
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const f of sim.fx) {
       if (f.kind === 'slam' || f.kind === 'ringSlam' || f.kind === 'line') continue;
       if (this.reducedFx && DECOR_FX.has(f.kind)) continue;
@@ -877,6 +880,7 @@ export class SurvivorsRenderer {
         ctx.lineCap = 'butt';
       }
     }
+    ctx.restore();
     ctx.globalAlpha = 1;
 
     // ---- lighting: darkness around the hero, then additive lights + particles ----
@@ -1027,7 +1031,11 @@ export class SurvivorsRenderer {
       const w = f.radius * 1.5;
       const cx = f.x + Math.cos(f.angle) * f.radius * 0.5;
       const cy = f.y + Math.sin(f.angle) * f.radius * 0.5;
+      ctx.globalAlpha = 0.85 * p;
       fx.draw(ctx, r, f.color, cx, cy, w, (w * r[3]) / r[2], f.angle);
+      ctx.globalAlpha = 0.35 * p;
+      const gl = this.light.glow(f.color);
+      ctx.drawImage(gl, cx - f.radius * 0.7, cy - f.radius * 0.7, f.radius * 1.4, f.radius * 1.4);
       return true;
     }
     if (f.kind === 'crescent') {
@@ -1037,10 +1045,20 @@ export class SurvivorsRenderer {
       return true;
     }
     if (f.kind === 'nova' || f.kind === 'synergy' || f.kind === 'shout') {
+      // expanding soft ring on the ground (flattened for the 3/4 view) + a faint textured burst
+      const ease = 1 - (1 - t) * (1 - t);
+      const d = f.radius * 2 * (0.35 + 0.65 * ease);
+      ctx.globalAlpha = Math.min(1, p * 1.4);
+      ctx.drawImage(this.light.ring(f.color), f.x - d / 2, f.y - d * 0.36, d, d * 0.72);
       const fr = fx.frames('nova')!;
       const r = fr[Math.min(fr.length - 1, (t * fr.length) | 0)];
-      const d = f.radius * 2 * (0.55 + 0.45 * t);
-      fx.draw(ctx, r, f.color, f.x, f.y, d, d * 0.8, 0);
+      ctx.globalAlpha = 0.28 * p;
+      fx.draw(ctx, r, f.color, f.x, f.y, d * 0.9, d * 0.65, 0);
+      if (t < 0.35) {
+        ctx.globalAlpha = (0.35 - t) * 1.6;
+        const gl = this.light.glow(f.color);
+        ctx.drawImage(gl, f.x - f.radius * 0.5, f.y - f.radius * 0.5, f.radius, f.radius);
+      }
       return true;
     }
     return false;
@@ -1066,7 +1084,12 @@ export class SurvivorsRenderer {
     } else if (!still) {
       fr = walk[((sim.time * (sheet === 'stalker' ? 10 : 6) + e.id * 0.37) | 0) % walk.length];
     }
-    a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, e.flash > 0, sheet);
+    a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, false, sheet);
+    if (e.flash > 0) {
+      ctx.globalAlpha = 0.5;
+      a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, true, sheet);
+      ctx.globalAlpha = 1;
+    }
     return true;
   }
 
@@ -1164,7 +1187,12 @@ export class SurvivorsRenderer {
     else if (wind && sim.castFlash > 0.11) fr = wind[0];
     else if (atk && sim.castFlash > 0) fr = atk[0];
     else if (moving) fr = walk[((sim.time * 7) | 0) % walk.length];
-    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, blink, sheet);
+    a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, false, sheet);
+    if (blink) {
+      ctx.globalAlpha = 0.4;
+      a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, sim.faceX < 0, true, sheet);
+      ctx.globalAlpha = 1;
+    }
     return true;
   }
 

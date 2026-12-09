@@ -72,6 +72,28 @@ export class Lighting {
   private n = 0;
   private emberT = 0;
 
+  private rings = new Map<string, HTMLCanvasElement>();
+  /** Soft luminous ring (bright rim, faint fill, soft edges) for novas and shockwaves. */
+  ring(color: string): HTMLCanvasElement {
+    let c = this.rings.get(color);
+    if (!c) {
+      const S = 128;
+      c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d')!;
+      const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      grd.addColorStop(0, color + '00');
+      grd.addColorStop(0.55, color + '14');
+      grd.addColorStop(0.8, color + '70');
+      grd.addColorStop(0.9, color + 'd0');
+      grd.addColorStop(1, color + '00');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, S, S);
+      this.rings.set(color, c);
+    }
+    return c;
+  }
+
   glow(color: string): HTMLCanvasElement {
     let g = this.glows.get(color);
     if (!g) {

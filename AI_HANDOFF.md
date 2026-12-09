@@ -205,6 +205,14 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - HUD: `.sv-cls-paladin` swaps in the winged bars. Class tabs share one row for 3 classes.
 - All numbers are first guesses; Judgment uses the violet orb visuals until it gets its own FX.
 
+### Fix pass 2 (DONE, 2026-12-08 evening)
+- Kit frames had solid centres covering bar fills and spell icons: `scripts/art/hollow_frames.py` clears the dark interior of iconFrame, portraitFrame, hp/xp frames and winged frames (run after cut_ui.py).
+- SFX softer: all samples low-passed with gentle attacks and lower gains; new cast sounds by ability kind (`CAST_SFX` in sim.ts: swing, fire, nova, arcane) plus `boom` on explosions, `crate`, `power`. Sample list in audio/samples/SOURCES.md is partly outdated (hit/crit/xp now from Cabinet_shut, Car_door_shutting, Tap_reverb; fire = Gas Stove_lighting; boom = Car_door_shutting slowed; nova = Spray; crate = Drawer_close_2; power = Harmonized Tone).
+- Music: `audio/music.ts` streams `music/distant.mp3` (menus) and `music/glow.mp3` (runs) via <audio>, crossfades, Music toggle + volume in Settings.
+- Crates + power-ups: `data/crates.ts` (all tuning), sim `crates`, `powerUps`, `stepCrates`, `smashCrate`, `applyPowerUp(id)`; area FX (pushFx) and friendly shots or walking into a crate smash it. Power-ups: Healing Draught, Soul Lure, Fervor (+40% AS/Haste 10s), Wrath Sigil (smite + stun nearby), Gold Cache. The crate prop (index 12) is no longer baked into the floor.
+- Effects less cartoony: ability FX + glowing shots drawn additive; novas are soft luminous ground rings (`Lighting.ring`); elite/player auras are glows not filled ellipses; status rings thinner; hit flash is a 40-50% white overlay instead of a full white silhouette.
+- `art/v2/warrior_walk_empty.jpg`: the correct empty-handed warrior walk (owner's note). Swap it in WITH weapon overlays (poses sheet 78457 is also empty-handed).
+
 ## NEXT (in order)
 0. Weapon overlay sprites from the weapons sheet (gear-driven look), Paladin altar secrets + enhancers + own FX for Judgment, merge the older survivors.css passes into kit.css (style lock cleanup), music player once tracks are chosen.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
