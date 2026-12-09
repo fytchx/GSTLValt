@@ -1291,3 +1291,98 @@
   font-size: 14px !important;
   padding: 10px 16px !important;
 }
+
+/* ==================== POLISH PASS: ZERO LAYOUT SHIFT & MOBILE FIT ==================== */
+.ui-topbar {
+  padding: 5px 8px;
+  gap: 4px;
+}
+.ui-topbar-title {
+  font-size: 11.5px;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-currencies {
+  gap: 4px;
+}
+.ui-currency-pill {
+  padding: 2px 5px;
+  font-size: 10px;
+  gap: 3px;
+}
+.ui-currency-pill img {
+  width: 13px;
+  height: 13px;
+}
+.ui-icon-btn {
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+
+/* Compact campfire stage so START + 4 sub-nav buttons never clip at bottom */
+.ui-campfire-stage.ui-campfire-compact {
+  flex: 0 0 124px;
+  min-height: 124px;
+}
+.ui-campfire-compact .ui-ley-fire {
+  top: 62%;
+  transform: translate(-50%, -50%) scale(0.68);
+}
+
+/* Fixed-height drawer rows to eliminate vertical jumping on text changes */
+.ui-drawer-sheet {
+  gap: 4px;
+  padding: 0 8px 6px;
+}
+.ui-drawer-window {
+  gap: 4px;
+  padding: 3px 6px 5px;
+}
+.sv-move-copy {
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.sv-move-desc {
+  min-height: 34px;
+  line-height: 1.25;
+}
+.sv-spec-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.ui-spec-btn {
+  min-height: 44px;
+  padding: 3px 4px !important;
+  min-width: 0;
+}
+.ui-spec-btn .sv-spec-name,
+.ui-spec-btn .sv-spec-asc {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-spec-btn .sv-spec-name {
+  font-size: 10.5px;
+}
+.ui-spec-btn .sv-spec-asc {
+  font-size: 9px;
+}
+.ui-starter-summary {
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ui-start-btn {
+  padding: 8px 14px !important;
+}
+.ui-subnav-btn {
+  height: 42px;
+}
