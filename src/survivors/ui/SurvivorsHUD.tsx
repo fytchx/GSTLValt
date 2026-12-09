@@ -539,7 +539,7 @@ export const SurvivorsHUD: React.FC<{
         style={{ borderColor: sim.move.color, color: sim.move.color }}
       >
         {!isMedallionIcon(sim.move.id) && (
-          <img src="/assets/ui-gothic/skull-ring.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
+          <img src="/assets/ui-pack/frames/ring_states/ring_frame_gold.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
         )}
         <div ref={chargeFill} className="sv-charge-cd" />
         {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}

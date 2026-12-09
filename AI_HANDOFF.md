@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: Class/Item/Economy spec chunks 1-3 (Hark), 2026-12-08 night.
+every chunk. Last update: one UI skin + audit (Hark), 2026-12-09.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
@@ -14,6 +14,12 @@ structure for classes, abilities, procs and gear; see "Spec build" below for
 where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF.md`.
 
 > Read docs/GUARDRAILS.md before changing anything.
+
+## Latest (2026-12-09 — One UI skin + audit, Hark)
+- `public/assets/ui-pack` is now the ONLY UI skin. Old kit frames (`ui/kit/*.png`), `public/assets/ui-gothic`, `cut_ui.py`, and `hollow_frames.py` were removed. kit.css and survivors.css sv-* rules now point at ui-pack.
+- `scripts/art/defringe_pack.py` cleans the magenta halo from pack cutouts; run it on every new pack drop. Icons are downscaled to 128 px.
+- Hero art reboot: `art/masters/` (paladin, warrior, mage masters, weapons baked in); `art/heroes/paladin/` round-1 strips (uncut). Outlines, trails and glows stay in code.
+- Full audit and priorities: `docs/AUDIT_2026-12-09.md`.
 
 ## Latest (2026-12-08 — Seeded Runs Spec, Chunk 3 Complete)
 - **Chunk 3 (`docs/SEEDED_RUNS_TACTICAL_AI_SPEC.md`):**

@@ -2262,17 +2262,17 @@ input:focus-visible {
 .sv-pixel-panel {
   background: #121319 !important;
   border: 14px solid transparent !important;
-  border-image: url(/assets/ui-gothic/panel-9slice.png) 64 fill / 18px / 0px stretch !important;
+  border-image: url(/assets/ui-pack/frames/panels/panel_frame_tall_gem.png) 54 / 16px / 0px stretch !important;
   border-radius: 0 !important;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85) !important;
 }
 .sv-pixel-simple {
   border-width: 10px !important;
-  border-image: url(/assets/ui-gothic/panel-9slice.png) 64 fill / 12px / 0px stretch !important;
+  border-image: url(/assets/ui-pack/frames/panels/panel_frame_small_square.png) 42 / 12px / 0px stretch !important;
 }
 
 .sv-pixel-plaque {
-  background: url(/assets/ui-gothic/plaque-ruby.png) center / 100% 100% no-repeat !important;
+  background: url(/assets/ui-pack/frames/headers/header_frame_bronze.png) center / 100% 100% no-repeat !important;
   border: none !important;
   box-shadow: none !important;
   padding: 12px 28px !important;
@@ -2290,7 +2290,7 @@ input:focus-visible {
 
 .sv-pixel-divider {
   height: 20px !important;
-  background: url(/assets/ui-gothic/divider-gothic.png) center / contain no-repeat !important;
+  background: url(/assets/ui-pack/ornaments/dividers/divider_gold_gem.png) center / contain no-repeat !important;
   opacity: 0.92 !important;
   margin: 6px 0 !important;
   image-rendering: pixelated;
