@@ -174,6 +174,13 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Paladin icons (`zealotStrike` ... `wrathOfTheSpire`) are placeholder names for abilities that don't exist yet. Spare icons ready for later: `xp`, `chest`, `potion`, `key`, `eliteSkull`, `elite`, `boss`, `pause`, `trader`, `locked`, `slotEmpty`, `slotLocked`.
 - Not done: the round spiked frame from the UI kit around spell icons (UI style lock chunk).
 
+### UI kit layer (DONE, 2026-12-08)
+- Flow UI kit sheets in `art/ui/` (frames, ornaments, controls, buttons + class portraits). `scripts/art/cut_ui.py` keys magenta and writes `src/survivors/ui/kit/*.png` at half size (names listed in the script).
+- `ui/kit.css` (imported after `survivors.css`) restyles with border-image 9-slices: panels, plates (cards, pause rows, class tabs, items, altar cards), header plaque + skull crest, divider, buttons (dark / gold primary / grey disabled / danger tint), framed icon boxes, HUD chips in the round spiked ring, empty slots, HP bar (horned frame + red fill) and XP bar (thin frame + blue fill).
+- `HeroPortrait` (OrnateUI) shows the painted portrait in the kit portrait frame on the Hero tab; falls back to the sprite.
+- Not browser-checked here: slice numbers may need nudging on device. Unused kit pieces ready: gargoyle, chain, corner, tabs, toggles, slider, close, rarity slots, paladin winged bars (`wing*`).
+- Older passes in `survivors.css` still exist underneath; kit.css overrides them with !important.
+
 ## NEXT (in order)
 0. Lighting + particles chunk: dark vignette with a light radius around the hero, glowing braziers (prop index 8), ember/dust particles, additive glow on hits. Then: death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.

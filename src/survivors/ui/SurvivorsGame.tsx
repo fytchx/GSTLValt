@@ -14,6 +14,7 @@ import { SettingsModal } from './SettingsModal';
 import { SurvivorsHUD } from './SurvivorsHUD';
 import { TitleScreen } from './TitleScreen';
 import './survivors.css';
+import './kit.css';
 
 /** Build a run from the pick + whatever is saved for that class. */
 export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {

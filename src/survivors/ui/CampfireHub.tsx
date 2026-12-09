@@ -15,7 +15,7 @@ import { activeEnhancers, computeRunStats, gearBonus, talentBonus, type StatBonu
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { fmtTime } from './format';
 import { iconFor } from './icons';
-import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, HeroPortrait, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
 import { SkillTreeModal } from './SkillTreeModal';
 import { AltarTab } from './AltarTab';
@@ -179,7 +179,7 @@ export const CampfireHub: React.FC<HubProps> = ({
             <OrnatePanel className="sv-hero-card" accentColor={cls.color}>
               <div className="sv-hero-top">
                 <div className="sv-hero-portrait">
-                  <SpritePreview sheet={setup.classId} size={88} glowColor={cls.color} />
+                  <HeroPortrait classId={setup.classId} size={88} glowColor={cls.color} />
                 </div>
                 <div className="sv-hero-info">
                   <div className="sv-hero-name-row">

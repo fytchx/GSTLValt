@@ -1,0 +1,252 @@
+/* =====================================================================
+   UI KIT LAYER (2026-12-08)
+   The Flow UI kit (art/ui/*.jpg -> scripts/art/cut_ui.py -> ui/kit/*.png)
+   drawn with border-image 9-slices. Loaded after survivors.css and wins
+   over the three older CSS passes. To tune a piece, change its slice
+   (source px) or its border width (screen px) here.
+   ===================================================================== */
+
+:root {
+  --kit-gold: #e0b45c;
+  --kit-text: #eadfc8;
+}
+
+/* ---------- Panels ---------- */
+.sv-pixel-panel {
+  background: none !important;
+  border-style: solid !important;
+  border-width: 20px !important;
+  border-image: url('./kit/panel.png') 46 fill / 20px / 0 stretch !important;
+  border-radius: 0 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85) !important;
+  image-rendering: pixelated;
+}
+.sv-pixel-simple {
+  border-width: 14px !important;
+  border-image: url('./kit/plate.png') 28 fill / 14px / 0 stretch !important;
+}
+
+/* Header plaque (Level 2, Paused, ...) with the skull crest above it */
+.sv-pixel-plaque {
+  position: relative;
+  background: none !important;
+  border-style: solid !important;
+  border-width: 12px 26px !important;
+  border-image: url('./kit/plaque.png') 22 36 fill / 12px 26px / 0 stretch !important;
+  padding: 2px 10px !important;
+  min-height: 0 !important;
+  margin-top: 26px !important;
+}
+.sv-pixel-plaque::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  width: 170px;
+  height: 40px;
+  transform: translateX(-50%);
+  background: url('./kit/crest.png') center bottom / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.sv-pixel-divider {
+  height: 16px !important;
+  background: url('./kit/divider.png') center / auto 100% no-repeat !important;
+  opacity: 1 !important;
+}
+
+/* ---------- Buttons ---------- */
+.sv-btn {
+  background: none !important;
+  border-style: solid !important;
+  border-width: 10px 12px !important;
+  border-image: url('./kit/btnDark.png') 20 22 fill / 10px 12px / 0 stretch !important;
+  border-radius: 0 !important;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7) !important;
+  color: var(--kit-text) !important;
+  text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8) !important;
+  image-rendering: pixelated;
+}
+.sv-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(1.15);
+}
+.sv-btn-gold,
+.sv-btn-primary,
+.sv-btn-launch,
+.sv-btn-hero-cta {
+  border-image: url('./kit/btnGold.png') 20 22 fill / 10px 12px / 0 stretch !important;
+  color: #fff4da !important;
+  text-shadow: 0 1px 2px #1a0d00, 0 0 6px rgba(0, 0, 0, 0.9) !important;
+}
+.sv-btn-danger {
+  border-image: url('./kit/btnDark.png') 20 22 fill / 10px 12px / 0 stretch !important;
+  color: #ffb3ad !important;
+  box-shadow: 0 0 0 1px rgba(170, 40, 40, 0.6), 0 3px 8px rgba(120, 0, 0, 0.5) !important;
+}
+.sv-btn:disabled {
+  border-image: url('./kit/btnGrey.png') 20 22 fill / 10px 12px / 0 stretch !important;
+  color: #8d8a84 !important;
+  filter: none;
+}
+
+/* ---------- Level-up cards, pause rows, class tabs: iron plates ---------- */
+.sv-card,
+.sv-build-row,
+.sv-class-tab,
+.sv-item,
+.sv-altar-card {
+  background: none !important;
+  border-style: solid !important;
+  border-width: 10px !important;
+  border-image: url('./kit/plate.png') 22 fill / 10px / 0 stretch !important;
+  border-radius: 0 !important;
+  image-rendering: pixelated;
+}
+.sv-card:hover,
+.sv-card:focus-visible,
+.sv-class-tab.on,
+.sv-class-tab[aria-selected='true'],
+.sv-item.on,
+.sv-item.sel {
+  border-image: url('./kit/btnGold.png') 20 22 fill / 10px / 0 stretch !important;
+}
+.sv-card {
+  /* rarity / ability colour shows as a soft glow instead of a flat border */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 12px -2px var(--sv-card-glow, transparent) !important;
+}
+
+/* ---------- Icon boxes: framed slots ---------- */
+.sv-card-glyph,
+.sv-build-icon,
+.sv-item-icon-box,
+.sv-ab-icon-box {
+  border-style: solid !important;
+  border-width: 5px !important;
+  border-image: url('./kit/slotGrey.png') 18 fill / 5px / 0 stretch !important;
+  border-radius: 0 !important;
+  background: #0d0d12 !important;
+  overflow: hidden;
+}
+
+/* HUD ability chips: round icon in the spiked ring */
+.sv-chip {
+  border-color: transparent !important;
+  background: none !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+.sv-chip img {
+  border-radius: 50%;
+  clip-path: circle(46% at 50% 50%);
+}
+.sv-chip::after {
+  content: '';
+  position: absolute;
+  inset: -18%;
+  background: url('./kit/iconFrame.png') center / contain no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+.sv-chip small {
+  z-index: 3;
+}
+
+/* Empty gear slots */
+.sv-slot-empty {
+  border-style: solid !important;
+  border-width: 8px !important;
+  border-image: url('./kit/slotGrey.png') 18 fill / 8px / 0 stretch !important;
+  border-radius: 0 !important;
+  background: none !important;
+  opacity: 0.85;
+}
+
+/* ---------- HUD bars ---------- */
+.sv-hp-wrap {
+  width: min(300px, 80%) !important;
+  height: 26px !important;
+  border: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  padding: 7px 26px 5px;
+}
+.sv-hp-wrap::before {
+  content: '' !important;
+  position: absolute;
+  inset: 0 !important;
+  left: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  transform: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: url('./kit/hpFrame.png') center / 100% 100% no-repeat !important;
+  image-rendering: pixelated;
+  z-index: 3;
+  pointer-events: none;
+}
+.sv-hp-wrap::after {
+  display: none !important;
+}
+.sv-hp {
+  background: #12070a !important;
+}
+.sv-hp-fill {
+  background: url('./kit/fillRed.png') left center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+}
+.sv-hp-text {
+  z-index: 4 !important;
+}
+
+.sv-xp-wrap {
+  height: 12px !important;
+  border: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  padding: 3px 14px;
+  overflow: visible !important;
+}
+.sv-xp-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./kit/xpFrame.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.sv-xp {
+  background: #090b12 !important;
+}
+.sv-xp-fill {
+  background: url('./kit/fillBlue.png') left center / 100% 100% no-repeat !important;
+  box-shadow: 0 0 6px rgba(110, 170, 255, 0.45) !important;
+  image-rendering: pixelated;
+}
+
+/* ---------- Hero portrait ---------- */
+.sv-kit-portrait {
+  position: relative;
+  display: inline-block;
+}
+.sv-kit-portrait img.sv-kit-portrait-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: radial-gradient(circle at 50% 40%, #2a1d1d 0%, #0c0a0d 75%);
+}
+.sv-kit-portrait::after {
+  content: '';
+  position: absolute;
+  inset: -9%;
+  background: url('./kit/portraitFrame.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.sv-chip-cd {
+  border-radius: 50%;
+}

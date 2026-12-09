@@ -181,3 +181,23 @@ export const SpritePreview: React.FC<{
     </div>
   );
 };
+
+const KIT = import.meta.glob('./kit/portrait_*.png', { eager: true, query: '?url', import: 'default' }) as Record<
+  string,
+  string
+>;
+
+/** Painted class portrait in the kit's portrait frame; falls back to the sprite when a class has none. */
+export const HeroPortrait: React.FC<{ classId: string; size?: number; glowColor?: string }> = ({
+  classId,
+  size = 88,
+  glowColor,
+}) => {
+  const src = KIT[`./kit/portrait_${classId}.png`];
+  if (!src) return <SpritePreview sheet={classId as 'warrior'} size={size} glowColor={glowColor} />;
+  return (
+    <span className="sv-kit-portrait" style={{ width: size, height: size }}>
+      <img className="sv-kit-portrait-face" src={src} alt="" draggable={false} />
+    </span>
+  );
+};
