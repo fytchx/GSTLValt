@@ -1,7 +1,7 @@
 // Versioned localStorage save. Everything persistent lives in SaveData;
 // in-run state (Essence, levels, drafted abilities) never touches it.
 
-import { CLASSES, INITIAL_CLASS_ABILITIES, type ClassId } from '../data/classes';
+import { CLASSES, type ClassId } from '../data/classes';
 import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, SHOP } from '../data/gear';
@@ -58,7 +58,7 @@ export function newSave(): SaveData {
     nextItemId: 1,
     record: { runs: 0, wins: 0, bestTime: 0 },
     classXp: Object.fromEntries(classes.map((c) => [c, 0])) as Record<ClassId, number>,
-    unlockedAbilities: Object.fromEntries(classes.map((c) => [c, [...INITIAL_CLASS_ABILITIES[c]]])) as Record<ClassId, string[]>,
+    unlockedAbilities: Object.fromEntries(classes.map((c) => [c, [...CLASSES[c].initialUnlocks]])) as Record<ClassId, string[]>,
     unlockedShared: [...INITIAL_SHARED_ABILITIES],
     awakenedSeals: [],
     milestones: { kragSlain: false, vexSlain: false, vaneSlain: false, mimicSlain: false, wardenSlain: false, maxRunLevel: 1 },
@@ -93,7 +93,7 @@ export function migrate(raw: unknown): SaveData {
     s.classXp[c] = num(r.classXp?.[c], 0);
     const ua = r.unlockedAbilities?.[c];
     if (Array.isArray(ua) && ua.length) {
-      s.unlockedAbilities[c] = Array.from(new Set([...INITIAL_CLASS_ABILITIES[c], ...ua.filter((x) => typeof x === 'string')]));
+      s.unlockedAbilities[c] = Array.from(new Set([...CLASSES[c].initialUnlocks, ...ua.filter((x) => typeof x === 'string')]));
     }
   }
   if (Array.isArray(r.unlockedShared)) {

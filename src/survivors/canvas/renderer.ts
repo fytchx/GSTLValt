@@ -704,7 +704,7 @@ export class SurvivorsRenderer {
     // player aura + dash afterimages (artistic flare so hero always pops in swarms)
     const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
     const pid = sim.cls.id;
-    const auraCol = pid === 'warrior' ? '#f07b3f' : pid === 'paladin' ? '#ffd27a' : '#9c7bff';
+    const auraCol = sim.cls.auraColor;
     const auraPulse = 1 + 0.08 * Math.sin(sim.time * 5);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.3;

@@ -1,12 +1,14 @@
 // Level-5 + Level-5 synergy pairs. Behaviour is implemented in engine/sim.ts,
 // keyed by id. Mastery scales every synergy's bonus damage.
 
+import type { ClassId } from './classes';
+
 export interface SynergyDef {
   id: string;
   name: string;
   /** Both abilities must reach MAX_ABILITY_LEVEL. */
   pair: [string, string];
-  classId: 'warrior' | 'mage' | 'paladin';
+  classId: ClassId;
   color: string;
   description: string;
 }

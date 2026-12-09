@@ -28,7 +28,7 @@ function crowd(sim: SurvivorsSim, n = 6, dist = 60) {
 runTest('both classes define 3 starters, a movement ability and 3 core synergies', () => {
   for (const cls of Object.values(CLASSES)) {
     assert.equal(cls.starters.length, 3);
-    assert.ok(MOVEMENT[cls.movement]);
+    assert.ok(MOVEMENT[cls.dash.id]);
     for (const id of [...cls.starters, ...cls.extras]) assert.ok(ABILITIES[id], id);
     const pairs = [[0, 1], [0, 2], [1, 2]];
     for (const [i, j] of pairs) assert.ok(synergyForPair(cls.starters[i], cls.starters[j]), `${cls.id} ${i}+${j}`);

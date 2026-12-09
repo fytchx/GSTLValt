@@ -95,7 +95,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   const swipeX = useRef(0);
 
   const cls = CLASSES[setup.classId];
-  const move = MOVEMENT[cls.movement];
+  const move = MOVEMENT[cls.dash.id];
 
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
@@ -126,7 +126,7 @@ export const CampfireHub: React.FC<HubProps> = ({
     return { stats, enhancers };
   }, [save, setup.classId, cls]);
 
-  const moveIcon = iconFor(cls.movement);
+  const moveIcon = iconFor(cls.dash.id);
 
   return (
     <div className="sv-screen sv-hub">
@@ -258,7 +258,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                     <span className="sv-move-meta">Manual Dash · {move.cooldown}s cooldown</span>
                   </div>
                   <div className="sv-move-desc">
-                    {cls.movement === 'charge'
+                    {cls.dash.id === 'charge'
                       ? 'Invulnerable dash that slams and stuns every foe in your path.'
                       : 'Instant arcane warp with brief invulnerability; leaves a chilling frost image.'}
                   </div>

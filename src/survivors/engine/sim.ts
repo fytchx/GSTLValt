@@ -442,7 +442,7 @@ export class SurvivorsSim {
 
   constructor(opts: SimOptions = {}) {
     this.cls = CLASSES[opts.classId ?? 'warrior'];
-    this.move = MOVEMENT[this.cls.movement];
+    this.move = MOVEMENT[this.cls.dash.id];
     this.rand = rng(opts.seed ?? 1);
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []));
     this.maxHp = this.base.maxHp;
