@@ -1,7 +1,7 @@
 import React from 'react';
 import { CLASSES, CLASS_ORDER, type ClassId } from '../data/index';
 import { SpritePreview } from './OrnateUI';
-import { UiPanel } from './UiPrimitives';
+import { classBanner } from './icons';
 import { UI_PACK } from './uiTheme';
 
 interface CampfireSceneProps {
@@ -99,6 +99,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
                 size={lockedIn ? 66 : 88}
                 flip={idx === CLASS_ORDER.length - 1}
                 glowColor={isSelected ? c.auraColor : undefined}
+                pose={isSelected ? 'active' : 'rest'}
               />
             </div>
             <span className="ui-camp-name" style={{ color: isSelected ? c.color : '#8b8d9a' }}>
@@ -112,12 +113,12 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
       {!lockedIn && (
         <div className="ui-camp-lockin-wrap">
           <button type="button" className="ui-camp-lockin-btn" onClick={onLockIn}>
-            <UiPanel variant="nameplate" className="ui-camp-nameplate">
+            <div className="ui-class-banner ui-camp-nameplate" style={{ backgroundImage: classBanner(cls.id) }}>
               <div className="ui-camp-np-title" style={{ color: cls.color }}>
                 {cls.name} — {cls.title}
               </div>
               <div className="ui-camp-np-sub">Tap Hero or Lock In to Prepare Descent</div>
-            </UiPanel>
+            </div>
           </button>
         </div>
       )}

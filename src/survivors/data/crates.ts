@@ -16,10 +16,10 @@ export interface PowerUpDef {
 }
 
 export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
-  heal: { id: 'heal', name: 'Healing Draught', text: 'Restores 30% health', color: '#e0473c', icon: 'potion', weight: 3 },
-  lure: { id: 'lure', name: 'Soul Lure', text: 'Pulls in every Essence shard', color: '#7fd6ff', icon: 'pull', weight: 2 },
-  fervor: { id: 'fervor', name: 'Fervor', text: '+40% Attack Speed and Haste for 10s', color: '#ffb347', icon: 'fury', weight: 2 },
-  wrath: { id: 'wrath', name: 'Wrath Sigil', text: 'Smites every foe nearby', color: '#fff2c2', icon: 'eliteSkull', weight: 1.4 },
+  heal: { id: 'heal', name: 'Healing Draught', text: 'Restores 30% health', color: '#e0473c', icon: 'procVial', weight: 3 },
+  lure: { id: 'lure', name: 'Soul Lure', text: 'Pulls in every Essence shard', color: '#7fd6ff', icon: 'procHand', weight: 2 },
+  fervor: { id: 'fervor', name: 'Fervor', text: '+40% Attack Speed and Haste for 10s', color: '#ffb347', icon: 'procStar', weight: 2 },
+  wrath: { id: 'wrath', name: 'Wrath Sigil', text: 'Smites every foe nearby', color: '#fff2c2', icon: 'procSkull', weight: 1.4 },
   gold: { id: 'gold', name: 'Gold Cache', text: '+Gold', color: '#ffd147', icon: 'gold', weight: 3 },
 };
 

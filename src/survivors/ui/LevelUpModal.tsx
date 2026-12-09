@@ -1,7 +1,7 @@
 import React from 'react';
 import { ABILITIES } from '../data/index';
 import type { Choice } from '../engine/sim';
-import { iconFor } from './icons';
+import { iconFor, TAG_ICON } from './icons';
 import { CurrencyIcon, HeaderPlaque, OrnatePanel } from './OrnateUI';
 
 interface Props {
@@ -63,6 +63,13 @@ export const LevelUpModal: React.FC<Props> = ({
                   <em>{c.type === 'stat' && c.rarity ? c.rarity.toUpperCase() : c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
                 </span>
                 <span className="sv-card-text">{c.text}</span>
+                {(c.type === 'unlock' || c.type === 'upgrade') && ABILITIES[c.id]?.tags?.length ? (
+                  <span className="sv-card-tags">
+                    {ABILITIES[c.id].tags.map((t) =>
+                      TAG_ICON[t] && iconFor(TAG_ICON[t]) ? <img key={t} src={iconFor(TAG_ICON[t])!} alt={t} title={t} /> : null,
+                    )}
+                  </span>
+                ) : null}
                 {c.completesSynergy ? (
                   <span className="sv-card-badge">SYNERGY READY: {c.completesSynergy}</span>
                 ) : (

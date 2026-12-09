@@ -3,6 +3,7 @@
 // so future art swaps or new classes require zero JSX rewrites.
 
 import type { Rarity } from '../data/index';
+import { iconFor } from './icons';
 
 const BASE = '/assets/ui-pack';
 
@@ -155,7 +156,7 @@ export const CURRENCY_ICONS: Record<CurrencyKey, { src: string; label: string }>
 export type SubNavKey = 'armory' | 'altar' | 'talents' | 'settings';
 
 export const SUB_NAV_ITEMS: readonly { id: SubNavKey; label: string; icon: string }[] = [
-  { id: 'armory', label: 'Armory', icon: UI_PACK.icons.nav.forge },
+  { id: 'armory', label: 'Armory', icon: iconFor('stationAnvil') ?? UI_PACK.icons.nav.forge },
   { id: 'altar', label: 'Altar', icon: UI_PACK.icons.nav.quests },
   { id: 'talents', label: 'Talents', icon: UI_PACK.icons.nav.skillTree },
   { id: 'settings', label: 'Settings', icon: UI_PACK.icons.nav.settings },

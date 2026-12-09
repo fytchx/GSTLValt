@@ -109,7 +109,9 @@ export const SpritePreview: React.FC<{
   flip?: boolean;
   glowColor?: string;
   className?: string;
-}> = ({ sheet, size = 84, flip = false, glowColor, className = '' }) => {
+  /** 'rest' sits by the fire (rest strip when the sheet has one); 'active' idles and swings. */
+  pose?: 'rest' | 'active';
+}> = ({ sheet, size = 84, flip = false, glowColor, className = '', pose = 'active' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -127,8 +129,11 @@ export const SpritePreview: React.FC<{
     canvas.width = Math.round(size * dpr);
     canvas.height = Math.round(size * dpr);
 
-    const walk = ATLAS.sprites[sheet]?.walk ?? [];
-    const atk = ATLAS.sprites[sheet]?.attack ?? [];
+    const sp = ATLAS.sprites[sheet] ?? {};
+    const rest = pose === 'rest' ? sp.rest : undefined;
+    const walk = rest ?? sp.idle ?? sp.walk ?? [];
+    const atk = rest ? [] : sp.attack ?? [];
+    const fps = rest ? 4 : sp.idle ? 5 : 5.2;
 
     const drawFrame = (now: number) => {
       raf = requestAnimationFrame(drawFrame);
@@ -150,7 +155,7 @@ export const SpritePreview: React.FC<{
 
       // Cycle walk smoothly and play a brief attack pose every ~3.4s
       const cycle = t % 3.4;
-      const walkIdx = Math.abs(Math.floor(t * 5.2)) % walk.length;
+      const walkIdx = Math.abs(Math.floor(t * fps)) % walk.length;
       let frame = walk[walkIdx];
       if (atk.length > 0 && cycle > 2.85) {
         const atkIdx = Math.min(atk.length - 1, Math.max(0, Math.floor(((cycle - 2.85) / 0.55) * atk.length)));
@@ -158,14 +163,15 @@ export const SpritePreview: React.FC<{
       }
       if (!frame) return;
 
+      // one px scale per sheet (atlas ref) so poses keep their real proportions
       const targetH = sheet === 'warden' ? size * 0.82 : size * 0.72;
-      const bob = Math.sin(t * 5.2) * 1.4;
-      atlas.draw(ctx, frame, size / 2, size - 10 + bob, targetH, flip, false);
+      const bob = sp.idle || rest ? 0 : Math.sin(t * 5.2) * 1.4;
+      atlas.draw(ctx, frame, size / 2, size - 10 + bob, targetH, flip, false, ATLAS.ref?.[sheet] ? sheet : undefined);
     };
 
     raf = requestAnimationFrame(drawFrame);
     return () => cancelAnimationFrame(raf);
-  }, [sheet, size, flip]);
+  }, [sheet, size, flip, pose]);
 
   return (
     <div

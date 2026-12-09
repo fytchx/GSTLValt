@@ -580,15 +580,23 @@ export class SurvivorsRenderer {
       ctx.strokeStyle = def.color;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#181a24';
-      ctx.fillRect(lm.x - 9, lm.y - 14, 18, 22);
-      ctx.strokeRect(lm.x - 9, lm.y - 14, 18, 22);
+      const alt = art ? this.atlas.frames('altar', 'idle') : undefined;
+      ctx.globalAlpha = 1;
+      if (alt) {
+        this.atlas.draw(ctx, alt[((sim.time * 6) | 0) % alt.length], lm.x, lm.y + 12, ART_HEIGHT.altar, false, false, 'altar');
+      } else {
+        ctx.fillStyle = '#181a24';
+        ctx.fillRect(lm.x - 9, lm.y - 14, 18, 22);
+        ctx.strokeRect(lm.x - 9, lm.y - 14, 18, 22);
+        ctx.fillStyle = def.color;
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(def.glyph, lm.x, lm.y + 1);
+      }
       ctx.fillStyle = def.color;
-      ctx.font = 'bold 13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(def.glyph, lm.x, lm.y + 1);
       ctx.font = 'bold 9px sans-serif';
-      ctx.fillText(def.name, lm.x, lm.y - 20);
+      ctx.textAlign = 'center';
+      ctx.fillText(def.name, lm.x, alt ? lm.y + 12 - ART_HEIGHT.altar - 4 : lm.y - 20);
       ctx.restore();
     }
 
@@ -638,8 +646,12 @@ export class SurvivorsRenderer {
         ctx.drawImage(this.shadow, pu.x - 8, pu.y + 6, 16, 5);
         const img = this.puIcon(def.icon);
         if (img) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(img, pu.x - 9, pu.y - 12 + bob, 18, 18);
+          // pack proc icons are tiny pixel art: draw at 2x, crisp
+          const px = img.naturalHeight <= 32;
+          const ih = px ? img.naturalHeight * 1.25 : 18;
+          const iw = px ? img.naturalWidth * 1.25 : 18;
+          ctx.imageSmoothingEnabled = !px;
+          ctx.drawImage(img, pu.x - iw / 2, pu.y + 6 - ih + bob, iw, ih);
           ctx.imageSmoothingEnabled = false;
         } else {
           ctx.fillStyle = def.color;
@@ -1421,7 +1433,7 @@ const ATLAS_REF: Record<string, number> = { warrior: 56, mage: 56, paladin: 60 }
 const ART_HEIGHT: Record<string, number> = {
   warrior: 44, mage: 44, paladin: 47, thrall: 36, stalker: 30, hexer: 36, warden: 84,
   // elites with their own bodies (about their old scaled-base size), the Mimic and the Dark Trader
-  krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44,
+  krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44, altar: 44,
 };
 
 /** Hero pose strips play at this rate (a 6-frame swing lasts ~0.4 s). */

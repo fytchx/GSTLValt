@@ -4,6 +4,7 @@ import type { SaveData } from '../engine/persistence';
 import { fmtTime } from './format';
 import { UiBadge, UiButton, UiCard, UiDivider, UiHeader, UiPanel, UiWindow } from './UiPrimitives';
 import { CURRENCY_ICONS } from './uiTheme';
+import { SpritePreview } from './OrnateUI';
 
 interface Props {
   save: SaveData;
@@ -93,6 +94,9 @@ export const AltarTab: React.FC<Props> = ({ save, onOffer }) => {
         <UiHeader variant="bronze" className="ui-subscreen-banner">The Blood Altar</UiHeader>
 
         <UiPanel variant="dark" className="ui-altar-intro-panel">
+          <div className="ui-altar-shrine">
+            <SpritePreview sheet="altar" size={92} glowColor="#5fa8ff" />
+          </div>
           <p className="ui-altar-intro">
             Secrets stir in the dark as you climb. Pay the Altar&apos;s tithe to break a seal early,
             or track your milestones, achievements, and active quests.

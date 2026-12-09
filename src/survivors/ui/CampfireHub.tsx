@@ -28,7 +28,7 @@ import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { CampfireScene } from './CampfireScene';
 import { fmtDelta, fmtStat, fmtTime } from './format';
-import { iconFor } from './icons';
+import { classBanner, iconFor } from './icons';
 import { GearIcon, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
 import { SkillTreeModal } from './SkillTreeModal';
@@ -374,7 +374,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                   </div>
 
                   {/* Class Nameplate + Compact Stats */}
-                  <UiPanel variant="nameplate" className="ui-drawer-nameplate">
+                  <div className="ui-class-banner ui-drawer-nameplate" style={{ backgroundImage: classBanner(setup.classId) }}>
                     <div className="ui-drawer-np-row">
                       <div>
                         <div className="ui-drawer-cls-name" style={{ color: cls.color }}>{cls.name}</div>
@@ -387,7 +387,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                         <span><UiGlyph name="haste" size={12} /><b>+{Math.round(effective.stats.haste * 100)}%</b></span>
                       </div>
                     </div>
-                  </UiPanel>
+                  </div>
 
                   {/* 6 Equipment Slots (Tap to Quick-Swap Top 3 Stash Items) */}
                   <div className="ui-drawer-gear-row">
@@ -712,7 +712,7 @@ export const CampfireHub: React.FC<HubProps> = ({
 
                         <UiButton
                           variant="red"
-                          className="ui-begin-descent-btn"
+                          className="ui-begin-descent-btn ui-btn-start-art"
                           onClick={() => {
                             const finalPick: RunPick = {
                               ...setup,

@@ -75,3 +75,16 @@ const MEDALLION_IDS = new Set([
   'armsCharge', 'furyEnrage', 'protectionBulwark',
 ]);
 export const isMedallionIcon = (id: string) => MEDALLION_IDS.has(id);
+
+/** CSS background for a class's nameplate banner (art/pack ui banners), or none. */
+export function classBanner(classId: string): string {
+  const url = iconFor(`banner${classId.charAt(0).toUpperCase()}${classId.slice(1)}`);
+  return url ? `url(${url})` : 'none';
+}
+
+/** Ability tag -> damage-tag icon id (art/pack ui damage_tags). */
+export const TAG_ICON: Record<string, string> = {
+  physical: 'tag_sword', melee: 'tag_blunt_fist', projectile: 'tag_pierce_arrow', aoe: 'tag_shockwave',
+  arcane: 'tag_arcane_orb', radiant: 'tag_radiant_sun', fire: 'tag_fire', frost: 'tag_ice',
+  dot: 'tag_poison_droplet', bleed: 'tag_bleed', shadow: 'tag_shadow_skull', shield: 'tag_ward_shield',
+};

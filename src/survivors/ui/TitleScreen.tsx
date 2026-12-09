@@ -3,6 +3,8 @@ import type { SaveData } from '../engine/persistence';
 import { fmtTime } from './format';
 import { UiButton, UiCard } from './UiPrimitives';
 import { CURRENCY_ICONS, UI_PACK } from './uiTheme';
+import { LivingTitle } from './LivingTitle';
+import { useSettings } from './useSettings';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -22,6 +24,7 @@ const LEY_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
 export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSettings, onDev }) => {
   const [exiting, setExiting] = useState(false);
   const doneRef = useRef(false);
+  const settings = useSettings();
 
   const triggerExit = () => {
     if (doneRef.current) return;
@@ -33,7 +36,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
   };
 
   useEffect(() => {
-    const linger = window.setTimeout(triggerExit, 2500);
+    // The living title stays up until the player taps (no auto-advance).
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -42,7 +45,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
     };
     window.addEventListener('keydown', onKey);
     return () => {
-      window.clearTimeout(linger);
       window.removeEventListener('keydown', onKey);
     };
   }, []);
@@ -54,7 +56,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
       className={`sv-screen sv-title-screen ui-title-fadein${exiting ? ' ui-title-fadeout' : ''}`}
       onClick={triggerExit}
     >
-      <div className="sv-title-backdrop" aria-hidden="true" />
+      <LivingTitle reducedFx={settings.effects === 'reduced'} />
 
       {/* Subtle floating blue Ley-particles */}
       <div className="ui-ley-particles" aria-hidden="true">
