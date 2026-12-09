@@ -2511,3 +2511,11 @@ input:focus-visible {
   border: 2px solid #6b5638 !important;
   color: #f0dfbe !important;
 }
+
+/* Icon pass (2026-12-08): stat chips + full-bleed spell icons */
+.sv-stat-chip { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; }
+.sv-detail-stat .sv-ui-glyph { margin-right: 4px; }
+.sv-cur-icon { margin-right: 2px; filter: drop-shadow(0 1px 0 rgba(0,0,0,.8)); }
+/* Icons are drawn smaller than their source (64/96 px), so smooth downscale beats nearest-neighbour. */
+.sv-ui-glyph, .sv-chip img, .sv-card-glyph img, .sv-ability-icon img, .sv-charge-icon { image-rendering: auto; }
+.sv-card-glyph img, .sv-ability-icon img { object-fit: cover; }

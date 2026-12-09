@@ -210,7 +210,7 @@ export const ArmoryOverlay: React.FC<{
               const canReforge = !!actions.reforge && save.gold >= REFORGE_COST.gold && save.scrap >= REFORGE_COST.scrap;
               return (
                 <div key={st.stat + idx} className="sv-detail-stat sv-stat-row">
-                  <span>{fmtStat(st.stat, enhancedValue(st.value, sel.plus))}</span>
+                  <span><UiGlyph name={st.stat} size={16} /> {fmtStat(st.stat, enhancedValue(st.value, sel.plus))}</span>
                   {actions.reforge && (
                     <button
                       className="sv-reforge-btn"

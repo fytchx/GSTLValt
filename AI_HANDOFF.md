@@ -166,6 +166,14 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Paladin art is packed (`paladin`, ART_HEIGHT 47) but there is no Paladin class yet.
 - Rebuild: `pip install numpy pillow scipy && python3 scripts/art/extract_v2.py && python3 scripts/art/pack.py`.
 
+### Icon pass (DONE, 2026-12-08)
+- 8 Flow icon sheets in `art/icons/*.jpg` (warrior, mage, shared+synergies, paladin = full-bleed spell squares; stats, currency, slots, menu = symbols on magenta). `scripts/art/cut_icons.py` cuts them into `src/survivors/ui/icons/<id>.png` (spell 96 px, small 64 px with alpha). The id list per sheet is at the top of the script.
+- `ui/icons.ts` now finds every png in that folder with `import.meta.glob`, so a new `<id>.png` needs no code. `ALIAS` maps old names (passive `greed` -> `pull`, old UiGlyph names like `heart_plus`, `nav_settings`).
+- Fixed: the 2026-12-08 cleanup deleted `public/assets/ui-icons/`, which `UiGlyph` still used (broken images on Hero stats, nav bar, empty gear slots). `UiGlyph` now reads `ui/icons` via `iconFor`.
+- `CurrencyIcon` uses the new currency icons (SVGs removed). Gear stat rolls show their stat icon in the Armory detail and Run End rewards.
+- Paladin icons (`zealotStrike` ... `wrathOfTheSpire`) are placeholder names for abilities that don't exist yet. Spare icons ready for later: `xp`, `chest`, `potion`, `key`, `eliteSkull`, `elite`, `boss`, `pause`, `trader`, `locked`, `slotEmpty`, `slotLocked`.
+- Not done: the round spiked frame from the UI kit around spell icons (UI style lock chunk).
+
 ## NEXT (in order)
 0. Lighting + particles chunk: dark vignette with a light radius around the hero, glowing braziers (prop index 8), ember/dust particles, additive glow on hits. Then: death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.

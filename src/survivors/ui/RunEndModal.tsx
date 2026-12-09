@@ -3,7 +3,7 @@ import type { RunSummary } from '../engine/sim';
 import type { RunRewards } from '../engine/lootAndCraft';
 import { GEAR_STATS, RARITY, SLOT_NAMES } from '../data/index';
 import { fmtTime } from './format';
-import { CurrencyIcon, GearIcon, HeaderPlaque, OrnateDivider, OrnatePanel } from './OrnateUI';
+import { CurrencyIcon, GearIcon, HeaderPlaque, OrnateDivider, OrnatePanel, UiGlyph } from './OrnateUI';
 
 interface Props {
   won: boolean;
@@ -75,7 +75,12 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, o
                   <b style={{ color: RARITY[it.rarity].color }}>{it.name}</b>
                   <span>
                     {RARITY[it.rarity].name} {SLOT_NAMES[it.slot]} ·{' '}
-                    {it.stats.map((x) => GEAR_STATS[x.stat].name).join(', ')}
+                    {it.stats.map((x, k) => (
+                      <span key={x.stat + k} className="sv-stat-chip" title={GEAR_STATS[x.stat].name}>
+                        <UiGlyph name={x.stat} size={14} />
+                        {GEAR_STATS[x.stat].name}
+                      </span>
+                    ))}
                   </span>
                 </div>
               </div>
