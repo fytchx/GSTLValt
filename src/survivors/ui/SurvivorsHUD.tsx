@@ -46,6 +46,7 @@ export const SurvivorsHUD: React.FC<{
     simRef.current = new SurvivorsSim({
       classId: setup.classId,
       starters: setup.starters,
+      specId: setup.specId,
       seed: (Date.now() & 0xffff) + 1,
       bonuses: setup.bonuses,
       enhancers: setup.enhancers,
@@ -57,6 +58,8 @@ export const SurvivorsHUD: React.FC<{
   const hpText = useRef<HTMLSpanElement>(null);
   const xpRef = useRef<HTMLDivElement>(null);
   const resRef = useRef<HTMLDivElement>(null);
+  const ascFill = useRef<HTMLDivElement>(null);
+  const ascBtn = useRef<HTMLButtonElement>(null);
   const resWrap = useRef<HTMLDivElement>(null);
   const lvRef = useRef<HTMLSpanElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
@@ -139,6 +142,8 @@ export const SurvivorsHUD: React.FC<{
     let lastHp = -1;
     let lastXp = -1;
     let lastRes = -1;
+    let lastAsc = -1;
+    let lastAscSt = 'x';
     let lastBurst = false;
     let lastCd = -1;
     const frame = (now: number) => {
@@ -185,6 +190,15 @@ export const SurvivorsHUD: React.FC<{
       const xpQ = Math.round((sim.xp / sim.xpNext) * 400);
       if (xpQ !== lastXp && xpRef.current) xpRef.current.style.width = `${xpQ / 4}%`;
       lastXp = xpQ;
+      if (sim.spec && ascFill.current) {
+        const a = sim.spec.ascendance;
+        const q = sim.ascTime > 0 ? Math.round((sim.ascTime / a.duration) * 100) : Math.round((sim.ascCharge / a.charge.amount) * 100);
+        if (q !== lastAsc) ascFill.current.style.height = `${q}%`;
+        lastAsc = q;
+        const st = sim.ascTime > 0 ? 'on' : sim.ascendanceReady ? 'ready' : '';
+        if (st !== lastAscSt && ascBtn.current) ascBtn.current.dataset.st = st;
+        lastAscSt = st;
+      }
       const res = sim.cls.resource;
       if (res && resRef.current) {
         const rq = Math.round((sim.resource / res.max) * 100);
@@ -516,6 +530,22 @@ export const SurvivorsHUD: React.FC<{
         {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}
         <span>{sim.move.name.toUpperCase()}</span>
       </button>
+
+      {sim.spec && (
+        <button
+          ref={ascBtn}
+          className={`sv-asc${settings.leftHanded ? ' sv-left' : ''}`}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            if (sim.activateAscendance()) buzz(30);
+          }}
+          aria-label={sim.spec.ascendance.name}
+          style={{ '--asc-color': sim.cls.auraColor } as React.CSSProperties}
+        >
+          <div ref={ascFill} className="sv-asc-fill" />
+          <span>{sim.spec.ascendance.name.split(' ').pop()!.toUpperCase()}</span>
+        </button>
+      )}
 
       {banner && <div className="sv-banner">{banner}</div>}
       {eliteBanner && (

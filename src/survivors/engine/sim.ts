@@ -43,6 +43,7 @@ import {
   type ClassDef,
   type ClassId,
   type ClassResourceConfig,
+  type SpecDefinition,
   type DamageTag,
   type EnemyKind,
   type MovementDef,
@@ -300,6 +301,8 @@ export interface SimOptions {
   unlockedAbilities?: string[];
   /** Extra DamageTags that bias the draft (equipped gear affixes, chunk 7). */
   tagBias?: DamageTag[];
+  /** Chosen specialization id (`spec_*`); none = base class. */
+  specId?: string;
 }
 
 function rng(seed: number): () => number {
@@ -389,6 +392,18 @@ export class SurvivorsSim {
   /** Seconds left on the burst's stat bonuses. */
   burstTime = 0;
   private resourceTicks: number[] = [];
+  // --- specialization + Ascendance
+  readonly spec: SpecDefinition | null;
+  /** Ascendance meter, 0..charge.amount. */
+  ascCharge = 0;
+  /** Seconds left on an active Ascendance. */
+  ascTime = 0;
+  private ascPulseT = 0;
+  private critProcCd = 0;
+  private hurtProcCd = 0;
+  private nthCastCount = 0;
+  /** True while a proc/pulse casts, so procs never chain. */
+  private inProc = false;
   private pendingNextCast: NonNullable<ClassResourceConfig['burst']['nextCast']> | null = null;
   private fissureAcc = 0;
   private blasts: number[] = []; // x, y, damage triples (deferred explosions)
@@ -460,7 +475,8 @@ export class SurvivorsSim {
     this.cls = CLASSES[opts.classId ?? 'warrior'];
     this.move = MOVEMENT[this.cls.dash.id];
     this.rand = rng(opts.seed ?? 1);
-    this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []));
+    this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
+    this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
     this.maxHp = this.base.maxHp;
     this.hp = this.maxHp;
     this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
@@ -469,7 +485,11 @@ export class SurvivorsSim {
     this.unlockedSet = opts.unlockedAbilities ? new Set(opts.unlockedAbilities) : null;
     this.tagBias = [...(opts.tagBias ?? [])];
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
-    this.starters = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
+    let chosen = picked.length === 2 ? picked : this.cls.starters.slice(0, 2);
+    // a spec locks its starting ability into slot 1
+    const lock = this.spec?.startingAbilityId;
+    if (lock && ABILITIES[lock] && !chosen.includes(lock)) chosen = [lock, chosen[0]];
+    this.starters = chosen;
     for (const id of this.starters) this.addAbility(id);
     this.onRandomEvent('mimic', () => this.spawnMimicChest());
     this.onRandomEvent('darkTrader', () => this.spawnDarkTrader());
@@ -527,8 +547,48 @@ export class SurvivorsSim {
 
   /** Stat bonus from an active resource burst (Bloodrage...). */
   burstStat(key: keyof StatBonus): number {
-    if (this.burstTime <= 0) return 0;
-    return this.cls.resource?.burst.statBonuses?.[key] ?? 0;
+    let v = 0;
+    if (this.burstTime > 0) v += this.cls.resource?.burst.statBonuses?.[key] ?? 0;
+    if (this.ascTime > 0) v += this.spec?.ascendance.statBonuses?.[key] ?? 0;
+    return v;
+  }
+
+  get ascendanceReady(): boolean {
+    return !!this.spec && this.ascTime <= 0 && this.ascCharge >= this.spec.ascendance.charge.amount;
+  }
+
+  /** Player presses the Ascendance button. */
+  activateAscendance(): boolean {
+    if (!this.ascendanceReady || this.state !== 'playing') return false;
+    const asc = this.spec!.ascendance;
+    this.ascCharge = 0;
+    this.ascTime = asc.duration;
+    this.ascPulseT = 0;
+    this.pushFx('synergy', this.px, this.py, 0, 0, 200, this.cls.auraColor, 1);
+    this.sfxQueue.push('power');
+    return true;
+  }
+
+  private chargeAscendance(source: 'kills' | 'resourceCaps' | 'time', n: number): void {
+    const c = this.spec?.ascendance.charge;
+    if (!c || c.source !== source || this.ascTime > 0) return;
+    this.ascCharge = Math.min(c.amount, this.ascCharge + n);
+  }
+
+  private stepAscendance(dt: number): void {
+    this.critProcCd = Math.max(0, this.critProcCd - dt);
+    this.hurtProcCd = Math.max(0, this.hurtProcCd - dt);
+    this.chargeAscendance('time', dt);
+    if (this.ascTime <= 0 || !this.spec) return;
+    this.ascTime = Math.max(0, this.ascTime - dt);
+    const asc = this.spec.ascendance;
+    if (asc.pulseAbilityId && asc.pulseInterval) {
+      this.ascPulseT -= dt;
+      if (this.ascPulseT <= 0) {
+        this.ascPulseT = asc.pulseInterval;
+        this.castProxy(asc.pulseAbilityId, asc.pulseScale ?? 1);
+      }
+    }
   }
 
   get haste(): number {
@@ -937,12 +997,23 @@ export class SurvivorsSim {
     if (crit) amount *= RUN.critMultiplier + Math.max(0, cc - 0.5);
     if (synergy) amount *= (1 + this.base.mastery) * this.base.synergyMul;
     if (e.armorBreak > 0) amount *= 1.25;
+    const ph = this.spec?.passiveHooks;
+    if (ph) {
+      if (ph.defenseToDamageRatio) amount *= 1 + this.base.defense * ph.defenseToDamageRatio;
+      if (ph.execute && e.hp < e.maxHp * ph.execute.belowPct) amount *= 1 + ph.execute.bonus;
+      if (ph.statusDamage && e[ph.statusDamage.status] > 0) amount *= 1 + ph.statusDamage.bonus;
+    }
+    amount *= 1 + this.burstStat('damage');
     e.hp -= amount;
     e.flash = 0.1;
     this.stats.damageDealt += amount;
     this.sfxQueue.push(crit ? 'crit' : 'hit');
     if (showText) this.pushText(e.x, e.y - e.radius, amount, crit);
-    if (e.hp <= 0) {
+    if (crit && ph?.onCritAbilityId && !this.inProc && this.critProcCd <= 0) {
+      this.critProcCd = ph.onCritIcd ?? 0.5;
+      this.castProxy(ph.onCritAbilityId, ph.onCritScale ?? 1);
+    }
+    if (e.hp <= 0 && e.alive) {
       this.sfxQueue.push('kill');
       if (synergy && this.enhancers.has('executionersOath')) this.dashCd = Math.max(0, this.dashCd - 0.5);
       this.killEnemy(e);
@@ -984,6 +1055,9 @@ export class SurvivorsSim {
       this.killKind.push(e.kind);
     }
     this.stats.kills++;
+    this.chargeAscendance('kills', 1);
+    const heal = this.spec?.passiveHooks.onKillHealPct;
+    if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal);
     if (e.kind === 'warden') {
       this.state = 'won';
       this.stats.time = this.time;
@@ -1002,7 +1076,7 @@ export class SurvivorsSim {
 
   private hurtPlayer(dmg: number): void {
     if (this.invuln > 0 || this.devGod || this.state !== 'playing') return;
-    this.hp -= dmg * (1 - this.base.defense);
+    this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + this.burstStat('defense')));
     this.hurtFlash = 0.18;
     this.sfxQueue.push('hurt');
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
@@ -1013,7 +1087,14 @@ export class SurvivorsSim {
       this.hp = 0;
       this.state = 'dead';
       this.stats.time = this.time;
-    } else this.gainResource('hurt');
+    } else {
+      this.gainResource('hurt');
+      const oh = this.spec?.passiveHooks.onHurt;
+      if (oh && this.hurtProcCd <= 0 && !this.inProc) {
+        this.hurtProcCd = oh.icd;
+        this.castProxy(oh.abilityId, oh.scale);
+      }
+    }
   }
 
   // ------------------------------------------------------------- class resource
@@ -1043,6 +1124,7 @@ export class SurvivorsSim {
   private fireBurst(r: ClassResourceConfig): void {
     this.resource = 0;
     this.resourceCaps++;
+    this.chargeAscendance('resourceCaps', 1);
     this.burstTime = r.burst.duration;
     this.pendingNextCast = r.burst.nextCast ?? null;
     this.pushFx('synergy', this.px, this.py, 0, 0, 90, this.cls.resourceColor, 0.5);
@@ -1063,6 +1145,9 @@ export class SurvivorsSim {
   /** Cast an ability the hero may not own, at Lv1 and `scale` damage/size. */
   private castProxy(id: string, scale: number): void {
     const def = ABILITIES[id];
+    if (!def) return;
+    const was = this.inProc;
+    this.inProc = true;
     const a: OwnedAbility = { def, level: 1, cd: 0, damage: 0, cooldown: 0, range: 0, arc: 0, count: 0, pierce: 0, duration: 0, radius: 0, rankBonus: false };
     this.recompute(a);
     a.damage *= scale;
@@ -1071,6 +1156,7 @@ export class SurvivorsSim {
     // ground effects drop at the hero's feet even when standing still
     if (def.kind === 'trail') this.addZone('pyre', this.px, this.py, a.radius, a.damage, a.duration);
     else this.cast(a);
+    this.inProc = was;
   }
 
   // ------------------------------------------------------------- casting
@@ -1781,6 +1867,7 @@ export class SurvivorsSim {
     this.invuln = Math.max(0, this.invuln - dt);
     this.shoutBuff = Math.max(0, this.shoutBuff - dt);
     this.burstTime = Math.max(0, this.burstTime - dt);
+    this.stepAscendance(dt);
     this.ironCd = Math.max(0, this.ironCd - dt);
     this.castFlash = Math.max(0, this.castFlash - dt);
     this.hp = Math.min(this.maxHp, this.hp + RUN.regenPerSecond * dt);
@@ -1842,6 +1929,8 @@ export class SurvivorsSim {
           if (snd) this.sfxQueue.push(snd);
           this.applyNextCast(a);
           this.gainResource('cast', a.def);
+          const nth = this.spec?.passiveHooks.everyNthCast;
+          if (nth && (!nth.tag || a.def.tags.includes(nth.tag)) && ++this.nthCastCount % nth.n === 0) this.castProxy(nth.abilityId, nth.scale);
           // Multi-Cast: chance to fire a bonus cast immediately
           if (a.def.kind !== 'trail' && this.multicast > 0 && this.rand() < this.multicast) {
             this.cast(a);
@@ -1891,7 +1980,7 @@ export class SurvivorsSim {
         else e.bleedStacks = 0;
         if (e.dotTick <= 0) {
           e.dotTick = 0.5;
-          const dot = (e.burn > 0 ? e.burnDps : 0) + (e.bleed > 0 ? e.bleedDps * e.bleedStacks : 0);
+          const dot = ((e.burn > 0 ? e.burnDps : 0) + (e.bleed > 0 ? e.bleedDps * e.bleedStacks : 0)) * (this.spec?.passiveHooks.dotTickRateMult ?? 1);
           if (dot > 0) this.hurtEnemy(e, dot * 0.5, false, false, false);
           if (!e.alive) continue;
         }

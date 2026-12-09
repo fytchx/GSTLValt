@@ -25,6 +25,8 @@ import type { TalentNode } from '../data/index';
 export interface RunPick {
   classId: ClassId;
   starters: string[];
+  /** Chosen specialization (`spec_*`), or none. */
+  specId?: string;
 }
 
 /** Everything a run needs: the pick plus gear/talent bonuses from the save. */
@@ -47,7 +49,10 @@ export function loadLastSetup(): RunPick {
     if (raw) {
       const s = JSON.parse(raw) as RunPick;
       const cls = CLASSES[s.classId];
-      if (cls && s.starters?.length === 2 && s.starters.every((id) => cls.starters.includes(id as never))) return s;
+      if (cls && s.starters?.length === 2 && s.starters.every((id) => cls.starters.includes(id as never))) {
+        if (s.specId && !cls.specs.some((sp) => sp.id === s.specId)) delete s.specId;
+        return s;
+      }
     }
   } catch {
     /* storage blocked: fall through */
@@ -108,7 +113,21 @@ export const CampfireHub: React.FC<HubProps> = ({
     setInfoId(null);
   };
 
+  const spec = cls.specs.find((sp) => sp.id === setup.specId);
+  const pickSpec = (id: string) => {
+    if (id === setup.specId) {
+      setSetup({ ...setup, specId: undefined });
+      return;
+    }
+    const sp = cls.specs.find((x) => x.id === id);
+    if (!sp) return;
+    const lock = sp.startingAbilityId;
+    const starters = setup.starters.includes(lock) ? setup.starters : [lock, ...setup.starters.filter((x) => x !== lock)].slice(0, 2);
+    setSetup({ ...setup, specId: id, starters });
+  };
+
   const toggleStarter = (id: string) => {
+    if (spec && id === spec.startingAbilityId) return; // locked by the spec
     const has = setup.starters.includes(id);
     let next = has ? setup.starters.filter((x) => x !== id) : [...setup.starters, id];
     if (next.length > 2) next = next.slice(next.length - 2);
@@ -264,6 +283,34 @@ export const CampfireHub: React.FC<HubProps> = ({
                   </div>
                 </div>
               </div>
+
+              <div className="sv-pick-head">
+                <span className="sv-pick-label">Specialization</span>
+                <span className="sv-pick-count">{spec ? spec.name : 'None'}</span>
+              </div>
+              <div className="sv-spec-row">
+                {cls.specs.map((sp) => {
+                  const ok = save.unlockedAbilities[setup.classId].includes(sp.startingAbilityId);
+                  return (
+                    <button
+                      key={sp.id}
+                      className={`sv-spec${sp.id === setup.specId ? ' on' : ''}`}
+                      style={{ '--sv-ab-color': cls.color } as React.CSSProperties}
+                      disabled={!ok}
+                      aria-pressed={sp.id === setup.specId}
+                      onClick={() => pickSpec(sp.id)}
+                    >
+                      <span className="sv-spec-name">{sp.name}</span>
+                      <span className="sv-spec-asc">{ok ? sp.ascendance.name : 'Sealed'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {spec && (
+                <div className="sv-spec-desc">
+                  {spec.passiveDescription} <b>{spec.ascendance.name}:</b> {spec.ascendance.description}
+                </div>
+              )}
 
               <div className="sv-pick-head">
                 <span className="sv-pick-label">Choose 2 Starter Abilities</span>

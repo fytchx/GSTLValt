@@ -75,6 +75,8 @@ export interface AscendanceDefinition {
   statBonuses?: StatBonuses;
   pulseAbilityId?: string;
   pulseInterval?: number;
+  /** Damage/size scale for the pulse (default 1). */
+  pulseScale?: number;
 }
 
 /** Specialization (chunk 4). Ids live in their own namespace (`spec_*`). */
@@ -83,13 +85,30 @@ export interface SpecDefinition {
   name: string;
   startingAbilityId: string;
   passiveDescription: string;
+  /** Every hook is generic and optional; the engine never reads a spec id. */
   passiveHooks: {
+    /** Permanent run stats (added like gear). */
     statBonuses?: StatBonuses;
+    /** On a crit, cast this ability at `onCritScale` (max once per `onCritIcd` s). */
     onCritAbilityId?: string;
+    onCritScale?: number;
+    onCritIcd?: number;
+    /** Heal this fraction of max HP per kill. */
     onKillHealPct?: number;
+    /** Burn and bleed damage multiplier ("ticks faster"). */
     dotTickRateMult?: number;
+    /** Not wired yet: no block mechanic. */
     blockCdrSeconds?: number;
+    /** Each 1.0 defense adds `ratio` to damage (0.3 = 30% of defense as +damage). */
     defenseToDamageRatio?: number;
+    /** Enemies under `belowPct` HP take `bonus` extra damage. */
+    execute?: { belowPct: number; bonus: number };
+    /** Enemies with this status take `bonus` extra damage. */
+    statusDamage?: { status: 'chill' | 'burn' | 'bleed' | 'stun'; bonus: number };
+    /** Every Nth primary cast (with `tag` if set) also casts `abilityId`. */
+    everyNthCast?: { n: number; tag?: DamageTag; abilityId: string; scale: number };
+    /** When hurt, cast this ability (thorns), max once per `icd` s. */
+    onHurt?: { abilityId: string; scale: number; icd: number };
   };
   ascendance: AscendanceDefinition;
 }
@@ -125,7 +144,7 @@ export interface ClassDefinition {
 
   // --- systems (declared, wired later)
   resource?: ClassResourceConfig;
-  specs: SpecDefinition[]; // chunk 4
+  specs: SpecDefinition[];
 
   // --- presentation
   color: string;
@@ -171,8 +190,27 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     },
     starters: ['heroicStrike', 'cleave', 'thunderClap'],
     extras: ['throwingAxe', 'battleShout', 'rend'],
+    specs: [
+      {
+        id: 'spec_arms', name: 'Arms', startingAbilityId: 'heroicStrike',
+        passiveDescription: 'Crits apply Rend. Enemies below 30% HP take +35% damage.',
+        passiveHooks: { execute: { belowPct: 0.3, bonus: 0.35 }, onCritAbilityId: 'rend', onCritScale: 0.6, onCritIcd: 0.6 },
+        ascendance: { id: 'asc_bladestorm', name: 'Bladestorm', duration: 8, description: 'Spin for 8s, cleaving in every direction.', charge: { source: 'kills', amount: 120 }, statBonuses: { moveSpeed: 0.2 }, pulseAbilityId: 'thunderClap', pulseInterval: 0.5, pulseScale: 0.8 },
+      },
+      {
+        id: 'spec_fury', name: 'Fury', startingAbilityId: 'cleave',
+        passiveDescription: '+10% Attack Speed. Every 4th melee cast hurls a free Throwing Axe.',
+        passiveHooks: { statBonuses: { attackSpeed: 0.1 }, everyNthCast: { n: 4, tag: 'melee', abilityId: 'throwingAxe', scale: 1 } },
+        ascendance: { id: 'asc_avatar_slaughter', name: 'Avatar of Slaughter', duration: 10, description: '10s of +30% Multi-Cast and +30% Attack Speed.', charge: { source: 'kills', amount: 120 }, statBonuses: { multicast: 0.3, attackSpeed: 0.3 } },
+      },
+      {
+        id: 'spec_protection', name: 'Protection', startingAbilityId: 'thunderClap',
+        passiveDescription: '30% of your Defense becomes damage. Getting hit sends out a thorns shockwave.',
+        passiveHooks: { defenseToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } },
+        ascendance: { id: 'asc_unbreakable', name: 'Unbreakable Bastion', duration: 10, description: '+50% Defense for 10s, Thunder Clap every 2s.', charge: { source: 'kills', amount: 120 }, statBonuses: { defense: 0.5 }, pulseAbilityId: 'thunderClap', pulseInterval: 2 },
+      },
+    ],
     initialUnlocks: ['heroicStrike', 'cleave', 'throwingAxe'],
-    specs: [],
     color: '#c8a46a',
     resourceColor: '#d45238',
     auraColor: '#f07b3f',
@@ -201,8 +239,27 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     },
     starters: ['fireball', 'frostNova', 'arcaneOrb'],
     extras: ['chainLightning', 'pyreTrail', 'iceLance'],
+    specs: [
+      {
+        id: 'spec_pyromancy', name: 'Pyromancy', startingAbilityId: 'fireball',
+        passiveDescription: 'Crits ignite: a free Fireball. Burning enemies take +15% damage.',
+        passiveHooks: { onCritAbilityId: 'fireball', onCritScale: 0.5, onCritIcd: 0.8, statusDamage: { status: 'burn', bonus: 0.15 } },
+        ascendance: { id: 'asc_combustion', name: 'Combustion', duration: 10, description: '10s of +100% Crit Chance and +20% damage.', charge: { source: 'kills', amount: 120 }, statBonuses: { crit: 1, damage: 0.2 } },
+      },
+      {
+        id: 'spec_cryomancy', name: 'Cryomancy', startingAbilityId: 'frostNova',
+        passiveDescription: 'Chilled enemies take +20% damage from all sources.',
+        passiveHooks: { statusDamage: { status: 'chill', bonus: 0.2 } },
+        ascendance: { id: 'asc_glacial', name: 'Glacial Singularity', duration: 10, description: 'Frost Nova bursts from you every 1.2s for 10s.', charge: { source: 'kills', amount: 120 }, pulseAbilityId: 'frostNova', pulseInterval: 1.2 },
+      },
+      {
+        id: 'spec_arcanist', name: 'Arcanist', startingAbilityId: 'arcaneOrb',
+        passiveDescription: '+15% Multi-Cast chance.',
+        passiveHooks: { statBonuses: { multicast: 0.15 } },
+        ascendance: { id: 'asc_ley_overload', name: 'Ley-Overload', duration: 8, description: 'Chain Lightning arcs every 0.5s for 8s, +20% Multi-Cast.', charge: { source: 'kills', amount: 120 }, statBonuses: { multicast: 0.2 }, pulseAbilityId: 'chainLightning', pulseInterval: 0.5 },
+      },
+    ],
     initialUnlocks: ['fireball', 'frostNova', 'chainLightning'],
-    specs: [],
     color: '#7f9cff',
     resourceColor: '#3c78de',
     auraColor: '#9c7bff',
@@ -234,9 +291,28 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     },
     starters: ['zealotStrike', 'purgingFlame', 'judgment'],
     extras: ['hallowedGround', 'blessedBanner', 'brandOfFaith'],
+    specs: [
+      {
+        id: 'spec_vindication', name: 'Vindication', startingAbilityId: 'zealotStrike',
+        passiveDescription: 'Crits call down a Judgment.',
+        passiveHooks: { onCritAbilityId: 'judgment', onCritScale: 0.6, onCritIcd: 0.7 },
+        ascendance: { id: 'asc_avenging_wrath', name: 'Avenging Wrath', duration: 10, description: '10s of +100% Attack Speed and +30% Crit.', charge: { source: 'kills', amount: 120 }, statBonuses: { attackSpeed: 1, crit: 0.3 } },
+      },
+      {
+        id: 'spec_sentinel', name: 'Sentinel', startingAbilityId: 'judgment',
+        passiveDescription: '+15% Defense.',
+        passiveHooks: { statBonuses: { defense: 0.15 }, blockCdrSeconds: 0.25 },
+        ascendance: { id: 'asc_guardian', name: 'Guardian of the Spire', duration: 10, description: '+45% Defense for 10s, Iron Aegis every 1.5s.', charge: { source: 'kills', amount: 120 }, statBonuses: { defense: 0.45 }, pulseAbilityId: 'ironAegis', pulseInterval: 1.5 },
+      },
+      {
+        id: 'spec_inquisition', name: 'Inquisition', startingAbilityId: 'purgingFlame',
+        passiveDescription: 'Burns and bleeds deal 35% more. Each kill heals 0.5% Max HP.',
+        passiveHooks: { dotTickRateMult: 1.35, onKillHealPct: 0.005 },
+        ascendance: { id: 'asc_wrath_spire', name: 'Wrath of the Spire', duration: 10, description: 'Judgment falls every 0.8s for 10s.', charge: { source: 'kills', amount: 120 }, pulseAbilityId: 'judgment', pulseInterval: 0.8 },
+      },
+    ],
     // no Blood Altar secrets for the Paladin yet: whole kit open from the start
     initialUnlocks: ['zealotStrike', 'purgingFlame', 'judgment', 'hallowedGround', 'blessedBanner', 'brandOfFaith'],
-    specs: [],
     color: '#d8433a',
     resourceColor: '#f0d27a',
     auraColor: '#ffd27a',

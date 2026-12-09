@@ -311,3 +311,45 @@ runTest('a burst in a real run: resources cap within 3 minutes for every class',
     assert.ok(sim.resourceCaps > 0, `${classId} never filled its resource`);
   }
 });
+
+runTest('specs: every class has 3 specs whose ids and ability refs resolve', () => {
+  const seen = new Set<string>();
+  for (const cls of Object.values(CLASSES)) {
+    assert.equal(cls.specs.length, 3, cls.id);
+    for (const sp of cls.specs) {
+      for (const id of [sp.id, sp.ascendance.id]) {
+        assert.ok(!seen.has(id) && !ABILITIES[id], `id clash ${id}`);
+        seen.add(id);
+      }
+      assert.ok(cls.starters.includes(sp.startingAbilityId as never), `${sp.id} start`);
+      const h = sp.passiveHooks;
+      for (const ref of [h.onCritAbilityId, h.everyNthCast?.abilityId, h.onHurt?.abilityId, sp.ascendance.pulseAbilityId]) {
+        if (ref) assert.ok(ABILITIES[ref], `${sp.id} -> ${ref}`);
+      }
+    }
+  }
+});
+
+runTest('specs: starting ability is locked in and Ascendance charges, fires and ends', () => {
+  for (const cls of Object.values(CLASSES)) {
+    for (const sp of cls.specs) {
+      const sim = new SurvivorsSim({ classId: cls.id, specId: sp.id, starters: cls.starters.filter((s) => s !== sp.startingAbilityId).slice(0, 2), seed: 3 });
+      assert.ok(sim.starters.includes(sp.startingAbilityId), `${sp.id} lock`);
+      sim.hp = sim.maxHp = 1e9;
+      let fired = false;
+      for (let t = 0; t < 240 && !fired; t += 1) {
+        steps(sim, 1);
+        if (sim.ascendanceReady) fired = sim.activateAscendance();
+      }
+      assert.ok(fired, `${sp.id} never charged`);
+      steps(sim, sp.ascendance.duration + 0.5);
+      assert.equal(sim.ascTime, 0, `${sp.id} ascendance ended`);
+    }
+  }
+});
+
+runTest('no spec = base class (parity safe)', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 1 });
+  assert.equal(sim.spec, null);
+  assert.equal(sim.ascendanceReady, false);
+});
