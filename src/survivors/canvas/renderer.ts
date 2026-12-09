@@ -628,6 +628,9 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = 1;
     }
 
+    // corpses: death frames on the floor, fading out
+    this.drawCorpses(ctx, sim, frameDt, art, left, right, top, bottom);
+
     // enemies: cheap y-sort by insertion into buckets would be nicer, but a
     // plain sort on <=260 items is ~10µs, fine.
     const list = sim.enemies;
@@ -848,10 +851,7 @@ export class SurvivorsRenderer {
         for (const e of sim.enemies) {
           if (e.alive && e.flash > 0.088 && e.x > left && e.x < right && e.y > top && e.y < bottom) L.sparks(e.x, e.y - 6, 2);
         }
-        const kp = sim.killPos;
-        for (let i = 0; i + 1 < kp.length; i += 2) L.deathEmbers(kp[i], kp[i + 1], 5);
       }
-      sim.killPos.length = 0;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       L.drawDarkness(ctx, (sim.px - cx) * this.zoom, (sim.py - cy) * this.zoom, cssW, cssH, dpr, this.reducedFx);
       ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
@@ -1034,6 +1034,64 @@ export class SurvivorsRenderer {
     return true;
   }
 
+  // corpse pool (death frames left on the floor for a moment)
+  private cX = new Float32Array(80);
+  private cY = new Float32Array(80);
+  private cT = new Float32Array(80);
+  private cFlip = new Uint8Array(80);
+  private cKind: string[] = new Array(80).fill('');
+  private cN = 0;
+
+  private drawCorpses(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, frameDt: number, art: boolean,
+    left: number, right: number, top: number, bottom: number): void {
+    const kp = sim.killPos;
+    const kk = sim.killKind;
+    for (let i = 0, j = 0; i + 2 < kp.length + 0.5 && j < kk.length; i += 3, j++) {
+      if (this.lighting && !this.reducedFx) this.light.deathEmbers(kp[i], kp[i + 1] - 10, 5);
+      if (!art || !this.atlas.frames(kk[j], 'death')) continue;
+      let n = this.cN;
+      if (n >= 80) {
+        // recycle the oldest
+        let o = 0;
+        for (let q = 1; q < 80; q++) if (this.cT[q] > this.cT[o]) o = q;
+        n = o;
+      } else this.cN++;
+      this.cX[n] = kp[i];
+      this.cY[n] = kp[i + 1];
+      this.cFlip[n] = kp[i + 2];
+      this.cKind[n] = kk[j];
+      this.cT[n] = 0;
+    }
+    kp.length = 0;
+    kk.length = 0;
+    const dt = Math.min(0.1, frameDt);
+    let w = 0;
+    for (let i = 0; i < this.cN; i++) {
+      const t = this.cT[i] + dt;
+      if (t > 1.8) continue;
+      this.cX[w] = this.cX[i];
+      this.cY[w] = this.cY[i];
+      this.cT[w] = t;
+      this.cFlip[w] = this.cFlip[i];
+      this.cKind[w] = this.cKind[i];
+      w++;
+    }
+    this.cN = w;
+    for (let i = 0; i < this.cN; i++) {
+      const x = this.cX[i];
+      const y = this.cY[i];
+      if (x < left || x > right || y < top || y > bottom) continue;
+      const kind = this.cKind[i];
+      const fr = this.atlas.frames(kind, 'death')!;
+      const t = this.cT[i];
+      const f = fr.length > 1 && t > 0.22 ? fr[fr.length - 1] : fr[0];
+      ctx.globalAlpha = t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.6) : 1;
+      // death frames are drawn at the walk scale (atlas ref), so a fallen body is short and wide
+      this.atlas.draw(ctx, f, x, y, ART_HEIGHT[kind] ?? 36, this.cFlip[i] === 1, false, kind);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /** Atlas player: 2-frame walk, brief windup -> attack on cast, faces aim. */
   private drawPlayerArt(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, blink: boolean): boolean {
     const a = this.atlas;
@@ -1047,7 +1105,9 @@ export class SurvivorsRenderer {
     const moving = sim.input.mx * sim.input.mx + sim.input.my * sim.input.my > 0.01;
     const charge = a.frames(sheet, 'charge');
     let fr = walk[0];
-    if (charge && sim.dashTime > 0) fr = charge[0];
+    const death = a.frames(sheet, 'death');
+    if (death && sim.state === 'dead') fr = death[death.length - 1];
+    else if (charge && sim.dashTime > 0) fr = charge[0];
     else if (wind && sim.castFlash > 0.11) fr = wind[0];
     else if (atk && sim.castFlash > 0) fr = atk[0];
     else if (moving) fr = walk[((sim.time * 7) | 0) % walk.length];
