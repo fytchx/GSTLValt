@@ -1,27 +1,35 @@
-import { unlockAudio } from '../audio/sfx';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
   CLASSES,
-  CLASS_ORDER,
-  ENHANCERS,
   MOVEMENT,
   SHOP,
   synergyForPair,
   type ClassId,
+  GEAR_SLOTS,
+  type GearSlot,
+  type TalentNode,
 } from '../data/index';
 import { equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
 import { activeEnhancers, computeRunStats, gearBonus, talentBonus, type StatBonus } from '../engine/statCalc';
+import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
+import { CampfireScene } from './CampfireScene';
 import { fmtTime } from './format';
 import { iconFor, isMedallionIcon } from './icons';
-import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
-import { UiTopBar } from './UiPrimitives';
+import { GearIcon, UiGlyph } from './OrnateUI';
 import { SettingsModal } from './SettingsModal';
-import { ClassCrests, SkillTreeModal } from './SkillTreeModal';
-import { kitBg } from './screenArt';
-import { AltarTab } from './AltarTab';
-import type { TalentNode } from '../data/index';
+import { SkillTreeModal } from './SkillTreeModal';
+import {
+  UiButton,
+  UiDivider,
+  UiInput,
+  UiPanel,
+  UiSlot,
+  UiTopBar,
+  UiWindow,
+} from './UiPrimitives';
+import { CURRENCY_ICONS, SUB_NAV_ITEMS, UI_PACK } from './uiTheme';
 
 export interface RunPick {
   classId: ClassId;
@@ -47,6 +55,7 @@ export interface RunSetup extends RunPick {
 export type HubTab = 'hero' | 'armory' | 'altar' | 'talents' | 'settings';
 
 const SAVE_KEY = 'dreadspire.survivors.lastSetup.v1';
+const LAST_CLASS_KEY = 'dreadspire.survivors.lastClassId.v1';
 
 export function loadLastSetup(): RunPick {
   try {
@@ -59,6 +68,10 @@ export function loadLastSetup(): RunPick {
         return s;
       }
     }
+    const lastClass = localStorage.getItem(LAST_CLASS_KEY) as ClassId | null;
+    if (lastClass && CLASSES[lastClass]) {
+      return { classId: lastClass, starters: CLASSES[lastClass].starters.slice(0, 2) };
+    }
   } catch {
     /* storage blocked: fall through */
   }
@@ -68,22 +81,10 @@ export function loadLastSetup(): RunPick {
 function saveSetup(s: RunPick): void {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    localStorage.setItem(LAST_CLASS_KEY, s.classId);
   } catch {
     /* ignore */
   }
-}
-
-interface HubProps {
-  save: SaveData;
-  initialTab?: HubTab;
-  onBackTitle: () => void;
-  onStart: (s: RunPick) => void;
-  armory: ArmoryActions;
-  onRankTalent: (classId: ClassId, node: TalentNode) => void;
-  onRefundTalents: (classId: ClassId) => void;
-  onOfferAltar: (sealId: string) => void;
-  onBuyToken: () => void;
-  onDev?: () => void;
 }
 
 const MOVE_INFO: Record<string, { kind: string; desc: string }> = {
@@ -100,6 +101,28 @@ const MOVE_INFO: Record<string, { kind: string; desc: string }> = {
   inquisitionBlind: { kind: 'Utility', desc: 'Radiant burst that damages and blinds nearby foes for 1.0s.' },
 };
 
+const SLOT_LABELS: Record<GearSlot, string> = {
+  helm: 'Helm',
+  armor: 'Armor',
+  boots: 'Boots',
+  weapon: 'Weapon',
+  ring: 'Ring',
+  relic: 'Relic',
+};
+
+interface HubProps {
+  save: SaveData;
+  initialTab?: HubTab;
+  onBackTitle: () => void;
+  onStart: (s: RunPick) => void;
+  armory: ArmoryActions;
+  onRankTalent: (classId: ClassId, node: TalentNode) => void;
+  onRefundTalents: (classId: ClassId) => void;
+  onOfferAltar: (sealId: string) => void;
+  onBuyToken: () => void;
+  onDev?: () => void;
+}
+
 export const CampfireHub: React.FC<HubProps> = ({
   save,
   initialTab = 'hero',
@@ -114,9 +137,9 @@ export const CampfireHub: React.FC<HubProps> = ({
 }) => {
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const [tab, setTab] = useState<HubTab>(initialTab);
-  const [showGuide, setShowGuide] = useState<boolean>(false);
+  const [lockedIn, setLockedIn] = useState<boolean>(false);
   const [infoId, setInfoId] = useState<string | null>(null);
-  const swipeX = useRef(0);
+  const drawerTouchY = useRef<number | null>(null);
 
   const cls = CLASSES[setup.classId];
   const spec = cls.specs.find((sp) => sp.id === setup.specId);
@@ -126,14 +149,12 @@ export const CampfireHub: React.FC<HubProps> = ({
 
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
-    setSetup({ classId: id, starters: CLASSES[id].starters.slice(0, 2) });
-  };
-
-  const cycleClass = (dir: number) => {
-    const i = CLASS_ORDER.indexOf(setup.classId);
-    pickClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
+    const next: RunPick = { classId: id, starters: CLASSES[id].starters.slice(0, 2) };
+    setSetup(next);
+    saveSetup(next);
     setInfoId(null);
   };
+
   const pickSpec = (id: string) => {
     if (id === setup.specId) {
       setSetup({ ...setup, specId: undefined });
@@ -142,12 +163,14 @@ export const CampfireHub: React.FC<HubProps> = ({
     const sp = cls.specs.find((x) => x.id === id);
     if (!sp) return;
     const lock = sp.startingAbilityId;
-    const starters = setup.starters.includes(lock) ? setup.starters : [lock, ...setup.starters.filter((x) => x !== lock)].slice(0, 2);
+    const starters = setup.starters.includes(lock)
+      ? setup.starters
+      : [lock, ...setup.starters.filter((x) => x !== lock)].slice(0, 2);
     setSetup({ ...setup, specId: id, starters });
   };
 
   const toggleStarter = (id: string) => {
-    if (spec && id === spec.startingAbilityId) return; // locked by the spec
+    if (spec && id === spec.startingAbilityId) return;
     const has = setup.starters.includes(id);
     let next = has ? setup.starters.filter((x) => x !== id) : [...setup.starters, id];
     if (next.length > 2) next = next.slice(next.length - 2);
@@ -162,18 +185,30 @@ export const CampfireHub: React.FC<HubProps> = ({
     const items = equippedItems(save, setup.classId);
     const stats = computeRunStats(cls, gearBonus(items), talentBonus(setup.classId, save.talents[setup.classId]));
     const enhancers = activeEnhancers(items, setup.classId);
-    return { stats, enhancers };
+    return { stats, enhancers, items };
   }, [save, setup.classId, cls]);
 
   const moveIcon = iconFor(activeMoveId);
 
+  const handleBack = () => {
+    if (tab !== 'hero') {
+      setTab('hero');
+      return;
+    }
+    if (lockedIn) {
+      setLockedIn(false);
+      return;
+    }
+    onBackTitle();
+  };
+
   return (
     <div className="sv-screen sv-hub">
-      {/* Persistent Top Header & Wallet */}
+      {/* Persistent Top Bar on ALL Screens */}
       <UiTopBar
-        title="Dreadspire"
-        onBack={tab === 'hero' ? onBackTitle : () => setTab('hero')}
-        backLabel={tab === 'hero' ? 'Return to Title Screen' : 'Return to Campfire'}
+        title={tab === 'hero' ? (lockedIn ? cls.name : 'Campfire') : tab.toUpperCase()}
+        onBack={handleBack}
+        backLabel={tab === 'hero' ? (lockedIn ? 'Change Hero at Campfire' : 'Return to Title') : 'Return to Campfire'}
         currencies={{
           gold: save.gold,
           talentEssence: save.talentEssence,
@@ -189,229 +224,229 @@ export const CampfireHub: React.FC<HubProps> = ({
         }
       />
 
-      {/* Scrollable Active Tab Content */}
-      <main className="sv-hub-body">
+      {/* Main Content */}
+      <main className={`sv-hub-body${tab === 'hero' ? ' ui-hub-hero-mode' : ''}`}>
         {tab === 'hero' && (
-          <div className="sv-hub-view sv-hub-view-hero sv-enter-anim" key="tab-hero">
-            <div
-              className={`sv-splash sv-splash-compact sv-cls-${setup.classId}`}
-              style={{ backgroundImage: kitBg(`splash_${setup.classId}`), '--sv-cls-color': cls.color } as React.CSSProperties}
-              onTouchStart={(e) => (swipeX.current = e.touches[0].clientX)}
-              onTouchEnd={(e) => {
-                const dx = e.changedTouches[0].clientX - swipeX.current;
-                if (Math.abs(dx) > 50) cycleClass(dx < 0 ? 1 : -1);
-              }}
-            >
-              <div className="sv-splash-crests">
-                <ClassCrests classId={setup.classId} onSelect={pickClass} />
-              </div>
-              <button className="sv-splash-arrow l" aria-label="Previous class" onClick={() => cycleClass(-1)}>
-                ‹
-              </button>
-              <button className="sv-splash-arrow r" aria-label="Next class" onClick={() => cycleClass(1)}>
-                ›
-              </button>
-              <button
-                type="button"
-                className="sv-help-toggle sv-splash-help"
-                aria-expanded={showGuide}
-                onClick={() => setShowGuide((v) => !v)}
-                title="Controls & Rules"
-              >
-                ?
-              </button>
-              <div className="sv-splash-row">
-                <div className="sv-splash-portrait">
-                  <SpritePreview sheet={setup.classId} size={76} />
-                </div>
-                <div className="sv-splash-info">
-                  <h2>{cls.name}</h2>
-                  <div className="sv-splash-title">{cls.title}</div>
-                  <div className="sv-splash-stats">
-                    <span>
-                      <UiGlyph name="maxHp" size={12} />
-                      <b>{Math.round(effective.stats.maxHp)} HP</b>
-                    </span>
-                    <span>
-                      <UiGlyph name="defense" size={12} />
-                      <b>{Math.round(effective.stats.defense * 100)}% Armor</b>
-                    </span>
-                    <span>
-                      <UiGlyph name="crit" size={12} />
-                      <b>{Math.round(effective.stats.crit * 100)}% Crit</b>
-                    </span>
-                  </div>
-                  <p className="sv-hero-flavor">{cls.flavor}</p>
-                </div>
-              </div>
-            </div>
+          <div className="ui-campfire-shell sv-enter-anim" key="tab-hero">
+            <CampfireScene
+              selectedClass={setup.classId}
+              lockedIn={lockedIn}
+              onSelectClass={pickClass}
+              onLockIn={() => setLockedIn(true)}
+            />
 
-            <OrnatePanel className="sv-hero-card sv-hero-card-compact" accentColor={cls.color}>
-              <div className="sv-move-row">
-                <div className={`sv-ability-icon${isMedallionIcon(activeMoveId) ? ' sv-medallion' : ''}`} style={{ borderColor: move.color }}>
-                  {moveIcon ? <img src={moveIcon} alt="" /> : <span>{move.name[0]}</span>}
-                </div>
-                <div className="sv-move-copy">
-                  <div className="sv-move-head">
-                    <b style={{ color: move.color }}>{move.name}</b>
-                    <span className="sv-move-meta">{moveInfo.kind} · {move.cooldown}s cooldown</span>
-                  </div>
-                  <div className="sv-move-desc">{moveInfo.desc}</div>
-                </div>
-              </div>
-
-              <div className="sv-pick-head">
-                <span className="sv-pick-label">Specialization</span>
-                <span className="sv-pick-count">{spec ? spec.name : 'None'}</span>
-              </div>
-              <div className="sv-spec-row">
-                {cls.specs.map((sp) => {
-                  const ok = save.unlockedAbilities[setup.classId].includes(sp.startingAbilityId);
-                  return (
-                    <button
-                      key={sp.id}
-                      className={`sv-spec${sp.id === setup.specId ? ' on' : ''}`}
-                      style={{ '--sv-ab-color': cls.color } as React.CSSProperties}
-                      disabled={!ok}
-                      aria-pressed={sp.id === setup.specId}
-                      onClick={() => pickSpec(sp.id)}
-                    >
-                      <span className="sv-spec-name">{sp.name}</span>
-                      <span className="sv-spec-asc">{ok ? sp.ascendance.name : 'Sealed'}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {spec && (
-                <div className="sv-spec-desc">
-                  {spec.passiveDescription} <b>{spec.ascendance.name}:</b> {spec.ascendance.description}
-                </div>
-              )}
-
-              <div className="sv-pick-head">
-                <span className="sv-pick-label">Choose 2 Starter Abilities</span>
-                <span className="sv-pick-count">{setup.starters.length} / 2</span>
-              </div>
-
-              <div className="sv-starter-tiles">
-                {cls.starters.map((id) => {
-                  const a = ABILITIES[id];
-                  const unlocked = save.unlockedAbilities[setup.classId].includes(id);
-                  const on = unlocked && setup.starters.includes(id);
-                  const img = iconFor(id);
-                  return (
-                    <button
-                      key={id}
-                      className={`sv-stile${on ? ' on' : ''}${!unlocked ? ' locked' : ''}${infoId === id ? ' info' : ''}`}
-                      style={{ '--sv-ab-color': unlocked ? a.color : '#424654' } as React.CSSProperties}
-                      disabled={!unlocked}
-                      aria-pressed={on}
-                      onClick={() => {
-                        setInfoId(id);
-                        toggleStarter(id);
-                      }}
-                    >
-                      <span className="sv-stile-icon">
-                        {img ? <img src={img} alt="" draggable={false} /> : <span style={{ color: a.color }}>{a.glyph}</span>}
-                        {on && <span className="sv-stile-check">✓</span>}
-                      </span>
-                      <span className="sv-stile-name">{unlocked ? a.name : 'Sealed'}</span>
-                      <span className="sv-stile-cd">{unlocked ? `${a.cooldown}s` : 'Altar'}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {(() => {
-                const id = infoId && cls.starters.includes(infoId as never) ? infoId : setup.starters[setup.starters.length - 1];
-                const a = id ? ABILITIES[id] : null;
-                return a ? (
-                  <div className="sv-stile-desc">
-                    <b style={{ color: a.color }}>{a.name}:</b> {a.description}
-                  </div>
-                ) : null;
-              })()}
-
-              <div className="sv-syn-preview">
-                {syn ? (
-                  <>
-                    <span className="sv-syn-tag">Lv5 Synergy:</span>
-                    <b style={{ color: syn.color }}>{syn.name}</b>
-                    {leftover && <span className="sv-syn-rest"> - {ABILITIES[leftover].name} enters draft pool</span>}
-                  </>
-                ) : (
-                  <span>Select two starter abilities to preview their Lv5 Synergy.</span>
-                )}
-              </div>
-            </OrnatePanel>
-
-            {/* Launch Dock */}
-            <div className="sv-launch-dock sv-launch-dock-compact">
-              <div className="sv-launch-top-row">
-                <div className="sv-seed-row">
-                  <label className="sv-seed-label" htmlFor="sv-seed-input">SEED</label>
-                  <input
-                    id="sv-seed-input"
-                    className="sv-seed-input"
-                    type="text"
-                    maxLength={16}
-                    placeholder="Random (e.g. LEY-94K)"
-                    value={setup.seed ?? ''}
-                    onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
-                  />
-                  {setup.seed && (
-                    <button
-                      type="button"
-                      className="sv-seed-clear"
-                      onClick={() => setSetup({ ...setup, seed: undefined })}
-                      title="Clear custom seed"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-                <button
-                  className="sv-token-btn"
-                  disabled={save.gold < SHOP.rerollTokenCost || save.rerollTokens >= SHOP.maxRerollTokens}
-                  onClick={onBuyToken}
-                  title={`Buy a Reroll Token for ${SHOP.rerollTokenCost} Gold (max ${SHOP.maxRerollTokens})`}
-                >
-                  <CurrencyIcon kind="rerollTokens" size={14} />
-                  <span>
-                    {save.rerollTokens >= SHOP.maxRerollTokens
-                      ? `Max (${save.rerollTokens}/${SHOP.maxRerollTokens})`
-                      : `+1 Reroll · ${SHOP.rerollTokenCost}g`}
-                  </span>
-                </button>
-              </div>
-              <button
-                className="sv-btn sv-btn-primary sv-btn-launch"
-                disabled={!ready}
-                onClick={() => {
-                  saveSetup(setup);
-                  onStart(setup);
+            {/* Slide-Up Character Loadout Drawer (Swipe-Down to Dismiss) */}
+            {lockedIn && (
+              <div
+                className="ui-drawer-sheet"
+                onTouchStart={(e) => {
+                  drawerTouchY.current = e.touches[0].clientY;
+                }}
+                onTouchEnd={(e) => {
+                  if (drawerTouchY.current === null) return;
+                  const dy = e.changedTouches[0].clientY - drawerTouchY.current;
+                  drawerTouchY.current = null;
+                  if (dy > 48) setLockedIn(false);
                 }}
               >
-                <span className="sv-launch-title">Begin Run</span>
-                <span className="sv-launch-sub">
-                  {save.record.runs > 0
-                    ? `Best: ${fmtTime(save.record.bestTime)} · ${save.record.wins}/${save.record.runs} Wins`
-                    : 'Act I · The Prison (10:00)'}
-                </span>
-              </button>
-            </div>
+                <UiWindow variant="default" corners="ornateGoldGem" className="ui-drawer-window">
+                  <div className="ui-drawer-handle" onClick={() => setLockedIn(false)} title="Swipe down to change hero">
+                    <span />
+                  </div>
 
-            {showGuide && (
-              <div className="sv-guide-modal" onClick={() => setShowGuide(false)}>
-                <div className="sv-guide-box" onClick={(e) => e.stopPropagation()}>
-                  <div className="sv-guide-title">How to Survive</div>
-                  <p>
-                    Drag anywhere (or WASD) to steer. Your drafted abilities auto-cast on cooldown. Collect Essence gems to level up, defeat Elites for Gear Chests, and vanquish the Warden at 10:00.
-                  </p>
-                  <button type="button" className="sv-btn sv-btn-primary" onClick={() => setShowGuide(false)}>
-                    Got It
-                  </button>
-                </div>
+                  {/* Class Nameplate + Compact Stats */}
+                  <UiPanel variant="nameplate" className="ui-drawer-nameplate">
+                    <div className="ui-drawer-np-row">
+                      <div>
+                        <div className="ui-drawer-cls-name" style={{ color: cls.color }}>{cls.name}</div>
+                        <div className="ui-drawer-cls-sub">{cls.title}</div>
+                      </div>
+                      <div className="ui-drawer-stats">
+                        <span><UiGlyph name="maxHp" size={12} /><b>{Math.round(effective.stats.maxHp)}</b></span>
+                        <span><UiGlyph name="defense" size={12} /><b>{Math.round(effective.stats.defense * 100)}%</b></span>
+                        <span><UiGlyph name="crit" size={12} /><b>{Math.round(effective.stats.crit * 100)}%</b></span>
+                        <span><UiGlyph name="haste" size={12} /><b>+{Math.round(effective.stats.haste * 100)}%</b></span>
+                      </div>
+                    </div>
+                  </UiPanel>
+
+                  {/* 6 Equipment Slots framed with item_rarity */}
+                  <div className="ui-drawer-gear-row">
+                    {GEAR_SLOTS.map((slot, i) => {
+                      const it = effective.items[i];
+                      return (
+                        <UiSlot
+                          key={slot}
+                          frame={{ type: 'rarity', rarity: it?.rarity ?? null }}
+                          size={44}
+                          title={it ? `${it.name} (${SLOT_LABELS[slot]})` : `Empty ${SLOT_LABELS[slot]}`}
+                          onClick={() => setTab('armory')}
+                        >
+                          {it ? (
+                            <GearIcon slot={slot} seedKey={it.name} size={28} />
+                          ) : (
+                            <span className="ui-slot-empty-lbl">{SLOT_LABELS[slot][0]}</span>
+                          )}
+                        </UiSlot>
+                      );
+                    })}
+                  </div>
+
+                  <UiDivider variant="ornateScroll" />
+
+                  {/* Spec Movement / Utility Ability */}
+                  <div className="sv-move-row">
+                    <div className={`sv-ability-icon${isMedallionIcon(activeMoveId) ? ' sv-medallion' : ''}`}>
+                      {moveIcon ? <img src={moveIcon} alt="" /> : <span>{move.name[0]}</span>}
+                    </div>
+                    <div className="sv-move-copy">
+                      <div className="sv-move-head">
+                        <b style={{ color: move.color }}>{move.name}</b>
+                        <span className="sv-move-meta">{moveInfo.kind} · {move.cooldown}s</span>
+                      </div>
+                      <div className="sv-move-desc">{moveInfo.desc}</div>
+                    </div>
+                  </div>
+
+                  {/* Specializations */}
+                  <div className="sv-spec-row">
+                    {cls.specs.map((sp) => {
+                      const ok = save.unlockedAbilities[setup.classId].includes(sp.startingAbilityId);
+                      const on = sp.id === setup.specId;
+                      return (
+                        <UiButton
+                          key={sp.id}
+                          variant={on ? 'gold' : 'dark'}
+                          className={`ui-spec-btn${on ? ' on' : ''}`}
+                          disabled={!ok}
+                          onClick={() => pickSpec(sp.id)}
+                        >
+                          <span className="sv-spec-name">{sp.name}</span>
+                          <span className="sv-spec-asc">{ok ? sp.ascendance.name : 'Sealed'}</span>
+                        </UiButton>
+                      );
+                    })}
+                  </div>
+
+                  {/* Starters */}
+                  <div className="ui-starter-row">
+                    {cls.starters.map((id) => {
+                      const a = ABILITIES[id];
+                      const unlocked = save.unlockedAbilities[setup.classId].includes(id);
+                      const on = unlocked && setup.starters.includes(id);
+                      const img = iconFor(id);
+                      return (
+                        <UiSlot
+                          key={id}
+                          frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
+                          size={48}
+                          badge={on ? 'check' : !unlocked ? 'lock' : null}
+                          disabled={!unlocked}
+                          title={unlocked ? `${a.name}: ${a.description}` : 'Sealed (Altar)'}
+                          onClick={() => {
+                            setInfoId(id);
+                            toggleStarter(id);
+                          }}
+                        >
+                          {img ? <img src={img} alt={a.name} /> : <span style={{ color: a.color }}>{a.glyph}</span>}
+                        </UiSlot>
+                      );
+                    })}
+                    <div className="ui-starter-summary">
+                      {(() => {
+                        const id = infoId && cls.starters.includes(infoId as never) ? infoId : setup.starters[setup.starters.length - 1];
+                        const a = id ? ABILITIES[id] : null;
+                        return a ? (
+                          <div><b style={{ color: a.color }}>{a.name}:</b> {a.description}</div>
+                        ) : null;
+                      })()}
+                      {syn && (
+                        <div className="ui-syn-line">
+                          Lv5 Synergy: <b style={{ color: syn.color }}>{syn.name}</b>
+                          {leftover ? ` · ${ABILITIES[leftover].name} in draft` : ''}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Seed + Reroll Token */}
+                  <div className="ui-seed-reroll-row">
+                    <UiInput
+                      wrapClassName="ui-seed-field"
+                      type="text"
+                      maxLength={16}
+                      placeholder="Seed (e.g. LEY-94K)"
+                      value={setup.seed ?? ''}
+                      onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+                    />
+                    <UiButton
+                      variant="dark"
+                      className="ui-reroll-buy"
+                      disabled={save.gold < SHOP.rerollTokenCost || save.rerollTokens >= SHOP.maxRerollTokens}
+                      onClick={onBuyToken}
+                    >
+                      <img src={CURRENCY_ICONS.rerollTokens.src} alt="" width={14} height={14} className="ui-px" />
+                      <span>
+                        {save.rerollTokens >= SHOP.maxRerollTokens
+                          ? `Max (${save.rerollTokens})`
+                          : `+1 (${SHOP.rerollTokenCost}g)`}
+                      </span>
+                    </UiButton>
+                  </div>
+                </UiWindow>
+
+                {/* Primary START Button */}
+                <UiButton
+                  variant="red"
+                  className="ui-start-btn"
+                  disabled={!ready}
+                  onClick={() => {
+                    saveSetup(setup);
+                    onStart(setup);
+                  }}
+                >
+                  <span className="ui-start-title">START</span>
+                  <span className="ui-start-sub">
+                    {save.record.runs > 0
+                      ? `Best: ${fmtTime(save.record.bestTime)} · ${save.record.wins}/${save.record.runs} Wins`
+                      : 'Act I · The Prison (10:00)'}
+                  </span>
+                </UiButton>
+
+                {/* 4 Sub-Screen Navigation Buttons */}
+                <nav className="ui-subnav-row" aria-label="Campfire Navigation">
+                  {SUB_NAV_ITEMS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="ui-subnav-btn"
+                      onClick={() => setTab(item.id)}
+                    >
+                      <img src={UI_PACK.frames.squareStates.blueGlow} alt="" aria-hidden="true" className="ui-subnav-frame" />
+                      <img src={item.icon} alt="" aria-hidden="true" className="ui-subnav-icon" />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </nav>
               </div>
+            )}
+
+            {/* Open Campfire Sub-Nav Footer when no hero is locked in */}
+            {!lockedIn && (
+              <nav className="ui-subnav-row ui-subnav-open" aria-label="Campfire Navigation">
+                {SUB_NAV_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="ui-subnav-btn"
+                    onClick={() => setTab(item.id)}
+                  >
+                    <img src={UI_PACK.frames.squareStates.blueGlow} alt="" aria-hidden="true" className="ui-subnav-frame" />
+                    <img src={item.icon} alt="" aria-hidden="true" className="ui-subnav-icon" />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </nav>
             )}
           </div>
         )}
@@ -453,32 +488,6 @@ export const CampfireHub: React.FC<HubProps> = ({
           </div>
         )}
       </main>
-
-      {/* Fixed Bottom 4-Tab Navigation */}
-      <nav className="sv-bottom-nav" aria-label="Campfire Navigation">
-        {(
-          [
-            { id: 'hero', label: 'Hero', icon: 'nav_character' },
-            { id: 'armory', label: 'Armory', icon: 'nav_inventory' },
-            { id: 'altar', label: 'Altar', icon: 'nav_powers' },
-            { id: 'talents', label: 'Talents', icon: 'nav_skilltree' },
-            { id: 'settings', label: 'Settings', icon: 'nav_settings' },
-          ] as const
-        ).map((item) => {
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              className={`sv-nav-btn${active ? ' on' : ''}`}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => setTab(item.id)}
-            >
-              <UiGlyph name={item.icon} size={22} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
     </div>
   );
 };

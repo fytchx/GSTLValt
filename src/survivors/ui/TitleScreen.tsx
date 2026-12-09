@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { SaveData } from '../engine/persistence';
 import { fmtTime } from './format';
-import { CurrencyIcon, OrnatePanel, UiGlyph } from './OrnateUI';
+import { UiButton, UiCard } from './UiPrimitives';
+import { CURRENCY_ICONS, UI_PACK } from './uiTheme';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -10,29 +11,76 @@ interface TitleScreenProps {
   onDev?: () => void;
 }
 
+const LEY_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  id: i,
+  left: `${(i * 19 + 7) % 92 + 4}%`,
+  delay: `${((i * 0.37) % 2.8).toFixed(2)}s`,
+  dur: `${(2.8 + (i % 5) * 0.55).toFixed(2)}s`,
+  size: `${3 + (i % 3) * 2}px`,
+}));
+
 export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSettings, onDev }) => {
+  const [exiting, setExiting] = useState(false);
+  const doneRef = useRef(false);
+
+  const triggerExit = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setExiting(true);
+    window.setTimeout(() => {
+      onEnter();
+    }, 520);
+  };
+
   useEffect(() => {
+    const linger = window.setTimeout(triggerExit, 2500);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        onEnter();
+        triggerExit();
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onEnter]);
+    return () => {
+      window.clearTimeout(linger);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   const hasHistory = save.record.runs > 0;
 
   return (
-    <div className="sv-screen sv-title-screen">
+    <div
+      className={`sv-screen sv-title-screen ui-title-fadein${exiting ? ' ui-title-fadeout' : ''}`}
+      onClick={triggerExit}
+    >
       <div className="sv-title-backdrop" aria-hidden="true" />
 
-      <header className="sv-title-topbar">
-        <button className="sv-icon-btn" onClick={onSettings} aria-label="Settings">
-          <UiGlyph name="nav_settings" size={18} />
+      {/* Subtle floating blue Ley-particles */}
+      <div className="ui-ley-particles" aria-hidden="true">
+        {LEY_PARTICLES.map((p) => (
+          <span
+            key={p.id}
+            className="ui-ley-dot"
+            style={{
+              left: p.left,
+              width: p.size,
+              height: p.size,
+              animationDelay: p.delay,
+              animationDuration: p.dur,
+            }}
+          />
+        ))}
+      </div>
+
+      <header
+        className="sv-title-topbar"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <UiButton variant="dark" onClick={onSettings} aria-label="Settings" className="ui-title-topbtn">
+          <img src={UI_PACK.icons.nav.settings} alt="" width={18} height={18} className="ui-px" />
           <span>Settings</span>
-        </button>
+        </UiButton>
         {onDev && (
           <button className="sv-dev-chip" onClick={onDev} aria-label="Developer Menu">
             DEV
@@ -40,12 +88,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
         )}
       </header>
 
-      <main className="sv-title-stage sv-enter-anim">
-        {/* the key art carries the logo; keep the name for screen readers */}
+      <main className="sv-title-stage">
         <h1 className="sv-visually-hidden">Dreadspire: The Prison of the Ley-Vaults</h1>
         <div className="sv-title-spacer" aria-hidden="true" />
 
-        <OrnatePanel className="sv-title-record" simpleCorners>
+        <UiCard variant="ornate" className="sv-title-record">
           {hasHistory ? (
             <div className="sv-record-grid">
               <div className="sv-record-cell">
@@ -68,26 +115,26 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
           )}
           {(save.gold > 0 || save.talentEssence > 0 || save.scrap > 0) && (
             <div className="sv-title-wallet">
-              <span className="sv-wallet-item sv-cur-gold">
-                <CurrencyIcon kind="gold" size={14} /> {save.gold.toLocaleString()}
+              <span className="ui-currency-pill">
+                <img src={CURRENCY_ICONS.gold.src} alt="Gold" />
+                <span>{save.gold.toLocaleString()}</span>
               </span>
-              <span className="sv-wallet-sep" aria-hidden="true">·</span>
-              <span className="sv-wallet-item sv-cur-te">
-                <CurrencyIcon kind="talentEssence" size={14} /> {save.talentEssence}
+              <span className="ui-currency-pill">
+                <img src={CURRENCY_ICONS.talentEssence.src} alt="Talent Essence" />
+                <span>{save.talentEssence}</span>
               </span>
-              <span className="sv-wallet-sep" aria-hidden="true">·</span>
-              <span className="sv-wallet-item sv-cur-scrap">
-                <CurrencyIcon kind="scrap" size={14} /> {save.scrap.toLocaleString()}
+              <span className="ui-currency-pill">
+                <img src={CURRENCY_ICONS.scrap.src} alt="Scrap" />
+                <span>{save.scrap.toLocaleString()}</span>
               </span>
             </div>
           )}
-        </OrnatePanel>
+        </UiCard>
 
         <div className="sv-title-actions">
-          <div className="sv-title-portal" aria-hidden="true" />
-          <button className="sv-btn sv-btn-primary sv-btn-hero-cta" onClick={onEnter}>
-            Enter Campfire
-          </button>
+          <UiButton variant="gold" onClick={triggerExit} className="ui-title-cta">
+            Tap Anywhere to Enter Campfire
+          </UiButton>
           <span className="sv-title-keyhint">Auto-cast survival · Drag or WASD to move</span>
         </div>
       </main>
