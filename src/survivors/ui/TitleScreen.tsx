@@ -1,8 +1,7 @@
 import React, { useEffect } from 'react';
-import { CLASSES } from '../data/index';
 import type { SaveData } from '../engine/persistence';
 import { fmtTime } from './format';
-import { CurrencyIcon, OrnateDivider, OrnatePanel, SpritePreview, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, OrnatePanel, UiGlyph } from './OrnateUI';
 
 interface TitleScreenProps {
   save: SaveData;
@@ -42,33 +41,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
       </header>
 
       <main className="sv-title-stage sv-enter-anim">
-        <div className="sv-title-crest">
-          <span className="sv-kicker">Act I · Survivors Roguelite</span>
-          <h1 className="sv-title-logo">Dreadspire</h1>
-          <p className="sv-title-sub">The Prison of the Ley-Vaults</p>
-          <OrnateDivider />
-        </div>
-
-        <div className="sv-campfire-scene" aria-label="Campfire Heroes">
-          <div className="sv-campfire-hero">
-            <SpritePreview sheet="warrior" size={92} glowColor={CLASSES.warrior.color} />
-            <span className="sv-campfire-label" style={{ color: CLASSES.warrior.color }}>
-              {CLASSES.warrior.name}
-            </span>
-          </div>
-
-          <div className="sv-campfire-center" aria-hidden="true">
-            <div className="sv-fire sv-fire-lg" />
-            <div className="sv-embers" />
-          </div>
-
-          <div className="sv-campfire-hero">
-            <SpritePreview sheet="mage" size={92} flip glowColor={CLASSES.mage.color} />
-            <span className="sv-campfire-label" style={{ color: CLASSES.mage.color }}>
-              {CLASSES.mage.name}
-            </span>
-          </div>
-        </div>
+        {/* the key art carries the logo; keep the name for screen readers */}
+        <h1 className="sv-visually-hidden">Dreadspire: The Prison of the Ley-Vaults</h1>
+        <div className="sv-title-spacer" aria-hidden="true" />
 
         <OrnatePanel className="sv-title-record" simpleCorners>
           {hasHistory ? (
@@ -109,6 +84,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
         </OrnatePanel>
 
         <div className="sv-title-actions">
+          <div className="sv-title-portal" aria-hidden="true" />
           <button className="sv-btn sv-btn-primary sv-btn-hero-cta" onClick={onEnter}>
             Enter Campfire
           </button>

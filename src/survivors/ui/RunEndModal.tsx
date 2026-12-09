@@ -3,6 +3,7 @@ import type { RunSummary } from '../engine/sim';
 import type { RunRewards } from '../engine/lootAndCraft';
 import { GEAR_STATS, RARITY, SLOT_NAMES } from '../data/index';
 import { fmtTime } from './format';
+import WORDMARK from './kit/menu_wordmark.png';
 import { CurrencyIcon, GearIcon, HeaderPlaque, OrnateDivider, OrnatePanel, UiGlyph } from './OrnateUI';
 
 interface Props {
@@ -18,6 +19,7 @@ interface Props {
 export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, onRestart, onCampfire }) => (
   <div className="sv-modal">
     <OrnatePanel className="sv-modal-box sv-enter-anim" accentColor={won ? '#ffd147' : '#cf3f34'}>
+      {won && <img className="sv-wordmark" src={WORDMARK} alt="Dreadspire" draggable={false} />}
       <HeaderPlaque>
         <h2 className={`sv-plaque-h2 ${won ? 'sv-win' : 'sv-lose'}`}>
           {won ? 'The Warden Falls' : 'You Have Fallen'}

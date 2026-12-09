@@ -191,8 +191,12 @@ The legacy ARPG code was deleted; see tag `arpg-final` if you ever need it.
 - Drawn before nameplates / health bars / damage numbers so those stay readable. Off on Quality = Low; Effects = Reduced keeps a lighter darkness and drops particles.
 - Tuning: darkness strength in `darkSprite(0.8)`, clear radius in its colour stops, brazier glow radius 120.
 
+### Main menu (DONE, 2026-12-08)
+- `scripts/art/cut_menu.py`: `art/menu/` key art -> `ui/kit/menu_keyart.jpg` (title background), portal -> `menu_portal.jpg` (screen-blended pulsing ring behind Enter Campfire), wordmark (lime keyed + despilled) -> `menu_wordmark.png` (Run End victory). The emblem sheet isn't used: the key art already carries it.
+- TitleScreen: logo text and campfire sprites removed (the key art is the scene); record panel + Enter button sit in the lower half.
+
 ## NEXT (in order)
-0. Death frames on kill, weapon overlay sprites (warrior weapons sheet), main menu (key art, emblem, portal), UI style lock with the new UI kit, spell/stat icons.
+0. Main menu DONE. Death frames on kill, weapon overlay sprites (warrior weapons sheet), merge the older survivors.css passes into kit.css (style lock cleanup), then the Paladin class.
 1. Playtest on the phone: outlines, new pacing, audio on ability spam. Tune numbers in `data/`.
 2. Merge the three UI passes in `survivors.css` into one set of rules per selector and drop the `!important`s (needs visual checks on device).
 3. Split `engine/sim.ts` (2,100+ lines): move random events (Mimic, Trader), elite kits and Warden patterns into `engine/events.ts`, `engine/elites.ts`, `engine/warden.ts`. Pure move, tests must stay green.
