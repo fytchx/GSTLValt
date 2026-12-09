@@ -162,7 +162,7 @@ def cut_frames(rel):
                 bx0 = objs[big][1].start
                 for i, o in enumerate(objs):
                     cc = (o[1].start + o[1].stop) / 2
-                    if i != big and side == 'left' and o[1].stop <= bx0 + 2 and cc < bc:
+                    if i != big and side == 'left' and cc < bx0 + (bc - bx0) * 0.6:
                         keep = [q for q in keep if q != i + 1]
             al &= np.isin(lab, keep)
         c[~al] = 0
