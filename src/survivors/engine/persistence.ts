@@ -12,6 +12,13 @@ import type { Equipped } from './statCalc';
 export const SAVE_KEY = 'dreadspire.survivors.save';
 export const SAVE_VERSION = 1;
 
+export interface SoulEchoSnapshot {
+  classId: ClassId;
+  level: number;
+  damageMul: number;
+  label: string;
+}
+
 export interface SaveMilestones {
   kragSlain: boolean;
   vexSlain: boolean;
@@ -38,6 +45,7 @@ export interface SaveData {
   unlockedShared: string[];
   awakenedSeals: string[];
   milestones: SaveMilestones;
+  lastEcho?: SoulEchoSnapshot;
 }
 
 function emptyEquipped(): Equipped {
@@ -80,6 +88,7 @@ export function migrate(raw: unknown): SaveData {
     inventory: Array.isArray(r.inventory) ? r.inventory.filter((i) => i && typeof i.id === 'string' && Array.isArray(i.stats)) : [],
     nextItemId: num(r.nextItemId, 1),
     record: { ...base.record, ...(r.record ?? {}) },
+    lastEcho: r.lastEcho && typeof r.lastEcho.label === 'string' ? r.lastEcho : undefined,
   };
   const ids = new Set(s.inventory.map((i) => i.id));
   for (const c of Object.keys(base.equipped) as ClassId[]) {

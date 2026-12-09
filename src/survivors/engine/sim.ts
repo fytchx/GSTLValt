@@ -14,6 +14,10 @@ import {
   AFFIXES,
   BALANCE_CONFIG,
   ELITE_RULES,
+  FLOOR_MUTATOR_LIST,
+  LANDMARK_KINDS,
+  LANDMARKS,
+  RELIQUARY_CHOICES,
   ELITE_KITS,
   WARDEN_PATTERNS,
   MIMIC_ELITE,
@@ -47,12 +51,16 @@ import {
   type SpecDefinition,
   type DamageTag,
   type EnemyKind,
+  type FloorMutatorDef,
+  type LandmarkKind,
   type MovementDef,
+  type ReliquaryChoiceDef,
   VFX_THROTTLE,
 } from '../data/index';
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
+import type { SoulEchoSnapshot } from './persistence';
 
 export const STEP = 1 / 60;
 
@@ -99,6 +107,8 @@ export interface Enemy {
   aiY: number;
   /** Named Champion (see data/acts.ts). */
   elite: boolean;
+  /** Chunk 3: asynchronous Soul-Echo ghost encounter. */
+  isEcho: boolean;
   eliteId: string;
   affix: AffixId | '';
   dmgMul: number;
@@ -122,6 +132,14 @@ export interface Crate {
   x: number;
   y: number;
   alive: boolean;
+}
+
+/** Interactive arena landmark (Chunk 3). */
+export interface Landmark {
+  kind: LandmarkKind;
+  x: number;
+  y: number;
+  used: boolean;
 }
 
 /** Power-up lying on the floor until grabbed. */
@@ -171,7 +189,7 @@ function newEnemy(): Enemy {
     bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
     kitCd: 0.5, kitTele: 0.5, kitMode: 0, kitX: 0.5, kitY: 0.5,
     aiCd: 0.5, aiTele: 0.5, aiTime: 0.5, aiX: 0.5, aiY: 0.5,
-    elite: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
+    elite: false, isEcho: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
   };
 }
 
@@ -299,7 +317,7 @@ export interface RunSummary {
   level: number;
 }
 
-export type RunState = 'playing' | 'levelup' | 'trader' | 'dead' | 'won';
+export type RunState = 'playing' | 'levelup' | 'trader' | 'reliquary' | 'dead' | 'won';
 
 export interface SimInput {
   mx: number;
@@ -327,6 +345,8 @@ export interface SimOptions {
   tagBias?: DamageTag[];
   /** Chosen specialization id (`spec_*`); none = base class. */
   specId?: string;
+  /** Optional snapshot from the player's previous run for Soul-Echo encounters. */
+  lastEcho?: SoulEchoSnapshot;
 }
 
 
@@ -481,6 +501,11 @@ export class SurvivorsSim {
   elitesKilled = 0;
   chests: Chest[] = [];
   crates: Crate[] = [];
+  landmarks: Landmark[] = [];
+  reliquaryChoices: ReliquaryChoiceDef[] = [];
+  readonly mutator: FloorMutatorDef | null;
+  readonly echoConfig: SoulEchoSnapshot | null;
+  private echoSpawned = false;
   powerUps: PowerUp[] = [];
   private crateTimer = CRATE_RULES.first;
   /** Seconds of Fervor left (power-up). */
@@ -514,10 +539,20 @@ export class SurvivorsSim {
     this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
     this.move = MOVEMENT[this.spec?.dashId ?? this.cls.dash.id];
     this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
+    this.mutator = opts.seed !== undefined
+      ? FLOOR_MUTATOR_LIST[Math.floor(this.rng.eventRng() * FLOOR_MUTATOR_LIST.length)]
+      : null;
+    this.echoConfig = opts.lastEcho ?? null;
     const scalar = BALANCE_CONFIG.classScalars[this.cls.id];
-    this.maxHp = this.base.maxHp * scalar.hpMul;
+    this.maxHp = this.base.maxHp * scalar.hpMul * (this.mutator?.maxHpMul ?? 1);
     this.hp = this.maxHp;
-    this.damageMul = scalar.damageMul;
+    this.damageMul = scalar.damageMul + (this.mutator?.damageBonus ?? 0);
+    this.hasteBonus += this.mutator?.hasteBonus ?? 0;
+    this.critBonus += this.mutator?.critBonus ?? 0;
+    this.spawnInitialLandmarks();
+    if (this.mutator) {
+      this.banners.push({ text: this.mutator.name.toUpperCase(), sub: this.mutator.desc, color: this.mutator.color });
+    }
     this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
     this.enhancers = new Set(opts.enhancers ?? []);
     this.act = ACTS[opts.actId ?? 'prison'];
@@ -988,7 +1023,7 @@ export class SurvivorsSim {
     const e = this.enemyPool.pop() ?? newEnemy();
     const scale = def.boss ? 1 : 1 + RUN.hpScalePerMinute * (this.time / 60);
     e.id = this.nextId++; e.kind = kind; e.boss = !!def.boss; e.x = x; e.y = y; e.kx = 0; e.ky = 0;
-    e.maxHp = def.hp * scale; e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed;
+    e.maxHp = def.hp * scale; e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed * (this.mutator?.enemySpeedMul ?? 1);
     e.contactCd = 0; e.shotCd = (def.shotCooldown ?? 0) * (0.5 + this.rand());
     e.chill = 0; e.freeze = 0; e.stun = 0; e.armorBreak = 0;
     e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.dotTick = 0.5;
@@ -996,7 +1031,7 @@ export class SurvivorsSim {
     e.kitCd = 2.2; e.kitTele = 0; e.kitMode = 0; e.kitX = 0; e.kitY = 0;
     e.aiCd = kind === 'stalker' ? 1.2 + this.rng.spawnRng() * 0.8 : 0;
     e.aiTele = 0; e.aiTime = 0; e.aiX = 0; e.aiY = 0;
-    e.elite = false; e.eliteId = ''; e.affix = ''; e.dmgMul = 1;
+    e.elite = false; e.isEcho = false; e.eliteId = ''; e.affix = ''; e.dmgMul = this.mutator?.enemyDmgMul ?? 1;
     e.stunMul = def.boss ? 0.3 : 1; e.slowMul = def.boss ? 0.5 : 1; e.kbMul = def.boss ? 0 : 1; e.alive = true;
     this.enemies.push(e);
     return e;
@@ -1173,13 +1208,26 @@ export class SurvivorsSim {
       this.stats.time = this.time;
       return;
     }
+    if (e.isEcho) {
+      this.dropGem(e.x, e.y, 40);
+      this.chestsFound++;
+      this.talentFound += 2;
+      this.goldFound += Math.round(30 * (this.mutator?.goldMul ?? 1));
+      this.sfxQueue.push('chest');
+      this.pushFx('nova', e.x, e.y, 0, 0, 75, '#5ee6ff', 0.4);
+      this.banners.push({ text: 'SOUL-ECHO VANQUISHED', sub: '+1 Gear Chest · +2 TE · +30 Gold', color: '#5ee6ff' });
+      return;
+    }
     if (e.elite) {
       this.killElite(e);
       return;
     }
     this.dropGem(e.x, e.y, ENEMIES[e.kind].xp);
     const gc = BALANCE_CONFIG.dropWeights.goldChance[e.kind] ?? 0;
-    if (this.rng.lootRng() < gc) this.goldFound += 1 + (e.kind === 'hexer' ? 1 : 0);
+    if (this.rng.lootRng() < gc) {
+      const baseGold = 1 + (e.kind === 'hexer' ? 1 : 0);
+      this.goldFound += Math.max(1, Math.round(baseGold * (this.mutator?.goldMul ?? 1)));
+    }
     // Cinderheart: queue (never recurse into queries mid-iteration)
     if (e.burn > 0 && this.enhancers.has('cinderheart') && this.blasts.length < 30) this.blasts.push(e.x, e.y, e.maxHp * 0.35);
   }
@@ -1196,7 +1244,7 @@ export class SurvivorsSim {
       return;
     }
     if (this.enrageTime > 0) dmg *= 1.25;
-    this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + this.burstStat('defense')));
+    this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + (this.mutator?.defenseBonus ?? 0) + this.burstStat('defense')));
     this.hurtFlash = 0.18;
     this.sfxQueue.push('hurt');
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
@@ -1945,7 +1993,8 @@ export class SurvivorsSim {
         } else {
           this.chestsFound++;
           this.sfxQueue.push('chest');
-          this.banners.push({ text: 'GEAR CHEST', sub: 'Opens when the run ends', color: '#e0a040' });
+          this.reliquaryChoices = RELIQUARY_CHOICES.slice();
+          this.state = 'reliquary';
         }
         continue;
       }
@@ -2014,6 +2063,133 @@ export class SurvivorsSim {
       this.pendingLevels++;
     }
     return true;
+  }
+
+  /** Choose 1 of 3 tactical rewards from a Mini-Boss Reliquary Chest. */
+  chooseReliquary(index: number): boolean {
+    if (this.state !== 'reliquary') return false;
+    const c = this.reliquaryChoices[index];
+    if (!c) return false;
+    this.reliquaryChoices = [];
+    this.sfxQueue.push('power');
+    if (c.id === 'empowerment') {
+      this.damageMul += 0.12;
+      this.hasteBonus += 0.08;
+      this.banners.push({ text: 'EMPOWERMENT', sub: '+12% Damage · +8% Haste', color: c.color });
+    } else if (c.id === 'awakening') {
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.35);
+      this.state = 'playing';
+      this.grantLevel();
+      return true;
+    } else if (c.id === 'spoils') {
+      this.chestsFound++;
+      this.goldFound += 25;
+      this.rerolls++;
+      this.banners.push({ text: 'SPOILS', sub: '+1 Gear Chest · +25 Gold · +1 Reroll', color: c.color });
+    }
+    if (this.pendingLevels > 0) {
+      this.state = 'levelup';
+      this.choices = this.buildChoices();
+    } else {
+      this.state = 'playing';
+    }
+    return true;
+  }
+
+  private spawnInitialLandmarks(): void {
+    const count = 2 + Math.floor(this.rng.eventRng() * 2);
+    const pool = LANDMARK_KINDS.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng.eventRng() * (i + 1));
+      const t = pool[i];
+      pool[i] = pool[j];
+      pool[j] = t;
+    }
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + this.rng.eventRng() * 0.9;
+      const dist = 240 + this.rng.eventRng() * 160;
+      this.landmarks.push({
+        kind: pool[i % pool.length],
+        x: this.px + Math.cos(ang) * dist,
+        y: this.py + Math.sin(ang) * dist,
+        used: false,
+      });
+    }
+  }
+
+  private stepLandmarks(): void {
+    const r2 = 28 * 28;
+    for (const lm of this.landmarks) {
+      if (lm.used) continue;
+      const dx = this.px - lm.x;
+      const dy = this.py - lm.y;
+      if (dx * dx + dy * dy <= r2) {
+        lm.used = true;
+        const def = LANDMARKS[lm.kind];
+        this.sfxQueue.push('power');
+        this.pushFx('nova', lm.x, lm.y, 0, 0, 68, def.color, 0.45);
+        if (lm.kind === 'bloodShrine') {
+          this.hp = Math.max(1, this.hp * 0.75);
+          this.damageMul += 0.2;
+          this.critBonus += 0.1;
+          this.banners.push({ text: 'BLOOD SHRINE', sub: '-25% HP · +20% Damage · +10% Crit', color: def.color });
+        } else if (lm.kind === 'cursedAnvil') {
+          const upgradable = this.abilities.filter((a) => a.level < MAX_ABILITY_LEVEL);
+          if (upgradable.length > 0) {
+            const pick = upgradable[Math.floor(this.rng.eventRng() * upgradable.length)];
+            pick.level++;
+            this.recompute(pick);
+            this.checkSynergies();
+            this.banners.push({ text: 'CURSED ANVIL', sub: `${pick.def.name} Lv ${pick.level} · Stalker Ambush!`, color: def.color });
+          } else {
+            this.attackSpeedBonus += 0.15;
+            this.banners.push({ text: 'CURSED ANVIL', sub: '+15% Attack Speed · Stalker Ambush!', color: def.color });
+          }
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2 + 0.4;
+            this.spawnEnemy('stalker', this.px + Math.cos(a) * 210, this.py + Math.sin(a) * 210);
+          }
+        } else if (lm.kind === 'shatteredReliquary') {
+          this.chestsFound++;
+          this.rerolls++;
+          this.goldFound += 20;
+          this.banners.push({ text: 'SHATTERED RELIQUARY', sub: '+1 Gear Chest · +1 Reroll · +20 Gold', color: def.color });
+        }
+      }
+    }
+  }
+
+  /** Spawn an asynchronous Soul-Echo ghost encounter past minute 3. */
+  spawnSoulEcho(): Enemy {
+    this.echoSpawned = true;
+    if (this.enemies.length >= RUN.maxEnemies) {
+      const idx = this.enemies.findIndex((x) => !x.boss && !x.elite && !x.isEcho);
+      if (idx >= 0) {
+        const rem = this.enemies[idx];
+        rem.alive = false;
+        this.enemies.splice(idx, 1);
+        this.enemyPool.push(rem);
+      }
+    }
+    const ang = this.rng.spawnRng() * Math.PI * 2;
+    const dist = 260;
+    const e = this.spawnEnemy('stalker', this.px + Math.cos(ang) * dist, this.py + Math.sin(ang) * dist);
+    e.isEcho = true;
+    e.radius = 16;
+    e.maxHp = 380 + this.time * 1.5;
+    e.hp = e.maxHp;
+    e.speed = 102;
+    e.dmgMul = this.echoConfig?.damageMul ?? 1.2;
+    e.stunMul = 0.4;
+    e.slowMul = 0.5;
+    e.kbMul = 0.25;
+    this.sfxQueue.push('boss');
+    this.banners.push({
+      text: 'SOUL-ECHO',
+      sub: this.echoConfig?.label ?? 'Fallen Vanguard',
+      color: '#5ee6ff',
+    });
+    return e;
   }
 
   /** Leave the Dark Trader and resume (or open pending level-up draft). */
@@ -2236,8 +2412,12 @@ export class SurvivorsSim {
     this.stepZones(dt);
     this.stepGems(dt);
     this.stepChests();
+    this.stepLandmarks();
     this.stepCrates(dt);
     this.stepTrader();
+    if (!this.echoSpawned && !this.wardenSpawned && this.time >= 180) {
+      this.spawnSoulEcho();
+    }
     this.flushBlasts();
 
     for (const f of this.fx) if (f.alive && (f.life -= dt) <= 0) f.alive = false;

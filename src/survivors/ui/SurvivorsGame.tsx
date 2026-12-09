@@ -29,6 +29,7 @@ export function buildRunSetup(save: SaveData, pick: RunPick): RunSetup {
     rerollTokens: save.rerollTokens,
     unlockedAbilities: [...save.unlockedAbilities[pick.classId], ...save.unlockedShared],
     weaponName: items.find((i) => i?.slot === 'weapon')?.name,
+    lastEcho: save.lastEcho,
   };
 }
 
@@ -102,6 +103,12 @@ export const SurvivorsGame: React.FC = () => {
         s.record.runs++;
         if (sim.state === 'won') s.record.wins++;
         s.record.bestTime = Math.max(s.record.bestTime, sim.stats.time);
+        s.lastEcho = {
+          classId: sim.cls.id,
+          level: sim.level,
+          damageMul: Number(Math.max(1, sim.damageMul).toFixed(2)),
+          label: `${sim.cls.name} Echo (Lv ${sim.level})`,
+        };
         // Chunk 8: hidden class mastery XP + milestone secrets + Blood Altar check
         s.classXp[sim.cls.id] += Math.round(sim.stats.time * 0.8 + sim.stats.kills * 0.5 + (sim.state === 'won' ? 120 : 0));
         s.milestones.maxRunLevel = Math.max(s.milestones.maxRunLevel, sim.level);

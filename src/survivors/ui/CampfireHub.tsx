@@ -10,7 +10,7 @@ import {
   synergyForPair,
   type ClassId,
 } from '../data/index';
-import { equippedItems, type SaveData } from '../engine/persistence';
+import { equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
 import { activeEnhancers, computeRunStats, gearBonus, talentBonus, type StatBonus } from '../engine/statCalc';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
 import { fmtTime } from './format';
@@ -39,6 +39,8 @@ export interface RunSetup extends RunPick {
   unlockedAbilities?: string[];
   /** Equipped weapon's name: picks the weapon sprite drawn in the hero's hand. */
   weaponName?: string;
+  /** Optional snapshot from the last run for Soul-Echo encounters. */
+  lastEcho?: SoulEchoSnapshot;
 }
 
 export type HubTab = 'hero' | 'armory' | 'altar' | 'talents' | 'settings';

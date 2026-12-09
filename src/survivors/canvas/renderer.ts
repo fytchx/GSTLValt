@@ -3,7 +3,7 @@
 // No shadowBlur, no per-frame gradients, no per-frame allocations beyond a
 // few numbers.
 
-import { ENEMIES, RUN, type ClassId, type EnemyKind } from '../data/index';
+import { ENEMIES, LANDMARKS, RUN, type ClassId, type EnemyKind } from '../data/index';
 import { iconFor } from '../ui/icons';
 import { POWER_UPS } from '../data/crates';
 import { Lighting } from './lighting';
@@ -557,6 +557,34 @@ export class SurvivorsRenderer {
       ctx.drawImage(spr, g.x - spr.width / 2, g.y - spr.height / 2);
     }
 
+    // Interactive Arena Landmarks (Chunk 3)
+    for (const lm of sim.landmarks) {
+      if (lm.used) continue;
+      if (lm.x < left || lm.x > right || lm.y < top || lm.y > bottom) continue;
+      const def = LANDMARKS[lm.kind];
+      const pulse = 1 + 0.08 * Math.sin(sim.time * 4.5 + lm.x);
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = def.color;
+      ctx.beginPath();
+      ctx.ellipse(lm.x, lm.y + 8, 24 * pulse, 10 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#181a24';
+      ctx.fillRect(lm.x - 9, lm.y - 14, 18, 22);
+      ctx.strokeRect(lm.x - 9, lm.y - 14, 18, 22);
+      ctx.fillStyle = def.color;
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(def.glyph, lm.x, lm.y + 1);
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(def.name, lm.x, lm.y - 20);
+      ctx.restore();
+    }
+
     // Gear Chests (atlas pickup sprite, gentle bob + glow)
     if (sim.chests.length) {
       const fr = art ? this.atlas.frames('pickups', 'chest') : null;
@@ -1012,9 +1040,11 @@ export class SurvivorsRenderer {
       ctx.stroke();
       ctx.restore();
     };
+    for (const lm of sim.landmarks) if (!lm.used) drawPointer(lm.x, lm.y, LANDMARKS[lm.kind].color);
     for (const c of sim.chests) drawPointer(c.x, c.y, c.mimic ? '#d48cff' : '#e0a040');
     if (sim.trader && sim.trader.alive) drawPointer(sim.trader.x, sim.trader.y, '#9c7bff');
     for (const e of sim.elitesAlive) if (e.alive) drawPointer(e.x, e.y, sim.eliteDef(e)?.color ?? '#e0a040');
+    for (const e of sim.enemies) if (e.alive && e.isEcho) drawPointer(e.x, e.y, '#5ee6ff');
     if (sim.warden && sim.warden.alive) drawPointer(sim.warden.x, sim.warden.y, '#eb5757');
 
     ctx.globalAlpha = 1;
@@ -1117,7 +1147,19 @@ export class SurvivorsRenderer {
     } else if (!still) {
       fr = walk[((sim.time * (sheet === 'stalker' ? 10 : 6) + e.id * 0.37) | 0) % walk.length];
     }
-    a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, false, sheet);
+    if (e.isEcho) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#5ee6ff';
+      ctx.beginPath();
+      ctx.ellipse(e.x, foot - 4, e.radius * 1.4, e.radius * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.78;
+      a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, false, sheet);
+      ctx.restore();
+    } else {
+      a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, false, sheet);
+    }
     if (e.flash > 0) {
       ctx.globalAlpha = 0.5;
       a.draw(ctx, fr, e.x, foot, h, sim.px < e.x, true, sheet);

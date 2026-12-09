@@ -15,6 +15,7 @@ function steps(sim: SurvivorsSim, secs: number) {
   for (let i = 0; i < n; i++) {
     sim.step();
     if (sim.state === 'levelup') sim.choose(0);
+    if (sim.state === 'reliquary') sim.chooseReliquary(0);
   }
 }
 /** Put a few thralls right next to the player. */
@@ -425,4 +426,50 @@ runTest('chunk2: seeded formation wave fires at 75s', () => {
   sim.devJumpTo(74.9);
   steps(sim, 0.25);
   assert.ok(sim.lastFormationKind === 'breachRing' || sim.lastFormationKind === 'stalkerPhalanx', 'formation spawned at 75s');
+});
+
+runTest('chunk3: seeded floor mutator and 2-3 arena landmarks spawn at run start', () => {
+  const a = new SurvivorsSim({ classId: 'warrior', seed: 'MUT-300' });
+  const b = new SurvivorsSim({ classId: 'warrior', seed: 'MUT-300' });
+  assert.ok(a.mutator && b.mutator && a.mutator.id === b.mutator.id);
+  assert.ok(a.landmarks.length >= 2 && a.landmarks.length <= 3);
+  assert.deepEqual(a.landmarks, b.landmarks);
+
+  // Walking onto a landmark marks it used and applies its effect
+  const lm = a.landmarks[0];
+  a.px = lm.x;
+  a.py = lm.y;
+  a.step(1 / 60);
+  assert.equal(lm.used, true);
+});
+
+runTest('chunk3: reliquary chest opens 3 tactical choices and applies selection', () => {
+  const sim = new SurvivorsSim({ classId: 'paladin', seed: 'REL-123' });
+  sim.dropChest(sim.px, sim.py, false);
+  sim.step(1 / 60);
+  assert.equal(sim.chestsFound, 1);
+  assert.equal(sim.state, 'reliquary');
+  assert.equal(sim.reliquaryChoices.length, 3);
+  const prevGold = sim.goldFound;
+  assert.equal(sim.chooseReliquary(2), true); // Spoils: +1 Chest, +25 Gold, +1 Reroll
+  assert.equal(sim.chestsFound, 2);
+  assert.equal(sim.goldFound, prevGold + 25);
+  assert.equal(sim.state, 'playing');
+});
+
+runTest('chunk3: soul-echo spawns past minute 3 and drops rewards on kill', () => {
+  const sim = new SurvivorsSim({
+    classId: 'mage',
+    seed: 'ECH-180',
+    lastEcho: { classId: 'warrior', level: 12, damageMul: 1.4, label: 'Warrior Echo (Lv 12)' },
+  });
+  sim.devGod = true;
+  sim.devJumpTo(179.95);
+  steps(sim, 0.2);
+  const echo = sim.enemies.find((e) => e.alive && e.isEcho);
+  assert.ok(echo, 'Soul-Echo spawned past 180s');
+  const prevChests = sim.chestsFound;
+  echo!.hp = 1;
+  sim.hurtEnemy(echo!, 50, false, false, false);
+  assert.equal(sim.chestsFound, prevChests + 1);
 });

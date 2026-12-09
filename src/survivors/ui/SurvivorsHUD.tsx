@@ -6,9 +6,11 @@ import { playSfx, unlockAudio } from '../audio/sfx';
 import React, { useEffect, useRef, useState } from 'react';
 import { ABILITIES, ELITE_RULES, MAX_ABILITY_LEVEL, SYNERGIES } from '../data/index';
 import { STEP, SurvivorsSim, type Choice, type SimBanner, type TraderOffer } from '../engine/sim';
+import { randomSeedCode } from '../engine/rng';
 import { SurvivorsRenderer } from '../canvas/renderer';
 import { LevelUpModal } from './LevelUpModal';
 import { TraderModal } from './TraderModal';
+import { ReliquaryModal } from './ReliquaryModal';
 import { RunEndModal } from './RunEndModal';
 import type { RunSetup } from './CampfireHub';
 import type { RunRewards } from '../engine/lootAndCraft';
@@ -47,7 +49,8 @@ export const SurvivorsHUD: React.FC<{
       classId: setup.classId,
       starters: setup.starters,
       specId: setup.specId,
-      seed: setup.seed?.trim() || undefined,
+      seed: setup.seed?.trim() || randomSeedCode(),
+      lastEcho: setup.lastEcho,
       bonuses: setup.bonuses,
       enhancers: setup.enhancers,
       rerollTokens: setup.rerollTokens,
@@ -555,6 +558,18 @@ export const SurvivorsHUD: React.FC<{
         </div>
       )}
 
+      {runState === 'reliquary' && (
+        <ReliquaryModal
+          choices={sim.reliquaryChoices}
+          onPick={(i) => {
+            if (sim.chooseReliquary(i)) {
+              setRunState(sim.state);
+              setChoices(sim.state === 'levelup' ? sim.choices.slice() : []);
+            }
+          }}
+        />
+      )}
+
       {runState === 'trader' && (
         <TraderModal
           gold={sim.goldFound}
@@ -622,6 +637,7 @@ export const SurvivorsHUD: React.FC<{
               <div><span>Damage</span><b>{Math.round(sim.damageMul * sim.base.damageMul * 100)}%</b></div>
               <div><span>Speed</span><b>{Math.round(sim.base.speed * sim.speedMul)}</b></div>
               <div><span>Seed</span><b>{sim.seedCode}</b></div>
+              {sim.mutator && <div><span>Mutator</span><b>{sim.mutator.name}</b></div>}
             </div>
 
             <div className="sv-build">

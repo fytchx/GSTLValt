@@ -15,6 +15,7 @@ export function fingerprint(classId: string, seed: number) {
   for (let i = 0; i < n; i++) {
     sim.step();
     if (sim.state === 'levelup') sim.choose(0);
+    if (sim.state === 'reliquary') sim.chooseReliquary(0);
     if (sim.state === 'dead' || sim.state === 'won') break;
   }
   return {

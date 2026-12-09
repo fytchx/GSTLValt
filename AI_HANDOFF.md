@@ -15,6 +15,14 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 
 > Read docs/GUARDRAILS.md before changing anything.
 
+## Latest (2026-12-08 — Seeded Runs Spec, Chunk 3 Complete)
+- **Chunk 3 (`docs/SEEDED_RUNS_TACTICAL_AI_SPEC.md`):**
+  - **Seeded Floor Mutators (`src/survivors/data/runEvents.ts`, `sim.ts`, `SurvivorsHUD.tsx`):** Rolled at descent start via `eventRng` (`Surcharged Ley-Veins`, `Iron Tithe`, `Blood-Haze`), displayed via opening banner and Pause menu.
+  - **Interactive Arena Landmarks (`sim.ts`, `renderer.ts`):** 2–3 seeded landmarks spawn per run (`Blood Shrine`, `Cursed Anvil`, `Shattered Reliquary`) with world pedestals and off-screen pointers.
+  - **Choice-Based Mini-Boss Reliquary Chests (`ReliquaryModal.tsx`, `sim.ts`, `SurvivorsHUD.tsx`):** Picking up a non-Mimic Gear Chest opens a 3-card Reliquary modal (*Empowerment*, *Awakening*, *Spoils*).
+  - **Soul-Echo Ghost Encounters (`persistence.ts`, `SurvivorsGame.tsx`, `sim.ts`, `renderer.ts`):** Saves the player's last run snapshot (`lastEcho`) and spawns a spectral cyan Soul-Echo past minute 3 (`180s`) that drops `+1 Gear Chest`, `+2 TE`, and `+30 Gold`.
+  - **NEXT:** Wait for Android Chrome test feedback on Chunk 3 before implementing **Chunk 4** (Micro Hit-Stop, Ascending XP Audio Pitch Ramp, Off-Screen Edge Chevrons & Final Tuning).
+
 ## Latest (2026-12-08 — Seeded Runs Spec, Chunk 2 Complete)
 - **Chunk 2 (`docs/SEEDED_RUNS_TACTICAL_AI_SPEC.md`):**
   - **Wretched Thrall (`sim.ts`):** Added soft Boids inverse-square separation inside the inline spatial grid walk so swarms fan into navigable crescents instead of stacking tightly.
