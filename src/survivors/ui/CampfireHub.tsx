@@ -788,9 +788,10 @@ export const CampfireHub: React.FC<HubProps> = ({
               onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
             />
 
-            <UiButton
-              variant="red"
-              className="ui-begin-descent-btn ui-btn-start-art"
+            <V2Button
+              size="wide"
+              tone="gold"
+              className="v2-begin-btn"
               onClick={() => {
                 const finalPick: RunPick = {
                   ...setup,
@@ -804,7 +805,7 @@ export const CampfireHub: React.FC<HubProps> = ({
               }}
             >
               BEGIN DESCENT
-            </UiButton>
+            </V2Button>
           </UiCard>
         </div>
       </div>

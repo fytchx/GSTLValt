@@ -1608,13 +1608,14 @@ input:focus-visible {
   color: #ffd147;
   font-family: 'Cinzel', serif;
   font-weight: 800;
-  font-size: 12px;
+  font-size: 9px;
+  letter-spacing: 0.03em;
   touch-action: none;
   cursor: pointer;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 10px;
+  padding-bottom: 9px;
 }
 .sv-charge-icon {
   position: absolute;

@@ -396,14 +396,14 @@
 .v2-forge-enchant .v2-sp { font-size: 11px; line-height: 1.25; }
 /* Class card (Campfire, SAVE_VERSION 3) */
 .v2-lv { font-weight: 800; color: #f2c75a; font-size: 13px; }
-.v2-class-card { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; }
+.v2-class-card { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; overflow: hidden; }
 .v2-cc-xp { position: relative; height: 14px; background: rgba(0,0,0,0.45); border: 1px solid rgba(242,199,90,0.35); border-radius: 3px; overflow: hidden; }
 .v2-cc-xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #3b6fd6, #5fc8ff); }
 .v2-cc-xp span { position: relative; display: block; text-align: center; font-size: 10px; line-height: 14px; color: #fff; text-shadow: 0 1px 1px #000; }
-.v2-cc-records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 10px; color: #c9b98f; white-space: nowrap; }
+.v2-cc-records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; font-size: 9.5px; color: #c9b98f; white-space: nowrap; }
 .v2-cc-records span { overflow: hidden; text-overflow: ellipsis; }
 .v2-cc-records b { color: #fff; }
-.v2-cc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 5px; font-size: 9.5px; color: #c9b98f; }
+.v2-cc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 3px; font-size: 9px; color: #c9b98f; }
 .v2-cc-stats span { display: flex; align-items: center; gap: 2px; white-space: nowrap; min-width: 0; overflow: hidden; }
 .v2-cc-stats b { color: #fff; margin-left: auto; }
 .v2-cc-loadout { display: flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -529,3 +529,6 @@
 .v2-runend-gear-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--v2-text); }
 .v2-runend-actions { display: flex; gap: 6px; }
 .v2-runend-actions .v2-btn { flex: 1; }
+
+.v2-cc-loadout .v2-btn { min-height: 32px; padding: 0 8px; font-size: 11px; }
+.v2-begin-btn { width: 100%; min-height: 44px; font-size: 14px; letter-spacing: 0.1em; color: #fff2cc; text-shadow: 0 2px 2px #000; }

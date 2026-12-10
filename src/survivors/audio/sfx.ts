@@ -30,30 +30,48 @@ export type SfxKind =
   | 'clang';
 
 const MIN_INTERVAL_MS: Record<SfxKind, number> = {
-  hit: 55,
-  crit: 65,
-  kill: 65,
-  hurt: 140,
-  xp: 45,
-  gold: 60,
-  dash: 120,
-  levelUp: 250,
-  synergy: 300,
-  telegraph: 180,
-  boss: 400,
-  chest: 200,
-  ui: 60,
-  swing: 110,
-  fire: 140,
-  boom: 160,
-  nova: 220,
-  arcane: 180,
-  crate: 120,
-  power: 300,
-  clang: 110,
+  hit: 115,
+  crit: 120,
+  kill: 130,
+  hurt: 200,
+  xp: 90,
+  gold: 100,
+  dash: 150,
+  levelUp: 300,
+  synergy: 350,
+  telegraph: 240,
+  boss: 500,
+  chest: 250,
+  ui: 70,
+  swing: 160,
+  fire: 190,
+  boom: 220,
+  nova: 260,
+  arcane: 220,
+  crate: 160,
+  power: 350,
+  clang: 140,
 };
 
 let ctx: AudioContext | null = null;
+let masterBus: AudioNode | null = null;
+function getBus(ac: AudioContext): AudioNode {
+  if (masterBus) return masterBus;
+  const lp = ac.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 3400;
+  lp.Q.value = 0.65;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -16;
+  comp.ratio.value = 5;
+  const gain = ac.createGain();
+  gain.gain.value = 0.55;
+  lp.connect(comp);
+  comp.connect(gain);
+  gain.connect(ac.destination);
+  masterBus = lp;
+  return lp;
+}
 let noiseBuf: AudioBuffer | null = null;
 const lastPlayed = new Map<SfxKind, number>();
 let lastXpTime = 0;
@@ -84,27 +102,27 @@ const SAMPLE_URLS = import.meta.glob('./samples/*.mp3', { eager: true, query: '?
 >;
 /** Which sample files each sound picks from (random), its loudness, and its pitch jitter. */
 const SAMPLE_MAP: Record<SfxKind, { files: string[]; gain: number; jitter: number }> = {
-  hit: { files: ['hit1', 'hit2'], gain: 0.28, jitter: 0.12 },
-  crit: { files: ['crit'], gain: 0.4, jitter: 0.08 },
-  kill: { files: ['kill1', 'kill2', 'kill3'], gain: 0.32, jitter: 0.12 },
-  hurt: { files: ['hurt'], gain: 0.6, jitter: 0.06 },
-  xp: { files: ['xp'], gain: 0.14, jitter: 0.15 },
-  gold: { files: ['gold'], gain: 0.35, jitter: 0.08 },
-  dash: { files: ['dash1', 'dash2'], gain: 0.6, jitter: 0.06 },
-  levelUp: { files: ['levelUp'], gain: 0.55, jitter: 0 },
-  synergy: { files: ['synergy'], gain: 0.55, jitter: 0 },
-  telegraph: { files: ['telegraph'], gain: 0.4, jitter: 0.05 },
-  boss: { files: ['boss'], gain: 0.75, jitter: 0.04 },
-  chest: { files: ['chest'], gain: 0.5, jitter: 0.05 },
-  ui: { files: ['ui'], gain: 0.3, jitter: 0.05 },
-  swing: { files: ['swing1', 'swing2'], gain: 0.3, jitter: 0.1 },
-  fire: { files: ['fire'], gain: 0.45, jitter: 0.08 },
-  boom: { files: ['boom'], gain: 0.4, jitter: 0.1 },
-  nova: { files: ['nova'], gain: 0.4, jitter: 0.06 },
-  arcane: { files: ['arcane'], gain: 0.3, jitter: 0.1 },
-  crate: { files: ['crate'], gain: 0.5, jitter: 0.1 },
-  power: { files: ['power'], gain: 0.5, jitter: 0 },
-  clang: { files: ['crit'], gain: 0.35, jitter: 0.08 },
+  hit: { files: ['hit1', 'hit2'], gain: 0.12, jitter: 0.1 },
+  crit: { files: ['crit'], gain: 0.2, jitter: 0.08 },
+  kill: { files: ['kill1', 'kill2', 'kill3'], gain: 0.14, jitter: 0.1 },
+  hurt: { files: ['hurt'], gain: 0.36, jitter: 0.05 },
+  xp: { files: ['xp'], gain: 0.07, jitter: 0.12 },
+  gold: { files: ['gold'], gain: 0.16, jitter: 0.08 },
+  dash: { files: ['dash1', 'dash2'], gain: 0.32, jitter: 0.05 },
+  levelUp: { files: ['levelUp'], gain: 0.36, jitter: 0 },
+  synergy: { files: ['synergy'], gain: 0.4, jitter: 0 },
+  telegraph: { files: ['telegraph'], gain: 0.24, jitter: 0.04 },
+  boss: { files: ['boss'], gain: 0.46, jitter: 0.03 },
+  chest: { files: ['chest'], gain: 0.3, jitter: 0.04 },
+  ui: { files: ['ui'], gain: 0.18, jitter: 0.04 },
+  swing: { files: ['swing1', 'swing2'], gain: 0.14, jitter: 0.08 },
+  fire: { files: ['fire'], gain: 0.2, jitter: 0.07 },
+  boom: { files: ['boom'], gain: 0.22, jitter: 0.08 },
+  nova: { files: ['nova'], gain: 0.22, jitter: 0.05 },
+  arcane: { files: ['arcane'], gain: 0.16, jitter: 0.08 },
+  crate: { files: ['crate'], gain: 0.28, jitter: 0.08 },
+  power: { files: ['power'], gain: 0.32, jitter: 0 },
+  clang: { files: ['crit'], gain: 0.18, jitter: 0.07 },
 };
 const buffers = new Map<string, AudioBuffer>();
 
@@ -138,7 +156,7 @@ function playSample(ac: AudioContext, kind: SfxKind, vol: number, pitchOffset = 
   const g = ac.createGain();
   g.gain.value = vol * def.gain;
   src.connect(g);
-  g.connect(ac.destination);
+  g.connect(getBus(ac));
   src.start();
   return true;
 }

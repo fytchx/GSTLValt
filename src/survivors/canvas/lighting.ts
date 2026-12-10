@@ -53,6 +53,8 @@ function darkSprite(strength: number): HTMLCanvasElement {
 export class Lighting {
   /** World positions of fire props inside one floor tile (repeat with the floor). */
   lights: LightSpot[] = [];
+  /** World-space lights from active infinite-map chunks (overrides tiled `lights` when set). */
+  worldLights: LightSpot[] | null = null;
   floorW = 1536;
   floorH = 1536;
 
@@ -183,10 +185,16 @@ export class Lighting {
 
   /** Calls fn for each fire light (world coords, repeated across floor copies) near the view. */
   forEachLight(vx0: number, vy0: number, vw: number, vh: number, fn: (x: number, y: number) => void): void {
+    const pad = 90;
+    if (this.worldLights !== null) {
+      for (const l of this.worldLights) {
+        if (l.x > vx0 - pad && l.x < vx0 + vw + pad && l.y > vy0 - pad && l.y < vy0 + vh + pad) fn(l.x, l.y);
+      }
+      return;
+    }
     if (!this.lights.length) return;
     const FW = this.floorW;
     const FH = this.floorH;
-    const pad = 90;
     for (let oy = Math.floor((vy0 - pad) / FH) * FH; oy < vy0 + vh + pad; oy += FH) {
       for (let ox = Math.floor((vx0 - pad) / FW) * FW; ox < vx0 + vw + pad; ox += FW) {
         for (const l of this.lights) {

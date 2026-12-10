@@ -29,9 +29,9 @@ export const POWER_UPS: Record<PowerUpId, PowerUpDef> = {
 
 export const CRATE_RULES = {
   /** First crate after this many seconds, then one every `every` seconds. */
-  first: 20,
-  every: 24,
-  maxAlive: 4,
+  first: 85,
+  every: 75,
+  maxAlive: 2,
   spawnMin: 240,
   spawnMax: 460,
   /** Crates further than this from the hero are removed (infinite map). */

@@ -36,6 +36,117 @@ const DRAW_ROOM_WALLS = false;
 
 /** Fire props (braziers) placed on the floor tile, for the lighting pass. */
 export const FLOOR_LIGHTS: { x: number; y: number }[] = [];
+
+const CHUNK_SZ = 512;
+const CHUNK_CACHE_MAX = 32;
+
+function hash2d(cx: number, cy: number, seed: number): number {
+  let h = (Math.imul(cx | 0, 374761393) + Math.imul(cy | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+interface FloorChunk {
+  canvas: HTMLCanvasElement;
+  lights: { x: number; y: number }[];
+}
+
+function buildFloorChunk(cx: number, cy: number, seed: number, atlas?: Atlas): FloorChunk {
+  const c = makeCanvas(CHUNK_SZ, CHUNK_SZ);
+  const g = c.getContext('2d', { alpha: false })!;
+  const r = lcg(hash2d(cx, cy, seed) || 1);
+  g.fillStyle = '#0d0e13';
+  g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
+
+  const T = 64;
+  const tiles = atlas?.ready ? atlas.floorTiles : null;
+  const lights: { x: number; y: number }[] = [];
+
+  if (tiles && atlas?.image) {
+    const img = atlas.image;
+    const n = tiles.length;
+    const pick = (): number => {
+      if (n === 4) return r() < 0.965 ? Math.floor(r() * 3) : 3;
+      if (n < 12) return Math.floor(r() * n);
+      const v = r();
+      if (v < 0.84) return Math.floor(r() * 4);
+      if (v < 0.94) return 4 + Math.floor(r() * 4);
+      return 8 + Math.floor(r() * 4);
+    };
+    for (let y = 0; y < CHUNK_SZ; y += T) {
+      for (let x = 0; x < CHUNK_SZ; x += T) {
+        const t = tiles[pick()];
+        const rot = Math.floor(r() * 4);
+        const flipX = r() < 0.5 ? -1 : 1;
+        g.save();
+        g.translate(x + T / 2, y + T / 2);
+        g.rotate((rot * Math.PI) / 2);
+        g.scale(flipX, 1);
+        g.drawImage(img, t[0], t[1], t[2], t[3], -T / 2, -T / 2, T, T);
+        g.restore();
+      }
+    }
+
+    // Subtle organic dampness/shadow patches to break up tile grid
+    const patches = 2 + Math.floor(r() * 3);
+    for (let i = 0; i < patches; i++) {
+      const px = r() * CHUNK_SZ;
+      const py = r() * CHUNK_SZ;
+      const rad = 70 + r() * 110;
+      const grd = g.createRadialGradient(px, py, 0, px, py, rad);
+      grd.addColorStop(0, 'rgba(3,4,8,0.34)');
+      grd.addColorStop(1, 'rgba(3,4,8,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
+    }
+
+    // Sparse props: at most 0-2 per 512x512 chunk, keeping bones (0) rare
+    const props = atlas.props;
+    if (props.length) {
+      const roll = r();
+      const propCount = roll < 0.28 ? 1 : roll < 0.36 ? 2 : 0;
+      for (let i = 0; i < propCount; i++) {
+        // Weighted pick: avoid CRATE_PROP (4), keep bones (0) rare
+        const candidates: number[] = [];
+        for (let idx = 0; idx < props.length; idx++) {
+          if (idx === CRATE_PROP) continue;
+          candidates.push(idx);
+        }
+        let pi = candidates[Math.floor(r() * candidates.length)];
+        if (pi === 0 && r() < 0.7 && candidates.length > 1) {
+          pi = candidates[1 + Math.floor(r() * (candidates.length - 1))];
+        }
+        const p = props[pi];
+        const px = 36 + r() * Math.max(8, CHUNK_SZ - 72 - p[2]);
+        const py = 36 + r() * Math.max(8, CHUNK_SZ - 72 - p[3]);
+        g.save();
+        g.globalAlpha = 0.84;
+        g.drawImage(img, p[0], p[1], p[2], p[3], Math.round(px), Math.round(py), p[2], p[3]);
+        g.restore();
+        if (pi === BRAZIER_PROP) {
+          lights.push({ x: cx * CHUNK_SZ + Math.round(px) + p[2] / 2, y: cy * CHUNK_SZ + Math.round(py) + p[3] * 0.25 });
+        }
+      }
+    }
+
+    // Darker dungeon gloom so characters, gems and spells pop cleanly
+    const gloom = 0.56 + r() * 0.08;
+    g.fillStyle = `rgba(5,7,12,${gloom.toFixed(3)})`;
+    g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
+  } else {
+    for (let y = 0; y < CHUNK_SZ; y += T) {
+      for (let x = 0; x < CHUNK_SZ; x += T) {
+        const shade = 14 + Math.floor(r() * 8);
+        g.fillStyle = `rgb(${shade},${shade + 1},${shade + 5})`;
+        g.fillRect(x, y, T, T);
+        g.strokeStyle = 'rgba(0,0,0,0.45)';
+        g.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+      }
+    }
+  }
+  return { canvas: c, lights };
+}
+
 /** Index of the brazier in the props list (art/pack prison props: bones, brazier, cell bars, chains, crate). */
 const BRAZIER_PROP = 1;
 /** The crate prop: used for breakable crates, never baked into the floor. */
@@ -354,6 +465,8 @@ export class SurvivorsRenderer {
   private gemBig: Sprite;
   private atlas: Atlas;
   private floorIsArt = false;
+  private chunks = new Map<string, FloorChunk>();
+  private chunkSeed = 7;
   private shadow: Sprite;
   private fxa: FxAtlas;
   /** Player settings the renderer honours (set by the HUD). */
@@ -415,31 +528,47 @@ export class SurvivorsRenderer {
     ctx.imageSmoothingEnabled = false;
     const art = this.atlas.ready;
     if (art && !this.floorIsArt) {
-      this.floor = buildFloor(this.atlas);
+      this.chunks.clear();
       this.floorIsArt = true;
-      this.light.lights = FLOOR_LIGHTS.slice();
-      this.light.floorW = this.floor.width;
-      this.light.floorH = this.floor.height;
     }
 
-    // floor: the baked 1536 px tile repeats forever; blit only the visible
-    // part of each copy that touches the view (1 to 4 drawImage calls)
+    // chunk-hashed infinite floor: each 512x512 chunk has deterministic tile
+    // rotations, gloom variation, and sparse props so nothing visibly repeats
     {
-      const FW = this.floor.width;
-      const FH = this.floor.height;
       const vx0 = Math.floor(cx) - 1;
       const vy0 = Math.floor(cy) - 1;
       const vx1 = vx0 + Math.ceil(viewW) + 3;
       const vy1 = vy0 + Math.ceil(viewH) + 3;
-      for (let oy = Math.floor(vy0 / FH) * FH; oy < vy1; oy += FH) {
-        for (let ox = Math.floor(vx0 / FW) * FW; ox < vx1; ox += FW) {
+      const cx0 = Math.floor(vx0 / CHUNK_SZ);
+      const cy0 = Math.floor(vy0 / CHUNK_SZ);
+      const cx1 = Math.floor(vx1 / CHUNK_SZ);
+      const cy1 = Math.floor(vy1 / CHUNK_SZ);
+      const activeLights: { x: number; y: number }[] = [];
+      for (let ty = cy0; ty <= cy1; ty++) {
+        for (let tx = cx0; tx <= cx1; tx++) {
+          const key = `${tx},${ty}`;
+          let chunk = this.chunks.get(key);
+          if (!chunk) {
+            chunk = buildFloorChunk(tx, ty, this.chunkSeed, this.atlas);
+            this.chunks.set(key, chunk);
+            if (this.chunks.size > CHUNK_CACHE_MAX) {
+              const oldest = this.chunks.keys().next().value;
+              if (oldest !== undefined) this.chunks.delete(oldest);
+            }
+          }
+          const ox = tx * CHUNK_SZ;
+          const oy = ty * CHUNK_SZ;
           const ax = Math.max(vx0, ox);
           const ay = Math.max(vy0, oy);
-          const bw = Math.min(vx1, ox + FW) - ax;
-          const bh = Math.min(vy1, oy + FH) - ay;
-          if (bw > 0 && bh > 0) ctx.drawImage(this.floor, ax - ox, ay - oy, bw, bh, ax, ay, bw, bh);
+          const bw = Math.min(vx1, ox + CHUNK_SZ) - ax;
+          const bh = Math.min(vy1, oy + CHUNK_SZ) - ay;
+          if (bw > 0 && bh > 0) {
+            ctx.drawImage(chunk.canvas, ax - ox, ay - oy, bw, bh, ax, ay, bw, bh);
+          }
+          for (const l of chunk.lights) activeLights.push(l);
         }
       }
+      this.light.worldLights = activeLights;
     }
 
     const left = cx - 60;
