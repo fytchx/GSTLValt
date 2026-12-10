@@ -14,7 +14,7 @@ import type { EnemyKind } from './enemies';
 
 export type ActId = 'prison';
 export type AffixId = 'hasted' | 'molten' | 'juggernaut' | 'vampiric';
-export type RandomEventKind = 'mimic' | 'darkTrader';
+export type RandomEventKind = 'mimic' | 'darkTrader' | 'cursedObelisk' | 'wanderingPriest' | 'leyStormSurge';
 
 export interface EliteDef {
   id: string;
@@ -143,9 +143,12 @@ export const ACTS: Record<ActId, ActDefinition> = {
     timeline: [
       { at: 150, type: 'elite', elite: 'jailerKrag' },
       { at: 200, type: 'random', kind: 'mimic', chance: 0.65 },
+      { at: 240, type: 'random', kind: 'cursedObelisk', chance: 0.6 },
       { at: 300, type: 'elite', elite: 'vexIronBound' },
+      { at: 340, type: 'random', kind: 'wanderingPriest', chance: 0.55 },
       { at: 380, type: 'random', kind: 'darkTrader', chance: 0.55 },
       { at: 450, type: 'elite', elite: 'pyreKeeperVane' },
+      { at: 490, type: 'random', kind: 'leyStormSurge', chance: 0.6 },
       { at: 600, type: 'boss', boss: 'warden' },
     ],
     elites: {

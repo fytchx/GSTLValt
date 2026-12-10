@@ -55,6 +55,10 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
   ironAegis: { cast: { clip: 'holy/shield-bubble', fit: 2.0, speed: 1.4 } },
   bloodLeech: { cast: { clip: 'shadow/soul-drain', scale: 0.6, speed: 1.5 } },
   leySnare: { cast: { clip: 'arcane/magic-circle', fit: 2.1, speed: 1.3 } },
+  chainFrost: { cast: { clip: 'ice/frost-nova', scale: 0.65, speed: 1.6 } },
+  soulHarvest: { cast: { clip: 'shadow/blood-slash', fit: 2.1, speed: 1.4 } },
+  spireBolt: { flight: { clip: 'projectiles/holy-lance-flight', scale: 0.75 }, hit: { clip: 'holy/holy-smite', scale: 0.6, speed: 1.6 } },
+  cinderRing: { cast: { clip: 'fire/fireball-impact', fit: 2.2, speed: 1.4 } },
   // Spec movement / utility
   vindicationSprint: { cast: { clip: 'movement/air-dash-burst', scale: 0.9, rot: true, speed: 1.4 } },
   sentinelBarrier: { cast: { clip: 'holy/shield-bubble', scale: 1.05, speed: 1.25 } },

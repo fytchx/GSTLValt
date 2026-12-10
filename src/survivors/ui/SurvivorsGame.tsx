@@ -156,6 +156,8 @@ export const SurvivorsGame: React.FC = () => {
         };
         // Class XP = 25% of the Descent Score; level unlocks sync below
         s.classXp[sim.cls.id] += rewards.classXpEarned;
+        rewards.classXpAfter = s.classXp[sim.cls.id];
+        rewards.className = sim.cls.name;
         s.milestones.maxRunLevel = Math.max(s.milestones.maxRunLevel, sim.level);
         if (sim.state === 'won') s.milestones.wardenSlain = true;
         for (const eid of sim.slainElites) {

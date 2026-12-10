@@ -207,6 +207,30 @@ export const ABILITIES: Record<string, AbilityDef> = {
     description: 'Drops a gravity sigil that pulls foes inward and slows them.',
     levelText: ['+25% radius', 'Lasts 40% longer', '+35% damage', 'Casts 20% faster'],
   },
+  chainFrost: {
+    id: 'chainFrost', pool: 'neutral', tags: ['frost', 'projectile'], speedType: 'spell', name: 'Chain Frost', kind: 'chain', color: '#8fe3ff', glyph: 'CF',
+    cooldown: 2.8, damage: 17, range: 260, radius: 130, count: 3, duration: 2.2,
+    description: 'Rime bolt that bounces between foes and chills every target.',
+    levelText: ['+1 bounce', '+25% damage', '+1 bounce, longer chill', '+1 bounce, casts 15% faster'],
+  },
+  soulHarvest: {
+    id: 'soulHarvest', pool: 'neutral', tags: ['shadow', 'bleed', 'aoe'], speedType: 'spell', name: 'Soul Harvest', kind: 'leech', color: '#c47dff', glyph: 'SH',
+    cooldown: 4.0, damage: 20, range: 118, radius: 2,
+    description: 'Reaping shadow pulse that drains foes and hits harder on wounded targets.',
+    levelText: ['+25% radius', '+30% damage', '+1 HP drained per foe', 'Reaps 20% faster'],
+  },
+  spireBolt: {
+    id: 'spireBolt', pool: 'neutral', tags: ['radiant', 'projectile'], speedType: 'spell', name: 'Spire Bolt', kind: 'lance', color: '#ffe6a8', glyph: 'SB',
+    cooldown: 1.5, damage: 22, range: 500, pierce: 2, count: 1,
+    description: 'Piercing lance of white spire light fired at the nearest threat.',
+    levelText: ['+25% damage', '+2 pierce', '+1 bolt', 'Casts 20% faster'],
+  },
+  cinderRing: {
+    id: 'cinderRing', pool: 'neutral', tags: ['fire', 'aoe', 'dot'], speedType: 'spell', name: 'Cinder Ring', kind: 'nova', color: '#ff7a33', glyph: 'CR',
+    cooldown: 3.4, damage: 18, range: 105, duration: 3.0,
+    description: 'Erupts in a ring of vault embers around you, igniting nearby foes.',
+    levelText: ['+25% radius', '+30% damage', 'Longer burn', 'Erupts 20% faster'],
+  },
 };
 
 /** Neutral Ley-Spells, derived from `pool`. Add one to ABILITIES and it joins every class's draft. */
@@ -230,6 +254,10 @@ export const ABILITY_LEVEL_EFFECTS: Record<string, LevelEffect[]> = {
   ironAegis: [{ range: 1.25 }, { damage: 1.3 }, { cooldown: 0.8 }, { damage: 1.3, range: 1.2 }],
   bloodLeech: [{ range: 1.25 }, { damage: 1.3 }, { radius: 1.5 }, { cooldown: 0.8 }],
   leySnare: [{ radius: 1.25 }, { duration: 1.4 }, { damage: 1.35 }, { cooldown: 0.8 }],
+  chainFrost: [{ count: 1 }, { damage: 1.25 }, { count: 1, duration: 1.4 }, { count: 1, cooldown: 0.85 }],
+  soulHarvest: [{ range: 1.25 }, { damage: 1.3 }, { radius: 1.5 }, { cooldown: 0.8 }],
+  spireBolt: [{ damage: 1.25 }, { pierce: 2 }, { count: 1 }, { cooldown: 0.8 }],
+  cinderRing: [{ range: 1.25 }, { damage: 1.3 }, { duration: 1.4 }, { cooldown: 0.8 }],
 };
 
 export type MovementKind =

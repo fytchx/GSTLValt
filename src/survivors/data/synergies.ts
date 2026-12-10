@@ -58,6 +58,31 @@ export const SYNERGIES: SynergyDef[] = [
     id: 'wrathOfTheSpire', name: 'Wrath of the Spire', pair: ['zealotStrike', 'judgment'], classId: 'paladin', color: '#fff2c2',
     description: "Zealot's Strike calls down a pillar of holy light that smites and stuns everything around the target.",
   },
+  // Cross-tag Vault synergies (class + neutral)
+  {
+    id: 'ironTempest', name: 'Iron Tempest', pair: ['cleave', 'ironAegis'], classId: 'warrior', color: '#b8c8e0',
+    description: 'Iron Aegis pulses 35% faster and Cleave deals +25% damage to stunned or knocked foes.',
+  },
+  {
+    id: 'bloodHarvest', name: 'Blood Harvest', pair: ['rend', 'soulHarvest'], classId: 'warrior', color: '#e05368',
+    description: 'Soul Harvest applies Rend bleeds and restores +2 extra HP when hitting bleeding foes.',
+  },
+  {
+    id: 'permafrostArc', name: 'Permafrost Arc', pair: ['chainLightning', 'chainFrost'], classId: 'mage', color: '#8fe3ff',
+    description: 'Chain Lightning chills every jumped target and Chain Frost jumps +2 extra times.',
+  },
+  {
+    id: 'voidSingularity', name: 'Void Singularity', pair: ['leySnare', 'arcaneOrb'], classId: 'mage', color: '#b37dff',
+    description: 'Ley-Snare deals +45% damage and Arcane Orbs deal +25% bonus zap damage.',
+  },
+  {
+    id: 'solarJudgment', name: 'Solar Judgment', pair: ['judgment', 'spireBolt'], classId: 'paladin', color: '#ffe6a8',
+    description: 'Spire Bolt pierces +3 extra foes and crits call down a mini Judgment.',
+  },
+  {
+    id: 'hallowedPyre', name: 'Hallowed Pyre', pair: ['hallowedGround', 'cinderRing'], classId: 'paladin', color: '#ff9e4a',
+    description: 'Cinder Ring burns 40% harder and drops Hallowed flames around you.',
+  },
 ];
 
 /** The core synergy a pair of starters leads to (any order), if any. */

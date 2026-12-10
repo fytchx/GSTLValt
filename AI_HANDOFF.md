@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: Progression v3 phase 3 part A (Hark), 2026-12-09.
+every chunk. Last update: Progression v3 phase 3 part B (Gemini), 2026-12-09.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like

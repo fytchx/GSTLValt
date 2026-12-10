@@ -26,6 +26,18 @@ const ALIAS: Record<string, string> = {
   heal: 'potion',
   // currencies
   rerollTokens: 'rerollToken',
+  chainFrost: 'frostNova',
+  soulHarvest: 'bloodLeech',
+  spireBolt: 'judgment',
+  cinderRing: 'purgingFlame',
+  vampiricTouch: 'bloodLeech',
+  leyPrism: 'arcaneOrb',
+  echoingStrikes: 'thunderClap',
+  rimeGlass: 'iceLance',
+  bloodthirst: 'fury',
+  ironVow: 'defense',
+  quickening: 'haste',
+  precision: 'crit',
   leyGems: 'leyEmber',
   // older UiGlyph names (public/assets/ui-icons, removed)
   heart_plus: 'maxHp',

@@ -178,6 +178,9 @@ export interface RunRewards {
   classXpEarned: number;
   /** Score parts for the results screen. */
   score: { base: number; actMul: number; endlessMul: number };
+  /** Optional post-run class XP total and class display name for RunEndModal. */
+  classXpAfter?: number;
+  className?: string;
 }
 
 export interface RunSummary {

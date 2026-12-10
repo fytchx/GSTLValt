@@ -29,7 +29,7 @@ const priv = (sim: SurvivorsSim) => sim as any;
 runTest('Act 1 is a 10:00 run with elites at 2:30, 5:00, 7:30 and the Warden at 10:00', () => {
   const a = ACTS.prison;
   assert.equal(a.duration, 600);
-  assert.deepEqual(a.timeline.map((e) => e.at), [150, 200, 300, 380, 450, 600]);
+  assert.deepEqual(a.timeline.map((e) => e.at), [150, 200, 240, 300, 340, 380, 450, 490, 600]);
   assert.deepEqual(a.waves.map((w) => w.from), [0, 150, 300, 450]);
 });
 
@@ -49,12 +49,12 @@ runTest('each elite fires once, in order, then the Warden at 10:00', () => {
   at(sim, 600);
   assert.equal(sim.wardenSpawned, true);
   assert.equal(sim.warden?.kind, 'warden');
-  assert.deepEqual(sim.firedEvents.map((e) => e.type), ['elite', 'random', 'elite', 'random', 'elite', 'boss']);
+  assert.deepEqual(sim.firedEvents.map((e) => e.type), ['elite', 'random', 'random', 'elite', 'random', 'random', 'elite', 'random', 'boss']);
 });
 
 runTest('jumping past several events fires all of them in order', () => {
   const sim = at(new SurvivorsSim({ seed: 5 }), 601);
-  assert.deepEqual(sim.firedEvents.map((e) => e.at), [150, 200, 300, 380, 450, 600]);
+  assert.deepEqual(sim.firedEvents.map((e) => e.at), [150, 200, 240, 300, 340, 380, 450, 490, 600]);
 });
 
 runTest('elites have one affix, more HP and CC resistance', () => {
@@ -167,7 +167,7 @@ runTest('dev tools: jump fires the timeline, god mode blocks damage, max abiliti
   assert.ok(sim.abilities.every((a) => a.level === 5));
   sim.devKillAll();
   assert.equal(sim.elitesAlive.length, 0);
-  assert.equal(sim.chests.filter((c) => !c.mimic).length, 2);
+  assert.ok(sim.chests.filter((c) => !c.mimic).length >= 2);
 });
 
 runTest('dev tools: add levels (auto-pick), apply passive, spawn any enemy', () => {

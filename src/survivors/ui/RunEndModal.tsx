@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { RunSummary } from '../engine/sim';
-import type { RunRewards } from '../engine/lootAndCraft';
-import { GEAR_STATS, RARITY, SLOT_NAMES } from '../data/index';
-import { fmtTime } from './format';
-import WORDMARK from './kit/menu_wordmark.png';
-import { CurrencyIcon, GearIcon, HeaderPlaque, OrnateDivider, OrnatePanel, UiGlyph } from './OrnateUI';
+import type { RunRewards, GearItem } from '../engine/lootAndCraft';
+import { classXpProgress, ENHANCERS, GEAR_STATS, RARITY, SLOT_NAMES } from '../data/index';
+import { fmtStat, fmtTime } from './format';
+import { CURRENCY_ICONS } from './uiTheme';
+import { GearIcon } from './OrnateUI';
+import { V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Pager, V2Popover, usePaged } from './V2';
 
 interface Props {
   won: boolean;
@@ -16,95 +17,140 @@ interface Props {
   onCampfire: () => void;
 }
 
-/** Run summary + persistent rewards (already saved when this shows). */
-export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, seedCode, onRestart, onCampfire }) => (
-  <div className="sv-modal">
-    <OrnatePanel className="sv-modal-box sv-enter-anim" accentColor={won ? '#ffd147' : '#cf3f34'}>
-      {won && <img className="sv-wordmark" src={WORDMARK} alt="Dreadspire" draggable={false} />}
-      <HeaderPlaque>
-        <h2 className={`sv-plaque-h2 ${won ? 'sv-win' : 'sv-lose'}`}>
-          {won ? 'The Warden Falls' : 'You Have Fallen'}
-        </h2>
-      </HeaderPlaque>
+/** Run summary + persistent rewards (UI Pack v2, no-scroll portrait layout). */
+export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, seedCode, onRestart, onCampfire }) => {
+  const [inspectItem, setInspectItem] = useState<GearItem | null>(null);
+  const items = rewards?.items ?? [];
+  const itemPage = usePaged(items, 6);
+  const xpProg = rewards?.classXpAfter !== undefined ? classXpProgress(rewards.classXpAfter) : null;
 
-      <div className="sv-summary">
-        <div>
-          <span>Survived</span>
-          <b>{fmtTime(stats.time)}</b>
+  return (
+    <div className="sv-modal v2-modal-backdrop">
+      <V2Frame frame="frame_window_thin" className={`v2-modal-win v2-runend sv-enter-anim${won ? ' won' : ''}`}>
+        <div className="v2-modal-head">
+          <h2 className={won ? 'v2-gold' : 'v2-lose'}>{won ? 'The Warden Falls' : 'You Have Fallen'}</h2>
+          {seedCode && <span className="v2-muted">Seed: <b>{seedCode}</b></span>}
         </div>
-        <div>
-          <span>Level</span>
-          <b>{stats.level}</b>
-        </div>
-        <div>
-          <span>Kills</span>
-          <b>{stats.kills.toLocaleString()}</b>
-        </div>
-        <div>
-          <span>Damage</span>
-          <b>{Math.round(stats.damageDealt).toLocaleString()}</b>
-        </div>
-      </div>
 
-      {seedCode && <div className="sv-seed-tag">Seed: <b>{seedCode}</b></div>}
+        <div className="v2-runend-stats">
+          <div><span>Survived</span><b>{fmtTime(stats.time)}</b></div>
+          <div><span>Level</span><b>{stats.level}</b></div>
+          <div><span>Kills</span><b>{stats.kills.toLocaleString()}</b></div>
+          <div><span>Damage</span><b>{Math.round(stats.damageDealt).toLocaleString()}</b></div>
+        </div>
 
-      {synergies.length > 0 && (
-        <div className="sv-syn-own">Synergies: {synergies.join(' · ')}</div>
-      )}
+        {synergies.length > 0 && (
+          <div className="v2-runend-syn">Synergies: {synergies.join(' · ')}</div>
+        )}
 
-      {rewards && (
-        <>
-          <OrnateDivider />
-          <div className="sv-rewards">
-            <div className="sv-rewards-row">
-              <span className="sv-wallet-item sv-cur-gold">
-                <CurrencyIcon kind="gold" size={16} />
+        {rewards && (
+          <>
+            <V2Frame frame="frame_list_row" className="v2-runend-score">
+              <div>
+                <div className="v2-runend-score-lbl">Descent Score</div>
+                <div className="v2-muted">
+                  Base {rewards.score.base.toLocaleString()} × Act {rewards.score.actMul.toFixed(2)}×
+                  {rewards.score.endlessMul > 1 ? ` × Endless ${rewards.score.endlessMul.toFixed(2)}×` : ''}
+                </div>
+              </div>
+              <b className="v2-gold">{rewards.runScore.toLocaleString()}</b>
+            </V2Frame>
+
+            <div className="v2-runend-xp-wrap">
+              <div className="v2-runend-xp-head">
+                <span>{rewards.className ?? 'Hero'}{xpProg ? ` · Lv ${xpProg.level}` : ''}</span>
+                <b className="v2-gold">+{rewards.classXpEarned.toLocaleString()} Class XP</b>
+              </div>
+              {xpProg && (
+                <div className="v2-cc-xp">
+                  <i style={{ width: `${Math.round(xpProg.pct * 100)}%` }} />
+                  <span>{xpProg.current} / {xpProg.needed} XP</span>
+                </div>
+              )}
+            </div>
+
+            <div className="v2-runend-cur">
+              <span className="v2-currency-pill">
+                <img src={CURRENCY_ICONS.gold.src} alt="" />
                 <span>+{rewards.gold.toLocaleString()} Gold</span>
               </span>
-              <span className="sv-wallet-item sv-cur-te">
-                <CurrencyIcon kind="leyGems" size={16} />
+              <span className="v2-currency-pill">
+                <img src={CURRENCY_ICONS.leyGems.src} alt="" />
                 <span>+{rewards.leyGems} Ley Gems</span>
               </span>
             </div>
 
-            {rewards.items.map((it) => (
-              <div
-                key={it.id}
-                className="sv-reward-item"
-                style={{ borderColor: RARITY[it.rarity].color }}
-              >
-                <div className="sv-item-icon-box" style={{ borderColor: RARITY[it.rarity].color }}>
-                  <GearIcon slot={it.slot} seedKey={it.name + it.rarity} size={22} />
+            <div className="v2-runend-gear">
+              <div className="v2-runend-gear-head">
+                <span>Gear Recovered ({items.length})</span>
+                {items.length > 0 && <span className="v2-muted">Tap item for stats</span>}
+              </div>
+              {items.length === 0 ? (
+                <div className="v2-muted">Survive 1:00 or longer to recover gear from the Prison.</div>
+              ) : (
+                <>
+                  <div className="v2-bag-grid">
+                    {itemPage.slice.map((it) => {
+                      const reqLv = (it.requiredLevel ?? RARITY[it.rarity].requiredLevel);
+                      return (
+                        <V2ItemSquare
+                          key={it.id}
+                          rarity={it.rarity}
+                          badge={reqLv > 0 ? `L${reqLv}` : undefined}
+                          onClick={() => setInspectItem(it)}
+                          title={`${it.name} (Req. Lv ${reqLv})`}
+                        >
+                          <GearIcon slot={it.slot} seedKey={it.name + it.rarity} size={28} />
+                        </V2ItemSquare>
+                      );
+                    })}
+                  </div>
+                  <V2Pager page={itemPage.page} pages={itemPage.pages} onPage={itemPage.setPage} />
+                </>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="v2-runend-actions">
+          <V2Button size="wide" tone="gold" onClick={onRestart}>Run Again</V2Button>
+          <V2Button size="wide" tone="dark" onClick={onCampfire}>Campfire</V2Button>
+        </div>
+      </V2Frame>
+
+      <V2Popover open={!!inspectItem} onClose={() => setInspectItem(null)}>
+        {inspectItem && (
+          <>
+            <div className="v2-pop-head">
+              <V2ItemSquare rarity={inspectItem.rarity}>
+                <GearIcon slot={inspectItem.slot} seedKey={inspectItem.name + inspectItem.rarity} size={32} />
+              </V2ItemSquare>
+              <div>
+                <div className="v2-pop-name" style={{ color: RARITY[inspectItem.rarity].color }}>
+                  {inspectItem.name}
                 </div>
-                <div className="sv-reward-copy">
-                  <b style={{ color: RARITY[it.rarity].color }}>{it.name}</b>
-                  <span>
-                    {RARITY[it.rarity].name} {SLOT_NAMES[it.slot]} ·{' '}
-                    {it.stats.map((x, k) => (
-                      <span key={x.stat + k} className="sv-stat-chip" title={GEAR_STATS[x.stat].name}>
-                        <UiGlyph name={x.stat} size={14} />
-                        {GEAR_STATS[x.stat].name}
-                      </span>
-                    ))}
-                  </span>
+                <div className="v2-pop-sub">
+                  {RARITY[inspectItem.rarity].name} {SLOT_NAMES[inspectItem.slot]} · Req. Lv {(inspectItem.requiredLevel ?? RARITY[inspectItem.rarity].requiredLevel)}
                 </div>
               </div>
-            ))}
-            {rewards.items.length === 0 && (
-              <div className="sv-hint">Survive 1:00 or longer to recover gear from the Prison.</div>
-            )}
-          </div>
-        </>
-      )}
-
-      <div className="sv-modal-actions">
-        <button className="sv-btn sv-btn-primary" onClick={onRestart}>
-          Run Again
-        </button>
-        <button className="sv-btn" onClick={onCampfire}>
-          Campfire
-        </button>
-      </div>
-    </OrnatePanel>
-  </div>
-);
+              <V2IconButton className="v2-pop-close" glyph="✕" onClick={() => setInspectItem(null)} aria-label="Close" />
+            </div>
+            <div className="v2-pop-stats">
+              {inspectItem.stats.map((st, idx) => (
+                <div key={st.stat + idx} className="v2-row">
+                  <span>{GEAR_STATS[st.stat].name}</span>
+                  <b className="v2-gold" style={{ marginLeft: 'auto' }}>{fmtStat(st.stat, st.value)}</b>
+                </div>
+              ))}
+              {inspectItem.enhancer && ENHANCERS[inspectItem.enhancer] && (
+                <div className="sv-detail-enh">
+                  <b>{ENHANCERS[inspectItem.enhancer].name}:</b> {ENHANCERS[inspectItem.enhancer].description}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </V2Popover>
+    </div>
+  );
+};

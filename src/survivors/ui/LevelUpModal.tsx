@@ -2,7 +2,9 @@ import React from 'react';
 import { ABILITIES } from '../data/index';
 import type { Choice } from '../engine/sim';
 import { iconFor, TAG_ICON } from './icons';
-import { CurrencyIcon, HeaderPlaque, OrnatePanel } from './OrnateUI';
+import { CURRENCY_ICONS } from './uiTheme';
+import { V2Button, V2Frame } from './V2';
+import type { V2Key } from './uiV2.gen';
 
 interface Props {
   level: number;
@@ -16,7 +18,14 @@ interface Props {
   onPin: (i: number) => void;
 }
 
-/** Pause-on-level-up draft: pick 1 of 3, with synergy badges, Pin & Banish. */
+function tallCardFrame(c: Choice): V2Key {
+  if (c.completesSynergy) return 'frame_card_tall_legendary';
+  if (c.rarity === 'epic') return 'frame_card_tall_epic';
+  if (c.rarity === 'rare' || c.type === 'unlock') return 'frame_card_tall_rare';
+  return 'frame_card_tall_common';
+}
+
+/** Pause-on-level-up draft: pick 1 of 3 tall v2 cards, with synergy badges, Pin & Banish. */
 export const LevelUpModal: React.FC<Props> = ({
   level,
   choices,
@@ -28,57 +37,76 @@ export const LevelUpModal: React.FC<Props> = ({
   onBanish,
   onPin,
 }) => (
-  <div className="sv-modal">
-    <OrnatePanel className="sv-modal-box sv-enter-anim">
-      <HeaderPlaque>
-        <h2 className="sv-plaque-h2">Level {level}</h2>
-      </HeaderPlaque>
-      <p className="sv-modal-sub">{choices[0]?.type === 'stat' ? 'Choose a stat blessing' : 'Choose an ability or upgrade'}</p>
+  <div className="sv-modal v2-modal-backdrop">
+    <V2Frame frame="frame_window_thin" className="v2-modal-win v2-draft-win sv-enter-anim">
+      <div className="v2-modal-head">
+        <h2>Level {level}</h2>
+        <p>{choices[0]?.type === 'stat' ? 'Choose a stat blessing' : 'Choose an ability or upgrade'}</p>
+      </div>
 
-      <div className="sv-choice-list">
+      <div className="v2-draft-grid">
         {choices.map((c, i) => {
           const isPinned = pinnedId === c.id;
           const canBanish = banishesLeft > 0 && (c.type === 'unlock' || c.type === 'upgrade');
+          const badge =
+            c.type === 'stat' && c.rarity
+              ? c.rarity.toUpperCase()
+              : c.type === 'unlock'
+              ? 'NEW'
+              : c.type === 'heal'
+              ? 'HEAL'
+              : `Lv ${c.level}`;
+
           return (
-            <div
+            <V2Frame
               key={c.type + c.id}
-              role="button"
-              tabIndex={0}
-              className={`sv-card${c.completesSynergy ? ' sv-card-syn-ready' : ''}${c.rarity ? ` sv-rarity-${c.rarity}` : ''}${isPinned ? ' sv-card-pinned' : ''}`}
+              frame={tallCardFrame(c)}
+              className={`v2-draft-card${c.completesSynergy ? ' syn-ready' : ''}${isPinned ? ' pinned' : ''}`}
               onClick={() => onPick(i)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onPick(i);
-                }
-              }}
-              style={{ borderColor: c.color, animationDelay: `${i * 45}ms` }}
             >
-              <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>
-                {iconFor(c.id) ? <img src={iconFor(c.id)!} alt="" /> : c.glyph}
-              </span>
-              <span className="sv-card-body">
-                <span className="sv-card-name">
-                  <span>{c.name}{c.type === 'unlock' ? (ABILITIES[c.id]?.pool === 'neutral' ? ' · Vault' : ' · Class') : ''}</span>
-                  <em>{c.type === 'stat' && c.rarity ? c.rarity.toUpperCase() : c.type === 'unlock' ? 'NEW' : c.type === 'heal' ? 'HEAL' : `Lv ${c.level}`}</em>
-                </span>
-                <span className="sv-card-text">{c.text}</span>
+              <div
+                role="button"
+                tabIndex={0}
+                className="v2-draft-card-inner"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onPick(i);
+                  }
+                }}
+              >
+                <div className="v2-draft-top">
+                  <span className="v2-draft-glyph" style={{ borderColor: c.color, color: c.color }}>
+                    {iconFor(c.id) ? <img src={iconFor(c.id)!} alt="" /> : c.glyph}
+                  </span>
+                  <span className="v2-draft-badge" style={{ color: c.color }}>{badge}</span>
+                </div>
+
+                <div className="v2-draft-name">{c.name}</div>
+                {c.type === 'unlock' && (
+                  <div className="v2-draft-pool">{ABILITIES[c.id]?.pool === 'neutral' ? 'Vault' : 'Class'}</div>
+                )}
+
+                <div className="v2-draft-text">{c.text}</div>
+
                 {(c.type === 'unlock' || c.type === 'upgrade') && ABILITIES[c.id]?.tags?.length ? (
-                  <span className="sv-card-tags">
+                  <div className="v2-draft-tags">
                     {ABILITIES[c.id].tags.map((t) =>
                       TAG_ICON[t] && iconFor(TAG_ICON[t]) ? <img key={t} src={iconFor(TAG_ICON[t])!} alt={t} title={t} /> : null,
                     )}
-                  </span>
+                  </div>
                 ) : null}
+
                 {c.completesSynergy ? (
-                  <span className="sv-card-badge">SYNERGY READY: {c.completesSynergy}</span>
+                  <div className="v2-draft-syn ready">SYNERGY: {c.completesSynergy}</div>
                 ) : (
-                  c.synergyHint && <span className="sv-card-syn">Synergy path: {c.synergyHint}</span>
+                  c.synergyHint && <div className="v2-draft-syn">Synergy: {c.synergyHint}</div>
                 )}
-                <span className="sv-card-actions">
+
+                <div className="v2-draft-acts">
                   <button
                     type="button"
-                    className={`sv-card-act-btn${isPinned ? ' on' : ''}`}
+                    className={`v2-draft-mini${isPinned ? ' on' : ''}`}
                     title="Pin this card in Slot 1 across a reroll"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -90,8 +118,8 @@ export const LevelUpModal: React.FC<Props> = ({
                   {canBanish && (
                     <button
                       type="button"
-                      className="sv-card-act-btn banish"
-                      title="Permanently remove this ability from the current run's draft pool"
+                      className="v2-draft-mini banish"
+                      title="Banish this ability from the current run"
                       onClick={(e) => {
                         e.stopPropagation();
                         onBanish(i);
@@ -100,21 +128,19 @@ export const LevelUpModal: React.FC<Props> = ({
                       Banish ({banishesLeft})
                     </button>
                   )}
-                </span>
-              </span>
-            </div>
+                </div>
+              </div>
+            </V2Frame>
           );
         })}
       </div>
 
       {rerolls > 0 && (
-        <button className="sv-btn sv-btn-reroll" onClick={onReroll}>
-          <span className="sv-btn-inline">
-            <CurrencyIcon kind="rerollTokens" size={16} />
-            <span>Reroll Draft ({rerolls})</span>
-          </span>
-        </button>
+        <V2Button size="wide" tone="gold" className="v2-draft-reroll" onClick={onReroll}>
+          <img src={CURRENCY_ICONS.rerollTokens.src} alt="" />
+          <span>Reroll Draft ({rerolls})</span>
+        </V2Button>
       )}
-    </OrnatePanel>
+    </V2Frame>
   </div>
 );

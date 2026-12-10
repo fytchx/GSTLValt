@@ -524,6 +524,7 @@ export class SurvivorsSim {
   fervor = 0;
   magnetTime = 0;
   frenzyTime = 0;
+  leyStormTime = 0;
   private inCorpseBurst = false;
   /** Gear Chests picked up this run (opened at run end). */
   chestsFound = 0;
@@ -587,6 +588,9 @@ export class SurvivorsSim {
     for (const id of this.starters) this.addAbility(id);
     this.onRandomEvent('mimic', () => this.spawnMimicChest());
     this.onRandomEvent('darkTrader', () => this.spawnDarkTrader());
+    this.onRandomEvent('cursedObelisk', () => this.triggerCursedObelisk());
+    this.onRandomEvent('wanderingPriest', () => this.triggerWanderingPriest());
+    this.onRandomEvent('leyStormSurge', () => this.triggerLeyStormSurge());
   }
 
   // ------------------------------------------------------------- abilities
@@ -628,8 +632,23 @@ export class SurvivorsSim {
     for (const t of d.tags) tagBonus += this.base.tagDamage[t] ?? 0;
     if (tagBonus) damage *= 1 + tagBonus;
     if (this.base.aoeMul !== 1 && d.tags.includes('aoe')) radius *= this.base.aoeMul;
+    const prismLv = this.passives.leyPrism ?? 0;
+    if (prismLv > 0 && d.tags.includes('projectile')) {
+      count += Math.ceil(prismLv / 2);
+      damage *= 1 + 0.08 * prismLv;
+    }
+    const echoLv = this.passives.echoingStrikes ?? 0;
+    if (echoLv > 0 && d.tags.includes('aoe')) {
+      radius *= 1 + 0.12 * echoLv;
+      range *= 1 + 0.08 * echoLv;
+    }
     if (this.base.burnDurMul !== 1 && d.tags.includes('fire')) duration *= this.base.burnDurMul;
     if (d.id === 'heroicStrike' && this.synergies.has('sweepingStrikes')) cooldown *= 0.75;
+    if (d.id === 'ironAegis' && this.synergies.has('ironTempest')) cooldown *= 0.65;
+    if (d.id === 'leySnare' && this.synergies.has('voidSingularity')) damage *= 1.45;
+    if (d.id === 'arcaneOrb' && this.synergies.has('voidSingularity')) damage *= 1.25;
+    if (d.id === 'chainFrost' && this.synergies.has('permafrostArc')) count += 2;
+    if (d.id === 'spireBolt' && this.synergies.has('solarJudgment')) pierce += 3;
     a.damage = damage;
     a.cooldown = cooldown;
     a.range = range;
@@ -671,7 +690,9 @@ export class SurvivorsSim {
   }
 
   get attackSpeed(): number {
-    return this.burstStat('attackSpeed') + this.base.attackSpeed + this.attackSpeedBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
+    const btLv = this.passives.bloodthirst ?? 0;
+    const btBonus = btLv > 0 ? Math.min(0.1 * btLv, Math.floor(this.stats.kills / 15) * 0.01) : 0;
+    return this.burstStat('attackSpeed') + this.base.attackSpeed + this.attackSpeedBonus + btBonus + (this.shoutBuff > 0 ? 0.25 : 0) + (this.fervor > 0 ? CRATE_RULES.fervorBonus : 0);
   }
 
   get multicast(): number {
@@ -790,6 +811,23 @@ export class SurvivorsSim {
         value,
         text: d.fmt(value),
       });
+    }
+    // Offer a passive card in slot 3 when available (if not pinned)
+    if (out.length === 3 && (!this.pinnedChoice || this.pinnedChoice.type !== 'stat')) {
+      const pPool = Object.values(PASSIVES).filter((p) => (this.passives[p.id] ?? 0) < 5);
+      if (pPool.length > 0 && this.rng.draftRng() < 0.55) {
+        const p = pPool[Math.floor(this.rng.draftRng() * pPool.length)];
+        const nextLv = (this.passives[p.id] ?? 0) + 1;
+        out[2] = {
+          type: 'passive',
+          id: p.id,
+          name: p.name,
+          glyph: p.glyph,
+          color: p.color,
+          level: nextLv,
+          text: p.description,
+        };
+      }
     }
     return out;
   }
@@ -915,6 +953,11 @@ export class SurvivorsSim {
       } else if (c.id === 'swiftness') this.speedMul = 1 + 0.08 * lv;
       else if (c.id === 'greed') this.magnetMul = 1 + 0.35 * lv;
       else if (c.id === 'fury') this.damageMul = 1 + 0.1 * lv;
+      else if (c.id === 'quickening') this.hasteBonus += 0.08;
+      else if (c.id === 'precision') this.critBonus += 0.06;
+      else if (c.id === 'leyPrism' || c.id === 'echoingStrikes') {
+        for (const ab of this.abilities) this.recompute(ab);
+      }
     } else if (c.type === 'stat') {
       const v = c.value ?? 0;
       if (c.id === 'crit') this.critBonus += v;
@@ -955,7 +998,7 @@ export class SurvivorsSim {
   }
 
   private gainXp(v: number): void {
-    this.xp += v;
+    this.xp += this.leyStormTime > 0 ? v * 2 : v;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext;
       this.level++;
@@ -1140,7 +1183,10 @@ export class SurvivorsSim {
     let amount = dmg * this.damageMul * this.base.damageMul * (this.shoutBuff > 0 ? 1.15 : 1);
     if (this.synergies.has('martyrsVow')) amount *= this.hp < this.maxHp * 0.5 ? 1.35 : 1.15;
     if (crit) amount *= RUN.critMultiplier + Math.max(0, cc - 0.5);
-    if (synergy) amount *= (1 + this.base.mastery) * this.base.synergyMul;
+    const echoMastery = (this.passives.echoingStrikes ?? 0) * 0.06;
+    if (synergy) amount *= (1 + this.base.mastery + echoMastery) * this.base.synergyMul;
+    const vowLv = this.passives.ironVow ?? 0;
+    if (vowLv > 0 && this.hp < this.maxHp * 0.6) amount *= 1 + 0.15 * vowLv;
     if (e.armorBreak > 0) amount *= 1.25;
     const ph = this.spec?.passiveHooks;
     if (ph) {
@@ -1164,6 +1210,10 @@ export class SurvivorsSim {
     this.sfxQueue.push(crit ? 'crit' : 'hit');
     if (showText) this.pushText(e.x, e.y - e.radius, amount, crit);
     if ((crit && amount >= 90) || (synergy && crit)) this.triggerHitStop(0.028);
+    if (crit && this.synergies.has('solarJudgment') && !this.inProc && this.critProcCd <= 0) {
+      this.critProcCd = 0.7;
+      this.castProxy('judgment', 0.55);
+    }
     if (crit && ph?.onCritAbilityId && !this.inProc && this.critProcCd <= 0) {
       this.critProcCd = ph.onCritIcd ?? 0.5;
       this.castProxy(ph.onCritAbilityId, ph.onCritScale ?? 1);
@@ -1217,8 +1267,16 @@ export class SurvivorsSim {
       this.killKind.push((e.eliteId && this.eliteDef(e)?.sprite) || e.kind);
     }
     this.stats.kills++;
-    const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal;
+    const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal + (this.passives.vampiricTouch ?? 0) * 0.004;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
+    const rimeLv = this.passives.rimeGlass ?? 0;
+    if (rimeLv > 0 && (e.chill > 0 || e.freeze > 0) && !e.boss && !this.inCorpseBurst) {
+      this.inCorpseBurst = true;
+      const shatterDmg = Math.max(8, e.maxHp * 0.25 * rimeLv);
+      for (const o of this.queryCopy(e.x, e.y, 64)) if (o !== e) this.hurtEnemy(o, shatterDmg, false, false, false);
+      this.pushFx('nova', e.x, e.y, 0, 0, 64, '#8fe3ff', 0.28);
+      this.inCorpseBurst = false;
+    }
     const burst = this.mutator?.corpseBurst;
     if (burst && !e.boss && !this.inCorpseBurst) {
       this.inCorpseBurst = true;
@@ -1278,7 +1336,8 @@ export class SurvivorsSim {
       return;
     }
     if (this.enrageTime > 0) dmg *= 1.25;
-    this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + (this.mutator?.defenseBonus ?? 0) + this.burstStat('defense')));
+    const vowDef = (this.passives.ironVow ?? 0) > 0 && this.hp < this.maxHp * 0.6 ? 0.04 * (this.passives.ironVow ?? 0) : 0;
+    this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + (this.mutator?.defenseBonus ?? 0) + this.burstStat('defense') + vowDef));
     this.hurtFlash = 0.18;
     this.sfxQueue.push('hurt');
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
@@ -1408,11 +1467,20 @@ export class SurvivorsSim {
         const hits = this.queryCopy(this.px, this.py, a.range);
         if (hits.length === 0) return false;
         const frost = d.id === 'frostNova';
+        const fire = d.tags.includes('fire');
         for (const e of hits) {
-          if (frost && a.rankBonus) this.freezeEnemy(e, 0.8);
-          else this.chillEnemy(e, a.duration);
-          if (!frost && a.rankBonus) this.stunEnemy(e, 0.3);
+          if (fire) {
+            const burnScale = this.synergies.has('hallowedPyre') ? 1.4 : 1;
+            this.burnEnemy(e, a.damage * 0.45 * burnScale, a.duration || 3);
+          } else {
+            if (frost && a.rankBonus) this.freezeEnemy(e, 0.8);
+            else this.chillEnemy(e, a.duration);
+            if (!frost && a.rankBonus) this.stunEnemy(e, 0.3);
+          }
           this.hurtEnemy(e, a.damage);
+        }
+        if (d.id === 'cinderRing' && this.synergies.has('hallowedPyre')) {
+          this.addZone('hallowed', this.px, this.py, a.range * 0.85, a.damage * 0.5, 3);
         }
         this.pushFx('nova', this.px, this.py, 0, 0, a.range, d.color, 0.35);
         return true;
@@ -1503,6 +1571,9 @@ export class SurvivorsSim {
             e.kx += Math.cos(ang) * 160 * e.kbMul;
             e.ky += Math.sin(ang) * 160 * e.kbMul;
           }
+          if (this.synergies.has('ironTempest') && (e.stun > 0 || Math.hypot(e.kx, e.ky) > 10)) {
+            this.hurtEnemy(e, a.damage * 0.25, true, false, false);
+          }
           if (seismic && e.chill > 0 && toShatter.length < 6) toShatter.push([e.x, e.y]);
         });
         for (const [sx, sy] of toShatter) {
@@ -1541,6 +1612,9 @@ export class SurvivorsSim {
           this.pushFx('bolt', fx, fy, 0, 0, 0, d.color, 0.16, cur.x, cur.y);
           fx = cur.x;
           fy = cur.y;
+          if (d.tags.includes('frost') || (d.id === 'chainLightning' && this.synergies.has('permafrostArc'))) {
+            this.chillEnemy(cur, a.duration || 2);
+          }
           this.hurtEnemy(cur, a.damage);
           cur = this.nearestEnemy(fx, fy, a.radius, hit);
         }
@@ -1568,8 +1642,16 @@ export class SurvivorsSim {
       case 'leech': {
         const hits = this.queryCopy(this.px, this.py, a.range);
         if (hits.length === 0) return false;
-        for (const e of hits) this.hurtEnemy(e, a.damage);
-        const heal = Math.min(14, hits.length * a.radius);
+        let extraBleedHeal = 0;
+        for (const e of hits) {
+          const wounded = d.id === 'soulHarvest' && e.hp < e.maxHp * 0.25 ? 1.35 : 1;
+          this.hurtEnemy(e, a.damage * wounded);
+          if (this.synergies.has('bloodHarvest')) {
+            this.bleedEnemy(e, a.damage * 0.4, 3);
+            if (e.bleedStacks > 0) extraBleedHeal += 2;
+          }
+        }
+        const heal = Math.min(18, hits.length * a.radius + extraBleedHeal);
         this.hp = Math.min(this.maxHp, this.hp + heal);
         this.pushFx('nova', this.px, this.py, 0, 0, a.range, d.color, 0.32);
         return true;
@@ -1928,6 +2010,7 @@ export class SurvivorsSim {
     if (this.fervor > 0) this.fervor = Math.max(0, this.fervor - dt);
     if (this.magnetTime > 0) this.magnetTime = Math.max(0, this.magnetTime - dt);
     if (this.frenzyTime > 0) this.frenzyTime = Math.max(0, this.frenzyTime - dt);
+    if (this.leyStormTime > 0) this.leyStormTime = Math.max(0, this.leyStormTime - dt);
     // spawn
     this.crateTimer -= dt;
     if (this.crateTimer <= 0) {
@@ -2152,6 +2235,33 @@ export class SurvivorsSim {
     return true;
   }
 
+  private triggerCursedObelisk(): void {
+    for (let k = 0; k < 6; k++) {
+      if (this.enemies.length >= RUN.maxEnemies) break;
+      const a = (k / 6) * Math.PI * 2;
+      this.spawnEnemy(k % 3 === 0 ? 'hexer' : 'stalker', this.px + Math.cos(a) * 230, this.py + Math.sin(a) * 230);
+    }
+    this.dropChest(this.px + 75, this.py);
+    this.sfxQueue.push('boss');
+    this.banners.push({ text: 'CURSED OBELISK', sub: 'Ambush! Gear Chest dropped nearby', color: '#eb5757' });
+  }
+
+  private triggerWanderingPriest(): void {
+    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.5);
+    this.rerolls++;
+    this.hasteBonus += 0.1;
+    this.sfxQueue.push('power');
+    this.pushFx('nova', this.px, this.py, 0, 0, 90, '#ffe6a8', 0.4);
+    this.banners.push({ text: 'WANDERING PRIEST', sub: 'Healed 50% HP · +1 Reroll · +10% Haste', color: '#ffe6a8' });
+  }
+
+  private triggerLeyStormSurge(): void {
+    this.leyStormTime = 25;
+    this.sfxQueue.push('power');
+    this.pushFx('nova', this.px, this.py, 0, 0, 110, '#5fc8ff', 0.45);
+    this.banners.push({ text: 'LEY-STORM SURGE', sub: '25s of +60% Swarms & 2x XP/Gold!', color: '#5fc8ff' });
+  }
+
   private spawnInitialLandmarks(): void {
     const count = 2 + Math.floor(this.rng.eventRng() * 2);
     const pool = LANDMARK_KINDS.slice();
@@ -2210,6 +2320,28 @@ export class SurvivorsSim {
           this.rerolls++;
           this.goldFound += 20;
           this.banners.push({ text: 'SHATTERED RELIQUARY', sub: '+1 Gear Chest · +1 Reroll · +20 Gold', color: def.color });
+        } else if (lm.kind === 'leyCrystalVein') {
+          this.leyGemsFound++;
+          this.gainXp(60);
+          this.banners.push({ text: 'LEY-CRYSTAL VEIN', sub: '+1 Ley Gem · +60 XP', color: def.color });
+        } else if (lm.kind === 'soulBrazier') {
+          this.frenzyTime = Math.max(this.frenzyTime, 20);
+          this.multicastBonus += 0.1;
+          this.banners.push({ text: 'SOUL BRAZIER', sub: '20s Frenzy · +10% Multi-Cast', color: def.color });
+        } else if (lm.kind === 'forgottenArmory') {
+          const upgradable = this.abilities.filter((a) => a.level < MAX_ABILITY_LEVEL);
+          if (upgradable.length > 0) {
+            const pick = upgradable[Math.floor(this.rng.eventRng() * upgradable.length)];
+            pick.level++;
+            this.recompute(pick);
+            this.checkSynergies();
+            this.goldFound += 25;
+            this.banners.push({ text: 'FORGOTTEN ARMORY', sub: `${pick.def.name} Lv ${pick.level} · +25 Gold`, color: def.color });
+          } else {
+            this.damageMul += 0.1;
+            this.goldFound += 25;
+            this.banners.push({ text: 'FORGOTTEN ARMORY', sub: '+10% Damage · +25 Gold', color: def.color });
+          }
         }
       }
     }
@@ -2356,7 +2488,7 @@ export class SurvivorsSim {
         this.sfxQueue.push('boss');
       }
     }
-    this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul * (this.mutator?.spawnMul ?? 1);
+    this.spawnAcc += dt * spawnRate(this.time) * waveAt(this.act, this.time).spawnMul * (this.mutator?.spawnMul ?? 1) * (this.leyStormTime > 0 ? 1.6 : 1);
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
       if (this.enemies.length >= RUN.maxEnemies) {

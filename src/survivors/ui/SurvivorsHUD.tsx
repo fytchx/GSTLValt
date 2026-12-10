@@ -19,7 +19,8 @@ import { SettingsModal } from './SettingsModal';
 import { DEV_MENU, RunDevMenu } from './DevMenu';
 import { useSettings } from './useSettings';
 import { iconFor, isMedallionIcon } from './icons';
-import { CurrencyIcon, HeaderPlaque, OrnatePanel, UiGlyph } from './OrnateUI';
+import { CurrencyIcon, UiGlyph } from './OrnateUI';
+import { V2Button, V2Frame } from './V2';
 
 function fmtTime(t: number): string {
   const s = Math.max(0, Math.floor(t));
@@ -605,13 +606,16 @@ export const SurvivorsHUD: React.FC<{
       )}
 
       {paused && !settingsOpen && !devOpen && runState === 'playing' && (
-        <div className="sv-modal">
-          <OrnatePanel className="sv-modal-box sv-enter-anim">
-            <HeaderPlaque>
-              <h2 className="sv-plaque-h2">Paused</h2>
-            </HeaderPlaque>
+        <div className="sv-modal v2-modal-backdrop">
+          <V2Frame frame="frame_window_thin" className="v2-modal-win v2-pause-win sv-enter-anim">
+            <div className="v2-modal-head">
+              <h2>Paused</h2>
+              <span className="v2-muted">
+                Seed: <b>{sim.seedCode}</b>{sim.mutator ? ` · ${sim.mutator.name}` : ''}
+              </span>
+            </div>
 
-            <div className="sv-pause-stats">
+            <div className="v2-pause-stats">
               <div><span>HP</span><b>{Math.ceil(sim.hp)}/{Math.round(sim.maxHp)}</b></div>
               <div><span>Defense</span><b>{Math.round(sim.base.defense * 100)}%</b></div>
               <div><span>Atk Spd</span><b>+{Math.round(sim.attackSpeed * 100)}%</b></div>
@@ -620,58 +624,54 @@ export const SurvivorsHUD: React.FC<{
               <div><span>Crit</span><b>{Math.round(sim.critChance * 100)}%</b></div>
               <div><span>Damage</span><b>{Math.round(sim.damageMul * sim.base.damageMul * 100)}%</b></div>
               <div><span>Speed</span><b>{Math.round(sim.base.speed * sim.speedMul)}</b></div>
-              <div><span>Seed</span><b>{sim.seedCode}</b></div>
-              {sim.mutator && <div><span>Mutator</span><b>{sim.mutator.name}</b></div>}
             </div>
 
-            <div className="sv-build">
+            <div className="v2-pause-build">
               {sim.abilities.map((a) => (
-                <div key={a.def.id} className="sv-build-row">
-                  <span className="sv-build-icon" style={{ borderColor: a.def.color }}>
+                <div key={a.def.id} className="v2-pause-ab">
+                  <span className="v2-pause-ab-ic" style={{ borderColor: a.def.color }}>
                     {iconFor(a.def.id) ? <img src={iconFor(a.def.id)!} alt="" /> : a.def.glyph}
                   </span>
-                  <span className="sv-build-name">{ABILITIES[a.def.id].name}</span>
+                  <span className="v2-pause-ab-nm">{ABILITIES[a.def.id].name}</span>
                   <b>Lv {a.level}</b>
                 </div>
               ))}
               {[...sim.synergies].map((id) => (
-                <div key={id} className="sv-syn-own">
-                  Synergy: {SYNERGIES.find((s) => s.id === id)?.name}
+                <div key={id} className="v2-runend-syn">
+                  Synergy: {SYNERGIES.find((x) => x.id === id)?.name}
                 </div>
               ))}
             </div>
 
-            <div className="sv-modal-actions">
-              <button className="sv-btn sv-btn-primary" onClick={() => setPaused(false)}>
+            <div className="v2-pause-actions">
+              <V2Button size="wide" tone="gold" onClick={() => setPaused(false)}>
                 Resume
-              </button>
-              <button className="sv-btn" onClick={() => setSettingsOpen(true)}>
-                Settings
-              </button>
-              {DEV_MENU && (
-                <button className="sv-btn sv-dev-btn" onClick={() => setDevOpen(true)}>
-                  Dev Menu
-                </button>
-              )}
+              </V2Button>
+              <div className="v2-pause-row">
+                <V2Button tone="dark" onClick={() => setSettingsOpen(true)}>
+                  Settings
+                </V2Button>
+                {DEV_MENU && (
+                  <V2Button tone="dark" onClick={() => setDevOpen(true)}>
+                    Dev Menu
+                  </V2Button>
+                )}
+              </div>
               {!confirmAbandon ? (
-                <button className="sv-btn sv-btn-danger" onClick={() => setConfirmAbandon(true)}>
+                <V2Button size="wide" tone="red" onClick={() => setConfirmAbandon(true)}>
                   Abandon Run
-                </button>
+                </V2Button>
               ) : (
-                <div className="sv-confirm-box">
-                  <p className="sv-confirm-msg">End this run now and lose unbanked wave progress?</p>
-                  <div className="sv-confirm-row">
-                    <button className="sv-btn sv-btn-danger" onClick={onQuit}>
-                      Confirm Abandon
-                    </button>
-                    <button className="sv-btn" onClick={() => setConfirmAbandon(false)}>
-                      Keep Fighting
-                    </button>
+                <div className="v2-pause-confirm">
+                  <p className="v2-muted">End this run now and lose unbanked wave progress?</p>
+                  <div className="v2-pause-row">
+                    <V2Button tone="red" onClick={onQuit}>Confirm</V2Button>
+                    <V2Button tone="dark" onClick={() => setConfirmAbandon(false)}>Keep Fighting</V2Button>
                   </div>
                 </div>
               )}
             </div>
-          </OrnatePanel>
+          </V2Frame>
         </div>
       )}
 

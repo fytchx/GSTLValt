@@ -164,7 +164,7 @@ runTest('draft flags and always offers a synergy-completing pick on ability leve
       assert.equal(c!.completesSynergy, 'Sweeping Strikes');
       sim.choose(sim.choices.findIndex((x) => x !== c));
     } else {
-      assert.ok(sim.choices.every((x) => x.type === 'stat' && !!x.rarity), 'stat roll level');
+      assert.ok(sim.choices.every((x) => x.type === 'passive' || (x.type === 'stat' && !!x.rarity)), 'stat roll level');
       sim.choose(0);
     }
   }

@@ -327,7 +327,7 @@
 .v2-sheet .ui-subscreen-banner { display: none !important; }
 
 .v2-hub .ui-quickswap-backdrop { z-index: 70; }
-.v2-seals { overflow-y: auto; overscroll-behavior: contain; }
+.v2-seals { overflow: hidden; }
 .v2-seals .sv-altar { display: flex; flex-direction: column; }
 
 /* ---- title (v2: no panels, the painting is the screen) */
@@ -431,3 +431,101 @@
 .v2-daily-head span { margin-left: auto; font: 400 10px/1 system-ui, sans-serif; color: var(--v2-muted); }
 .v2-daily .v2-shelf-copy { gap: 1px; }
 .v2-daily .v2-btn img { width: 11px; height: 11px; }
+
+/* ---- Altar Seals v2 (4-wide medallion grid + paged sublists) */
+.v2-altar-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 2px; color: var(--v2-text); }
+.v2-altar-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.v2-altar-shrine { flex: 0 0 auto; }
+.v2-altar-head-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.v2-altar-head-copy b { font: 700 13px/1.1 "Cinzel", serif; color: var(--v2-gold); }
+.v2-altar-head-copy span { font-size: 11px; color: var(--v2-muted); }
+.v2-altar-head-copy span b { font: 700 11px/1 system-ui, sans-serif; color: var(--v2-text); }
+.v2-seals-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.v2-seals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; align-content: start; padding: 4px 2px; }
+.v2-medallion { position: relative; aspect-ratio: 1; border: 0; padding: 0; background-color: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--v2-text); }
+.v2-medallion.ready { filter: drop-shadow(0 0 6px rgba(242, 199, 90, 0.75)); }
+.v2-medallion-in { width: 46%; height: 46%; display: grid; place-items: center; }
+.v2-medallion-in img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.v2-medallion-glyph { font: 800 16px/1 "Cinzel", serif; color: var(--v2-gold); text-shadow: 0 1px 2px #000; }
+.v2-medallion-lbl { position: absolute; left: 4%; right: 4%; bottom: -14px; font: 600 9px/1.05 system-ui, sans-serif; color: var(--v2-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-medallion.open .v2-medallion-lbl { color: var(--v2-text); }
+.v2-seals-hint { text-align: center; margin: 10px 0 0; }
+.v2-medallion-sm { width: 48px; height: 48px; flex: 0 0 auto; display: grid; place-items: center; font: 700 16px/1 "Cinzel", serif; color: var(--v2-gold); }
+.v2-medallion-sm img { width: 58%; height: 58%; object-fit: contain; image-rendering: pixelated; }
+.v2-pop-whisper { margin: 0; font-size: 12px; line-height: 1.35; font-style: italic; color: var(--v2-muted); }
+.v2-pop-lore { margin: 0; font-size: 12px; line-height: 1.35; color: var(--v2-text); }
+.v2-pop-reward { font-size: 11.5px; color: #9be39b; background: rgba(20, 45, 25, 0.45); padding: 6px 8px; border-radius: 4px; }
+.v2-altar-list-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.v2-altar-rows { display: flex; flex-direction: column; gap: 4px; }
+.v2-altar-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; min-height: 44px; }
+.v2-altar-status { width: 20px; text-align: center; font: 800 13px/1 system-ui, sans-serif; color: var(--v2-muted); flex: 0 0 auto; }
+.v2-altar-status.ok { color: var(--v2-gold); }
+.v2-altar-row-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; color: var(--v2-muted); }
+.v2-altar-row-copy b { font: 700 11.5px/1.15 "Cinzel", serif; color: var(--v2-text); }
+
+/* ---- In-run v2 modals (LevelUp, Pause, RunEnd) */
+.v2-modal-backdrop { background: rgba(3, 4, 7, 0.78) !important; padding: 10px 8px !important; }
+.v2-modal-win { width: min(460px, 100%); max-height: 94dvh; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 8px; color: var(--v2-text); }
+.v2-modal-head { text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.v2-modal-head h2 { margin: 0; font: 800 18px/1.1 "Cinzel", serif; letter-spacing: 0.08em; color: var(--v2-gold); text-shadow: 0 2px 3px #000; }
+.v2-modal-head p { margin: 0; font-size: 11.5px; color: var(--v2-muted); }
+.v2-lose { color: #e25d52 !important; }
+
+/* LevelUp tall cards (3-column) */
+.v2-draft-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+.v2-draft-card { cursor: pointer; display: flex; flex-direction: column; padding: 2px; transition: transform 0.12s ease; }
+.v2-draft-card:active { transform: scale(0.98); }
+.v2-draft-card.syn-ready { filter: drop-shadow(0 0 8px rgba(242, 199, 90, 0.6)); }
+.v2-draft-card.pinned { filter: drop-shadow(0 0 8px rgba(95, 200, 255, 0.75)); }
+.v2-draft-card-inner { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-height: 220px; }
+.v2-draft-top { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.v2-draft-glyph { width: 38px; height: 38px; border: 1px solid; border-radius: 6px; background: rgba(0, 0, 0, 0.5); display: grid; place-items: center; font-size: 16px; }
+.v2-draft-glyph img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.v2-draft-badge { font: 800 9px/1 system-ui, sans-serif; letter-spacing: 0.06em; }
+.v2-draft-name { font: 700 11.5px/1.15 "Cinzel", serif; color: var(--v2-text); }
+.v2-draft-pool { font-size: 9px; color: var(--v2-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: -2px; }
+.v2-draft-text { font-size: 10.5px; line-height: 1.25; color: #d5ccb8; flex: 1; display: flex; align-items: center; justify-content: center; }
+.v2-draft-tags { display: flex; gap: 3px; justify-content: center; }
+.v2-draft-tags img { width: 14px; height: 14px; image-rendering: pixelated; }
+.v2-draft-syn { font-size: 9px; line-height: 1.15; color: #7ec8ff; }
+.v2-draft-syn.ready { color: var(--v2-gold); font-weight: 700; }
+.v2-draft-acts { display: flex; gap: 3px; width: 100%; margin-top: auto; }
+.v2-draft-mini { flex: 1; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(8, 10, 14, 0.78); color: var(--v2-text); font: 700 9px/1.2 system-ui, sans-serif; padding: 4px 2px; border-radius: 3px; cursor: pointer; }
+.v2-draft-mini.on { border-color: #5fc8ff; color: #5fc8ff; }
+.v2-draft-mini.banish { border-color: rgba(226, 93, 82, 0.55); color: #f08a80; }
+.v2-draft-reroll { width: 100%; }
+
+/* Pause v2 */
+.v2-pause-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: rgba(6, 7, 10, 0.55); padding: 6px; border-radius: 4px; font-size: 10.5px; }
+.v2-pause-stats div { display: flex; flex-direction: column; align-items: center; }
+.v2-pause-stats span { font-size: 9.5px; color: var(--v2-muted); }
+.v2-pause-stats b { color: var(--v2-text); }
+.v2-pause-build { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.v2-pause-ab { display: flex; align-items: center; gap: 5px; background: rgba(10, 12, 16, 0.65); padding: 4px 6px; border-radius: 4px; font-size: 11px; }
+.v2-pause-ab-ic { width: 22px; height: 22px; border: 1px solid; border-radius: 4px; display: grid; place-items: center; flex: 0 0 auto; }
+.v2-pause-ab-ic img { width: 16px; height: 16px; image-rendering: pixelated; }
+.v2-pause-ab-nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-pause-actions { display: flex; flex-direction: column; gap: 5px; }
+.v2-pause-actions > .v2-btn { width: 100%; }
+.v2-pause-row { display: flex; gap: 6px; }
+.v2-pause-row .v2-btn { flex: 1; }
+.v2-pause-confirm { display: flex; flex-direction: column; gap: 5px; text-align: center; }
+.v2-pause-confirm p { margin: 0; }
+
+/* RunEnd v2 */
+.v2-runend-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: rgba(6, 7, 10, 0.55); padding: 6px; border-radius: 4px; text-align: center; }
+.v2-runend-stats span { display: block; font-size: 9.5px; color: var(--v2-muted); }
+.v2-runend-stats b { font-size: 12.5px; color: var(--v2-text); }
+.v2-runend-syn { grid-column: 1 / -1; text-align: center; font-size: 10.5px; color: #7ec8ff; }
+.v2-runend-score { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px; }
+.v2-runend-score-lbl { font: 700 12px/1.1 "Cinzel", serif; color: var(--v2-text); }
+.v2-runend-score > b { font: 800 15px/1 "Cinzel", serif; }
+.v2-runend-xp-wrap { display: flex; flex-direction: column; gap: 3px; }
+.v2-runend-xp-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--v2-text); }
+.v2-runend-cur { display: flex; justify-content: center; gap: 8px; }
+.v2-runend-cur .v2-currency-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; font-size: 11.5px; color: var(--v2-text); }
+.v2-runend-cur .v2-currency-pill img { width: 14px; height: 14px; image-rendering: pixelated; }
+.v2-runend-gear { display: flex; flex-direction: column; gap: 4px; }
+.v2-runend-gear-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--v2-text); }
+.v2-runend-actions { display: flex; gap: 6px; }
+.v2-runend-actions .v2-btn { flex: 1; }

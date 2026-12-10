@@ -76,7 +76,7 @@ export const FLOOR_MUTATORS: Record<FloorMutatorId, FloorMutatorDef> = {
 
 export const FLOOR_MUTATOR_LIST: FloorMutatorDef[] = Object.values(FLOOR_MUTATORS);
 
-export type LandmarkKind = 'bloodShrine' | 'cursedAnvil' | 'shatteredReliquary';
+export type LandmarkKind = 'bloodShrine' | 'cursedAnvil' | 'shatteredReliquary' | 'leyCrystalVein' | 'soulBrazier' | 'forgottenArmory';
 
 export interface LandmarkDef {
   kind: LandmarkKind;
@@ -108,9 +108,37 @@ export const LANDMARKS: Record<LandmarkKind, LandmarkDef> = {
     color: '#a676e0',
     glyph: '◈',
   },
+  leyCrystalVein: {
+    kind: 'leyCrystalVein',
+    name: 'Ley-Crystal Vein',
+    desc: '+1 Ley Gem & +60 XP burst',
+    color: '#5fc8ff',
+    glyph: '◆',
+  },
+  soulBrazier: {
+    kind: 'soulBrazier',
+    name: 'Soul Brazier',
+    desc: '20s Frenzy & +10% Multi-Cast',
+    color: '#ff9a2e',
+    glyph: '🜂',
+  },
+  forgottenArmory: {
+    kind: 'forgottenArmory',
+    name: 'Forgotten Armory',
+    desc: '+1 Ability Level (or +10% Dmg) & +25 Gold',
+    color: '#c8a46a',
+    glyph: '⚔',
+  },
 };
 
-export const LANDMARK_KINDS: LandmarkKind[] = ['bloodShrine', 'cursedAnvil', 'shatteredReliquary'];
+export const LANDMARK_KINDS: LandmarkKind[] = [
+  'bloodShrine',
+  'cursedAnvil',
+  'shatteredReliquary',
+  'leyCrystalVein',
+  'soulBrazier',
+  'forgottenArmory',
+];
 
 export type ReliquaryChoiceId = 'empowerment' | 'awakening' | 'spoils';
 

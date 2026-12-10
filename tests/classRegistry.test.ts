@@ -43,7 +43,7 @@ runTest('registry: ability, synergy and class ids never collide', () => {
     assert.ok(!ab.has(s.id), `synergy id ${s.id} reuses an ability id`);
     assert.ok(CLASSES[s.classId], `synergy ${s.id}: unknown class ${s.classId}`);
     const kit = signatureAbilities(CLASSES[s.classId]);
-    for (const a of s.pair) assert.ok(kit.includes(a) || ABILITIES[a]?.shared, `synergy ${s.id}: ${a} not in ${s.classId} kit`);
+    for (const a of s.pair) assert.ok(kit.includes(a) || ABILITIES[a]?.pool === 'neutral', `synergy ${s.id}: ${a} not in ${s.classId} kit`);
   }
   for (const c of Object.values(CLASSES)) for (const sp of c.specs) {
     assert.ok(!ab.has(sp.id), `${sp.id}: spec id collides`);
