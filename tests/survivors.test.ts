@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 import { ABILITIES, CLASSES, MAX_ABILITY_LEVEL, MOVEMENT, RUN, SYNERGIES, synergyForPair } from '../src/survivors/data/index';
 import { computeRunStats } from '../src/survivors/engine/statCalc';
+import { setPieceInCell, setPiecesInRect } from '../src/survivors/engine/worldLayout';
 
 function runTest(name: string, fn: () => void): void {
   fn();
@@ -424,19 +425,60 @@ runTest('chunk2: seeded formation wave fires at 75s', () => {
   assert.ok(sim.lastFormationKind === 'breachRing' || sim.lastFormationKind === 'stalkerPhalanx', 'formation spawned at 75s');
 });
 
-runTest('chunk3: seeded floor mutator and 2-3 arena landmarks spawn at run start', () => {
+runTest('discovery: no landmarks at run start; the Director finds them later, off screen, deterministically', () => {
   const a = new SurvivorsSim({ classId: 'warrior', seed: 'MUT-300' });
   const b = new SurvivorsSim({ classId: 'warrior', seed: 'MUT-300' });
   assert.ok(a.mutator && b.mutator && a.mutator.id === b.mutator.id);
-  assert.ok(a.landmarks.length >= 2 && a.landmarks.length <= 3);
-  assert.deepEqual(a.landmarks, b.landmarks);
+  assert.equal(a.landmarks.length, 0, 'nothing handed out at the start');
+  for (const sim of [a, b]) {
+    sim.devGod = true;
+    steps(sim, 70);
+    assert.equal(sim.landmarks.length, 0, 'nothing before minTime');
+    // walk east to earn explore luck
+    for (let i = 0; i < 240 * 60 && sim.discoveriesSpawned === 0; i++) {
+      sim.px += 1.2;
+      sim.faceX = 1;
+      sim.faceY = 0;
+      sim.step();
+      if (sim.state === 'levelup') sim.choose(0);
+      if (sim.state === 'reliquary') sim.chooseReliquary(0);
+    }
+  }
+  assert.ok(a.discoveriesSpawned >= 1, 'the Director spawned a find');
+  assert.deepEqual(a.landmarks.map((l) => [l.kind, l.x, l.y]), b.landmarks.map((l) => [l.kind, l.x, l.y]));
+});
 
-  // Walking onto a landmark marks it used and applies its effect
-  const lm = a.landmarks[0];
-  a.px = lm.x;
-  a.py = lm.y;
-  a.step(1 / 60);
+runTest('discovery: spawnDiscovery places finds off screen and walking onto one uses it', () => {
+  const sim = new SurvivorsSim({ classId: 'mage', seed: 'DSC-001' });
+  sim.devGod = true;
+  steps(sim, 1);
+  const lm = sim.spawnDiscovery()!;
+  const d = Math.hypot(lm.x - sim.px, lm.y - sim.py);
+  assert.ok(d >= 600, `spawned ${Math.round(d)} away (off screen)`);
+  assert.equal(lm.seen, false);
+  sim.px = lm.x;
+  sim.py = lm.y;
+  sim.step(1 / 60);
   assert.equal(lm.used, true);
+  assert.equal(lm.seen, true);
+});
+
+runTest('world layout: start cell is the Act start piece and layout is seeded', () => {
+  const ox = RUN.arenaW / 2;
+  const oy = RUN.arenaH / 2;
+  const s0 = setPieceInCell(0, 0, 123, 'prison', ox, oy)!;
+  assert.equal(s0.def.id, 'guardhouseEntry');
+  const near1 = setPiecesInRect(ox - 3000, oy - 3000, ox + 3000, oy + 3000, 123, 'prison', ox, oy).map((p) => `${p.def.id}@${p.x},${p.y}`);
+  const near2 = setPiecesInRect(ox - 3000, oy - 3000, ox + 3000, oy + 3000, 123, 'prison', ox, oy).map((p) => `${p.def.id}@${p.x},${p.y}`);
+  const other = setPiecesInRect(ox - 3000, oy - 3000, ox + 3000, oy + 3000, 999, 'prison', ox, oy).map((p) => `${p.def.id}@${p.x},${p.y}`);
+  assert.deepEqual(near1, near2);
+  assert.notDeepEqual(near1, other);
+  assert.ok(near1.length >= 12, `pieces around the start: ${near1.length}`);
+  // footprints never overlap
+  const ps = setPiecesInRect(ox - 3000, oy - 3000, ox + 3000, oy + 3000, 123, 'prison', ox, oy);
+  for (let i = 0; i < ps.length; i++)
+    for (let j = i + 1; j < ps.length; j++)
+      assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) >= ps[i].def.radius + ps[j].def.radius, 'no overlap');
 });
 
 runTest('chunk3: reliquary chest opens 3 tactical choices and applies selection', () => {

@@ -12,7 +12,10 @@ import { ABILITY_VFX } from '../data/vfx';
 import { ABILITIES } from '../data/abilities';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
-import { getFloorArt, PALE_PROPS, type FloorArt, type FloorRect } from './floorAssets';
+import { getDiscoveryArt, getFloorArt, PALE_PROPS, type DiscoveryArt, type FloorArt, type FloorRect } from './floorAssets';
+import { setPiecesInRect } from '../engine/worldLayout';
+import type { ActId } from '../data/acts';
+import { DISCOVERY } from '../data/discovery';
 import type { Rect } from './art/atlasData';
 
 type Sprite = HTMLCanvasElement;
@@ -137,7 +140,9 @@ function splatBaseLayer(
   sc.globalCompositeOperation = 'source-over';
   sc.clearRect(0, 0, CHUNK_SZ, CHUNK_SZ);
   sc.imageSmoothingEnabled = true;
-  sc.drawImage(_maskCanvas!, 0, 0, NOISE_GRID, NOISE_GRID, 0, 0, CHUNK_SZ, CHUNK_SZ);
+  // Sample grid points at texel centres so chunk edges land exactly on the
+  // shared edge values: neighbouring chunks now blend seamlessly.
+  sc.drawImage(_maskCanvas!, 0.5, 0.5, NOISE_GRID - 1, NOISE_GRID - 1, 0, 0, CHUNK_SZ, CHUNK_SZ);
   sc.globalCompositeOperation = 'source-in';
   sc.drawImage(baseImg, srcX, srcY, baseImg.width, baseImg.height, 0, 0, CHUNK_SZ, CHUNK_SZ);
   sc.globalCompositeOperation = 'source-over';
@@ -168,7 +173,20 @@ interface FloorObj {
   alpha: number;
   tint: number;
   rad: number; // world bounding radius
+  /** Drawn from the discovery atlas (upright set-piece prop) instead of the floor atlas. */
+  disc?: boolean;
+  light?: boolean;
 }
+
+/** Run layout the floor chunks bake set pieces from (set by the renderer each frame). */
+interface LayoutCtx {
+  seed: number;
+  act: ActId;
+  ox: number;
+  oy: number;
+}
+let _layout: LayoutCtx | null = null;
+let _disc: DiscoveryArt | null = null;
 
 const TINTS = ['rgba(12,10,8,0.14)', 'rgba(8,10,16,0.14)', 'rgba(18,14,10,0.10)', 'rgba(10,14,12,0.12)'];
 
@@ -203,7 +221,7 @@ function stoneWeight(wx: number, wy: number, seed: number): number {
 const _objCache = new Map<string, FloorObj[]>();
 
 function chunkObjects(cx: number, cy: number, seed: number, frames: Record<string, FloorRect>): FloorObj[] {
-  const key = `${cx},${cy},${seed}`;
+  const key = `${cx},${cy},${seed},${_layout ? `${_layout.seed}|${_layout.act}|${_layout.ox}|${_layout.oy}` : '-'},${_disc?.ready ? 1 : 0}`;
   const hit = _objCache.get(key);
   if (hit) return hit;
   const r = lcg(hash2d(cx, cy, seed + 4099) || 1);
@@ -219,6 +237,38 @@ function chunkObjects(cx: number, cy: number, seed: number, frames: Record<strin
     return o;
   };
 
+  // Set pieces near this chunk: random islands/clusters keep out of their footprint,
+  // and the pieces centred in this chunk add their parts (neighbours draw them too).
+  const pieces = _layout ? setPiecesInRect(ox - 300, oy - 300, ox + CHUNK_SZ + 300, oy + CHUNK_SZ + 300, _layout.seed, _layout.act, _layout.ox, _layout.oy) : [];
+  const inPiece = (x: number, y: number, pad: number): boolean => pieces.some((p) => Math.hypot(p.x - x, p.y - y) < p.def.radius + pad);
+  for (const p of pieces) {
+    if (p.x < ox || p.x >= ox + CHUNK_SZ || p.y < oy || p.y >= oy + CHUNK_SZ) continue;
+    const pr = lcg(p.salt || 1);
+    const order: Record<string, FloorObj['layer']> = { island: 0, decal: 1, ley: 2, prop: 3 };
+    for (const part of p.def.parts) {
+      const fr = frames[part.name];
+      const dr = !fr && _disc?.ready ? _disc.frames[part.name] : undefined;
+      const rect = fr ?? dr;
+      const rr = pr();
+      if (!rect) continue;
+      const scale = part.w / rect.w;
+      const upright = !!dr;
+      out.push({
+        layer: order[part.layer],
+        name: part.name,
+        x: p.x + part.dx,
+        y: p.y + part.dy,
+        rot: upright ? 0 : part.rot ?? rr * Math.PI * 2,
+        scale,
+        alpha: part.alpha ?? (part.layer === 'island' ? 0.95 : part.layer === 'prop' ? 0.95 : 0.75),
+        tint: 0,
+        rad: Math.hypot(rect.w, rect.h) * 0.5 * scale,
+        disc: upright,
+        light: part.light || part.name === 'prop_brazier_lit',
+      });
+    }
+  }
+
   // Islands: up to 2, only where the stone layer is showing, never overlapping.
   const islands: FloorObj[] = [];
   for (let t = 0; t < 6 && islands.length < 2; t++) {
@@ -233,6 +283,7 @@ function chunkObjects(cx: number, cy: number, seed: number, frames: Record<strin
     const scale = lerp(FLOOR_SCALE.island);
     const rad = Math.hypot(rect.w, rect.h) * 0.5 * scale;
     if (islands.some((o) => Math.hypot(o.x - x, o.y - y) < o.rad + rad)) continue;
+    if (inPiece(x, y, rad * 0.6)) continue;
     const o = add(0, name, x, y, scale, 0.9 + r() * 0.08);
     if (o) islands.push(o);
   }
@@ -267,6 +318,7 @@ function chunkObjects(cx: number, cy: number, seed: number, frames: Record<strin
       cxw = ox + r() * CHUNK_SZ;
       cyw = oy + r() * CHUNK_SZ;
     }
+    if (inPiece(cxw, cyw, 20)) continue;
     const pool = PROPS_BY_REGION[regionAt(cxw, cyw, seed)];
     const n = 3 + Math.floor(r() * 4);
     for (let k = 0; k < n; k++) {
@@ -347,13 +399,30 @@ function buildNaturalFloorChunk(
         if (o.x + o.rad < ox || o.x - o.rad > ox + CHUNK_SZ || o.y + o.rad < oy || o.y - o.rad > oy + CHUNK_SZ) continue;
         objs.push(o);
         const own = nx === cx && ny === cy;
-        if (own && (o.name === 'island_ritual_circle' || o.name === 'prop_candle_stub_1')) lights.push({ x: o.x, y: o.y });
+        if (own && (o.light || o.name === 'island_ritual_circle' || o.name === 'prop_candle_stub_1')) lights.push({ x: o.x, y: o.y });
       }
     }
   }
   objs.sort((a, b) => a.layer - b.layer);
 
   for (const o of objs) {
+    if (o.disc) {
+      const dr = _disc?.frames[o.name];
+      if (!dr || !_disc?.image) continue;
+      const w = dr.w * o.scale;
+      const h = dr.h * o.scale;
+      // soft contact shadow, then the upright prop standing on its base
+      g.save();
+      g.globalAlpha = 0.38;
+      g.fillStyle = '#000';
+      g.beginPath();
+      g.ellipse(o.x - ox, o.y - oy + h * 0.38, w * 0.42, Math.max(4, w * 0.14), 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = o.alpha;
+      g.drawImage(_disc.image, dr.x, dr.y, dr.w, dr.h, o.x - ox - w / 2, o.y - oy - h / 2, w, h);
+      g.restore();
+      continue;
+    }
     const rect = frames[o.name];
     g.save();
     g.translate(o.x - ox, o.y - oy);
@@ -823,6 +892,9 @@ export class SurvivorsRenderer {
   quality: 'low' | 'medium' | 'high' = 'medium';
   private chunks = new Map<string, FloorChunk>();
   private chunkSeed = 7;
+  private disc: DiscoveryArt = getDiscoveryArt();
+  private discReady = false;
+  private layoutKey = '';
   private shadow: Sprite;
   private fxa: FxAtlas;
   /** Player settings the renderer honours (set by the HUD). */
@@ -891,6 +963,17 @@ export class SurvivorsRenderer {
     if (this.floorArt.ready && !this.floorIsNatural) {
       this.chunks.clear();
       this.floorIsNatural = true;
+    }
+    // seeded set pieces are baked into floor chunks: rebuild when the run or the art changes
+    {
+      const lk = `${sim.rng.seed}|${sim.act.id}|${sim.originX}|${sim.originY}`;
+      if (lk !== this.layoutKey || (this.disc.ready && !this.discReady)) {
+        this.layoutKey = lk;
+        this.discReady = this.disc.ready;
+        _layout = { seed: sim.rng.seed, act: sim.act.id, ox: sim.originX, oy: sim.originY };
+        _disc = this.disc;
+        this.chunks.clear();
+      }
     }
 
     // chunk-hashed infinite floor: each 512x512 chunk has deterministic tile
@@ -1121,8 +1204,23 @@ export class SurvivorsRenderer {
       ctx.lineWidth = 2;
       ctx.stroke();
       const alt = art ? this.atlas.frames('altar', 'idle') : undefined;
+      const lmr = this.disc.ready ? this.disc.frames[`lm_${lm.kind}`] : undefined;
       ctx.globalAlpha = 1;
-      if (alt) {
+      if (lmr && this.disc.image) {
+        const aura = this.disc.tint('aura', def.color);
+        if (aura) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.32 + 0.12 * Math.sin(sim.time * 3 + lm.y);
+          ctx.drawImage(aura, lm.x - 46 * pulse, lm.y - 30 * pulse, 92 * pulse, 60 * pulse);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+        }
+        const h = 58;
+        const w = (lmr.w / lmr.h) * h;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(this.disc.image, lmr.x, lmr.y, lmr.w, lmr.h, lm.x - w / 2, lm.y + 14 - h, w, h);
+        ctx.imageSmoothingEnabled = false;
+      } else if (alt) {
         this.atlas.draw(ctx, alt[((sim.time * 6) | 0) % alt.length], lm.x, lm.y + 12, ART_HEIGHT.altar, false, false, 'altar');
       } else {
         ctx.fillStyle = '#181a24';
@@ -1136,7 +1234,7 @@ export class SurvivorsRenderer {
       ctx.fillStyle = def.color;
       ctx.font = 'bold 9px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(def.name, lm.x, alt ? lm.y + 12 - ART_HEIGHT.altar - 4 : lm.y - 20);
+      ctx.fillText(def.name, lm.x, lmr ? lm.y + 14 - 62 : alt ? lm.y + 12 - ART_HEIGHT.altar - 4 : lm.y - 20);
       ctx.restore();
     }
 
@@ -1168,7 +1266,16 @@ export class SurvivorsRenderer {
       for (const c of sim.crates) {
         if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
         ctx.drawImage(this.shadow, c.x - 13, c.y + 7, 26, 8);
-        if (cr && this.atlas.image) {
+        const vh = ((Math.floor(c.x) * 73856093) ^ (Math.floor(c.y) * 19349663)) >>> 0;
+        const dn = vh % 3 === 0 ? 'barrel_0' : vh % 3 === 1 ? 'crate_0' : 'crate_alt';
+        const dcr = this.disc.ready ? this.disc.frames[dn] : undefined;
+        if (dcr && this.disc.image) {
+          const h = 28;
+          const w = (dcr.w / dcr.h) * h;
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(this.disc.image, dcr.x, dcr.y, dcr.w, dcr.h, c.x - w / 2, c.y + 11 - h, w, h);
+          ctx.imageSmoothingEnabled = false;
+        } else if (cr && this.atlas.image) {
           // the prop is stored at floor scale (2x); a crate reads best at half that
           const cw = cr[2] / 2;
           const ch = cr[3] / 2;
@@ -1607,7 +1714,45 @@ export class SurvivorsRenderer {
       ctx.stroke();
       ctx.restore();
     };
-    for (const lm of sim.landmarks) if (!lm.used) drawPointer(lm.x, lm.y, '#b37dff');
+    // Discovered landmarks get the pointer; undiscovered ones only a faint edge glow (the tell).
+    for (const lm of sim.landmarks) {
+      if (lm.used) continue;
+      if (lm.seen) {
+        drawPointer(lm.x, lm.y, '#b37dff');
+        continue;
+      }
+      const ddx = lm.x - sim.px;
+      const ddy = lm.y - sim.py;
+      const dist = Math.hypot(ddx, ddy);
+      if (dist > DISCOVERY.tellRange) continue;
+      const near = 1 - dist / DISCOVERY.tellRange;
+      const col = LANDMARKS[lm.kind].color;
+      const glow = this.disc.tint('streak', col);
+      const ccx = this.camX + viewW / 2;
+      const ccy = this.camY + viewH / 2;
+      const halfW = viewW / 2;
+      const halfH = viewH / 2;
+      const sc2 = Math.min(Math.abs(ddx) > 1e-3 ? halfW / Math.abs(ddx) : 1e9, Math.abs(ddy) > 1e-3 ? halfH / Math.abs(ddy) : 1e9);
+      const ex = ccx + ddx * sc2;
+      const ey = ccy + ddy * sc2;
+      const onSide = Math.abs(ddx) * halfH > Math.abs(ddy) * halfW;
+      const alpha = (0.12 + near * 0.5) * (0.7 + 0.3 * Math.sin(sim.time * 2.2 + lm.x * 0.01));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      ctx.translate(ex, ey);
+      if (!onSide) ctx.rotate(Math.PI / 2);
+      const len = 90 + near * 80;
+      if (glow) ctx.drawImage(glow, -14, -len / 2, 28, len);
+      else {
+        const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, len / 2);
+        gr.addColorStop(0, col);
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gr;
+        ctx.fillRect(-14, -len / 2, 28, len);
+      }
+      ctx.restore();
+    }
     for (const c of sim.chests) drawPointer(c.x, c.y, '#f2c14e');
     if (sim.trader && sim.trader.alive) drawPointer(sim.trader.x, sim.trader.y, '#b37dff');
     for (const e of sim.elitesAlive) if (e.alive) drawPointer(e.x, e.y, '#eb5757');

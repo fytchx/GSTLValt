@@ -35,7 +35,7 @@ export const CRATE_RULES = {
   spawnMin: 240,
   spawnMax: 460,
   /** Crates further than this from the hero are removed (infinite map). */
-  despawn: 900,
+  despawn: 1400,
   /** Hero walking within this radius smashes it. */
   touchRadius: 26,
   hitRadius: 14,

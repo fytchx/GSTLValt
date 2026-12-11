@@ -58,6 +58,8 @@ import {
   VFX_THROTTLE,
 } from '../data/index';
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
+import { CRATE_DISCOVERY, DISCOVERY, LANDMARK_TIER, type DiscoveryTier } from '../data/discovery';
+import { ringAt, setPiecesInRect } from './worldLayout';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
 import { LEY_GEM_SOURCES } from '../data/currencies';
@@ -141,6 +143,10 @@ export interface Landmark {
   x: number;
   y: number;
   used: boolean;
+  /** The hero has had it on screen (undiscovered ones show only a faint edge tell). */
+  seen: boolean;
+  /** Set-piece slot it sits in, if any. */
+  slot?: string;
 }
 
 /** Power-up lying on the floor until grabbed. */
@@ -520,6 +526,16 @@ export class SurvivorsSim {
   private echoSpawned = false;
   powerUps: PowerUp[] = [];
   private crateTimer = CRATE_RULES.first;
+  /** Run start: the centre of the seeded world layout (set pieces, rings). */
+  readonly originX = RUN.arenaW / 2;
+  readonly originY = RUN.arenaH / 2;
+  /** Discovery Director state (data/discovery.ts). */
+  discoveryLuck = 0;
+  discoveryPity = 0;
+  discoveriesSpawned = 0;
+  private exploredCells = new Set<string>();
+  private lastKillsForLuck = 0;
+  private usedSlots = new Set<string>();
   /** Seconds of Fervor left (power-up). */
   fervor = 0;
   magnetTime = 0;
@@ -569,13 +585,16 @@ export class SurvivorsSim {
     this.damageMul = scalar.damageMul + (this.mutator?.damageBonus ?? 0);
     this.hasteBonus += this.mutator?.hasteBonus ?? 0;
     this.critBonus += this.mutator?.critBonus ?? 0;
-    this.spawnInitialLandmarks();
     if (this.mutator) {
       this.banners.push({ text: this.mutator.name.toUpperCase(), sub: this.mutator.desc, color: this.mutator.color });
     }
     this.rerolls = this.base.rerolls + Math.max(0, opts.rerollTokens ?? 0);
     this.enhancers = new Set(opts.enhancers ?? []);
     this.act = ACTS[opts.actId ?? 'prison'];
+    {
+      const [a, b] = CRATE_DISCOVERY.first;
+      this.crateTimer = a + this.rng.discoveryRng() * (b - a);
+    }
     this.unlockedSet = opts.unlockedAbilities ? new Set(opts.unlockedAbilities) : null;
     this.tagBias = [...(opts.tagBias ?? [])];
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
@@ -2014,11 +2033,17 @@ export class SurvivorsSim {
     // spawn
     this.crateTimer -= dt;
     if (this.crateTimer <= 0) {
-      this.crateTimer = R.every;
-      if (this.crates.length < R.maxAlive) {
-        const a = this.rng.eventRng() * Math.PI * 2;
-        const d = R.spawnMin + this.rng.eventRng() * (R.spawnMax - R.spawnMin);
-        this.crates.push({ x: this.px + Math.cos(a) * d, y: this.py + Math.sin(a) * d, alive: true });
+      // found, not handed out: jittered timing, just off screen, sometimes a pair
+      const C = CRATE_DISCOVERY;
+      const dr = this.rng.discoveryRng;
+      this.crateTimer = C.every[0] + dr() * (C.every[1] - C.every[0]);
+      const count = dr() < C.pairChance ? 2 : 1;
+      const a = dr() * Math.PI * 2;
+      const d = C.spawnMin + dr() * (C.spawnMax - C.spawnMin);
+      for (let k = 0; k < count && this.crates.length < R.maxAlive; k++) {
+        const ka = a + k * 0.35;
+        const kd = d + k * 40;
+        this.crates.push({ x: this.px + Math.cos(ka) * kd, y: this.py + Math.sin(ka) * kd, alive: true });
       }
     }
     // touch + friendly shots smash; far crates are dropped
@@ -2262,25 +2287,101 @@ export class SurvivorsSim {
     this.banners.push({ text: 'LEY-STORM SURGE', sub: '25s of +60% Swarms & 2x XP/Gold!', color: '#5fc8ff' });
   }
 
-  private spawnInitialLandmarks(): void {
-    const count = 2 + Math.floor(this.rng.eventRng() * 2);
-    const pool = LANDMARK_KINDS.slice();
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng.eventRng() * (i + 1));
-      const t = pool[i];
-      pool[i] = pool[j];
-      pool[j] = t;
+  /** Discovery Director: fill the hidden luck meter and roll for an off-screen find. */
+  private stepDiscovery(dt: number): void {
+    const D = DISCOVERY;
+    // explore credit: entering a never-visited cell
+    const ek = `${Math.floor(this.px / D.exploreCell)},${Math.floor(this.py / D.exploreCell)}`;
+    if (!this.exploredCells.has(ek)) {
+      this.exploredCells.add(ek);
+      if (this.exploredCells.size > 1) this.discoveryLuck += D.luckPerNewCell;
     }
-    for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + this.rng.eventRng() * 0.9;
-      const dist = 240 + this.rng.eventRng() * 160;
-      this.landmarks.push({
-        kind: pool[i % pool.length],
-        x: this.px + Math.cos(ang) * dist,
-        y: this.py + Math.sin(ang) * dist,
-        used: false,
-      });
+    const k = this.stats.kills;
+    this.discoveryLuck += dt * D.luckPerSec + (k - this.lastKillsForLuck) * D.luckPerKill;
+    this.lastKillsForLuck = k;
+    // forget far-away unused finds, mark seen ones
+    let n = 0;
+    for (const lm of this.landmarks) {
+      const dx = lm.x - this.px;
+      const dy = lm.y - this.py;
+      const d2 = dx * dx + dy * dy;
+      if (!lm.used && d2 > D.despawn * D.despawn) {
+        if (lm.slot) this.usedSlots.delete(lm.slot);
+        continue;
+      }
+      if (!lm.seen && d2 < D.seenRange * D.seenRange) lm.seen = true;
+      this.landmarks[n++] = lm;
     }
+    this.landmarks.length = n;
+    if (this.time < D.minTime || this.discoveryLuck < D.threshold) return;
+    this.discoveryLuck -= D.threshold;
+    const active = this.landmarks.reduce((c, lm) => c + (lm.used ? 0 : 1), 0);
+    if (active >= D.maxActive) return;
+    const r = this.rng.discoveryRng;
+    if (r() >= D.baseChance + this.discoveryPity * D.pityStep) {
+      this.discoveryPity++;
+      return;
+    }
+    this.discoveryPity = 0;
+    this.spawnDiscovery();
+  }
+
+  /** Place one landmark just off screen, preferring a set-piece slot ahead of the hero. */
+  spawnDiscovery(): Landmark | null {
+    const D = DISCOVERY;
+    const r = this.rng.discoveryRng;
+    const fl = Math.hypot(this.faceX, this.faceY) || 1;
+    const fx = this.faceX / fl;
+    const fy = this.faceY / fl;
+    const rareOk = this.time >= D.rareMinTime;
+    const tierFor = (x: number, y: number): DiscoveryTier => {
+      const ring = ringAt(Math.hypot(x - this.originX, y - this.originY));
+      const canRare = rareOk && D.tierRings.rare.includes(ring);
+      if (!canRare) return 'uncommon';
+      const tot = D.tierWeights.uncommon + D.tierWeights.rare;
+      return r() * tot < D.tierWeights.rare ? 'rare' : 'uncommon';
+    };
+    // 1) a free set-piece slot in the spawn band, scored by how far ahead it is
+    const pieces = setPiecesInRect(this.px - D.spawnMax, this.py - D.spawnMax, this.px + D.spawnMax, this.py + D.spawnMax, this.rng.seed, this.act.id, this.originX, this.originY);
+    let best: { x: number; y: number; slot: string; score: number } | null = null;
+    for (const p of pieces) {
+      const sl = p.def.landmarkSlot;
+      if (!sl) continue;
+      const slot = `${p.key}`;
+      if (this.usedSlots.has(slot)) continue;
+      const x = p.x + sl.dx;
+      const y = p.y + sl.dy;
+      const d = Math.hypot(x - this.px, y - this.py);
+      if (d < D.spawnMin || d > D.spawnMax) continue;
+      const ahead = ((x - this.px) * fx + (y - this.py) * fy) / d;
+      const score = ahead * D.forwardBias + r() * (1 - D.forwardBias);
+      if (!best || score > best.score) best = { x, y, slot, score };
+    }
+    let x: number;
+    let y: number;
+    let slot: string | undefined;
+    if (best && r() < 0.8) {
+      x = best.x;
+      y = best.y;
+      slot = best.slot;
+    } else {
+      // 2) open ground, biased toward the heading
+      const base = Math.atan2(fy, fx);
+      const spread = Math.PI * (1 - D.forwardBias * 0.7);
+      const a = base + (r() * 2 - 1) * spread;
+      const d = D.spawnMin + r() * (D.spawnMax - D.spawnMin);
+      x = this.px + Math.cos(a) * d;
+      y = this.py + Math.sin(a) * d;
+    }
+    const tier = tierFor(x, y);
+    const pool = LANDMARK_KINDS.filter((kd) => LANDMARK_TIER[kd] === tier);
+    const fresh = pool.filter((kd) => !this.landmarks.some((lm) => lm.kind === kd));
+    const pick = (fresh.length ? fresh : pool)[Math.floor(r() * (fresh.length ? fresh.length : pool.length))];
+    const lm: Landmark = { kind: pick, x: Math.round(x), y: Math.round(y), used: false, seen: false, slot };
+    if (slot) this.usedSlots.add(slot);
+    this.landmarks.push(lm);
+    this.discoveriesSpawned++;
+    return lm;
   }
 
   private stepLandmarks(): void {
@@ -2632,6 +2733,7 @@ export class SurvivorsSim {
     this.stepZones(dt);
     this.stepGems(dt);
     this.stepChests();
+    this.stepDiscovery(dt);
     this.stepLandmarks();
     this.stepCrates(dt);
     this.stepTrader();

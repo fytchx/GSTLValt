@@ -400,3 +400,10 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 - 2026-12-11: DEV is gated by ?dev=1 (localStorage dstlv_dev). PWA: public/manifest.webmanifest, public/sw.js (pass-through), icon-192/512. __BUILD_ID__ and __BUILD_DATE__ are defined in vite.config.ts and shown in Settings. Bottom-only scroll uses .v2-bottom-scroll and .v2-tlist.
 
 - 2026-12-11 floor tuning: objects are placed in world space per chunk (chunkObjects, cached) and each chunk draws its neighbours' objects too, so there is no edge clipping. FLOOR_SCALE (island 0.30-0.42, decal 0.26-0.42, prop 0.36-0.50) and FLOOR_GLOOM 0.36 (constant) live in renderer.ts. Islands appear only on stone regions; decals and props are themed by region (earth/stone/ash); props come in clusters. Each base texture squeezes into one 512 chunk.
+
+## 2026-12-11 Acts plan step 1 (Hark)
+- data/setPieces.ts (9 Act 1 set pieces) + engine/worldLayout.ts (seeded 750u cells, rings inner<900 middle<1900 outer). Set pieces are baked into floor chunks (renderer chunkObjects; random islands/clusters avoid their footprint).
+- data/discovery.ts + sim.stepDiscovery/spawnDiscovery: luck meter, pity, tiers, off-screen spawn preferring set-piece landmarkSlots ahead of the hero. Own RNG stream rng.discoveryRng (golden unchanged). Landmark.seen controls the pointer vs the edge tell.
+- Art: art/discovery/*.jpg -> scripts/art/cut_discovery.py -> public/assets/arena/discovery (atlas webp + json, tell_*.png). canvas/floorAssets.ts DiscoveryArt. Landmarks, crates and set-piece props use it.
+- Floor seam fix: splat mask sampled at texel centres (no more faint chunk squares).
+- NEXT: step 2 (satchel + Crimson Trail, Whispering Grate, Brazier of the Penitent). Gemini art batch 2 prompt sent (art/discovery2, cut_discovery2.py).

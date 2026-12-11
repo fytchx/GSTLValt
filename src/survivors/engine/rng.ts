@@ -74,6 +74,8 @@ export interface RunRngStreams {
   readonly combatRng: PrngFn;
   /** Ley Gem drop rolls (own stream so gems never shift combat or loot parity). */
   readonly gemRng: PrngFn;
+  /** Discovery Director + crate placement (own stream so finds never shift combat parity). */
+  readonly discoveryRng: PrngFn;
 }
 
 export function createRunRng(seed?: number | string): RunRngStreams {
@@ -87,5 +89,6 @@ export function createRunRng(seed?: number | string): RunRngStreams {
     draftRng: mulberry32(numeric ^ 0x27d4eb2f),
     combatRng: mulberry32(numeric ^ 0x165667b1),
     gemRng: mulberry32(numeric ^ 0x5bd1e995),
+    discoveryRng: mulberry32(numeric ^ 0x6a09e667),
   };
 }

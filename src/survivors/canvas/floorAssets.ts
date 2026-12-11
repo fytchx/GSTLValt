@@ -185,3 +185,76 @@ export function getFloorArt(): FloorArt {
   if (!cachedFloorArt) cachedFloorArt = new FloorArt();
   return cachedFloorArt;
 }
+
+// ---- Discovery art (Acts plan step 1): landmarks, set-piece props, breakables, tells ----
+export class DiscoveryArt {
+  ready = false;
+  image: HTMLImageElement | null = null;
+  frames: Record<string, FloorRect> = {};
+  tellStreak: HTMLImageElement | null = null;
+  tellRing: HTMLImageElement | null = null;
+  tellAura: HTMLImageElement | null = null;
+  private tinted = new Map<string, HTMLCanvasElement>();
+
+  constructor() {
+    if (typeof Image === 'undefined' || typeof fetch === 'undefined') return;
+    void this.load();
+  }
+
+  private url(file: string): string {
+    const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+    return `${base}assets/arena/discovery/${file}`;
+  }
+
+  private img(file: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error(file));
+      im.src = this.url(file);
+    });
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const [atlas, res] = await Promise.all([this.img('discovery_atlas.webp'), fetch(this.url('discovery_atlas.json'))]);
+      const meta = (await res.json()) as FloorAtlasData;
+      this.image = atlas;
+      this.frames = meta.frames ?? {};
+      this.ready = true;
+    } catch {
+      this.ready = false;
+    }
+    try {
+      [this.tellStreak, this.tellRing, this.tellAura] = await Promise.all([this.img('tell_streak.png'), this.img('tell_ring.png'), this.img('tell_aura.png')]);
+    } catch {
+      /* tells fall back to drawn gradients */
+    }
+  }
+
+  /** A black-backed glow recoloured to `color` (cached), for additive drawing. */
+  tint(which: 'streak' | 'ring' | 'aura', color: string): HTMLCanvasElement | null {
+    const src = which === 'streak' ? this.tellStreak : which === 'ring' ? this.tellRing : this.tellAura;
+    if (!src || typeof document === 'undefined') return null;
+    const key = `${which}|${color}`;
+    let c = this.tinted.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = src.naturalWidth;
+      c.height = src.naturalHeight;
+      const g = c.getContext('2d')!;
+      g.drawImage(src, 0, 0);
+      g.globalCompositeOperation = 'multiply';
+      g.fillStyle = color;
+      g.fillRect(0, 0, c.width, c.height);
+      this.tinted.set(key, c);
+    }
+    return c;
+  }
+}
+
+let cachedDiscoveryArt: DiscoveryArt | null = null;
+export function getDiscoveryArt(): DiscoveryArt {
+  if (!cachedDiscoveryArt) cachedDiscoveryArt = new DiscoveryArt();
+  return cachedDiscoveryArt;
+}

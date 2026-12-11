@@ -78,3 +78,12 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - `renderer.ts` bakes noise-splatted earth/stone/ash, non-overlapping stone islands, soft-edged decals, and island/edge-clustered props into 512×512 offscreen chunks once, with slow-drifting additive fog and ley glow scaled by Graphics quality (off on Low) and automatic fallback to legacy tiles if assets fail to load.
 
 - 2026-12-11: Floor tuning. Art is scaled down to hero scale, placement follows the ground regions, props cluster, and nothing is clipped at chunk edges. The gloom is constant.
+
+## 2026-12-11: Acts plan, step 1 (set pieces + Discovery Director)
+- Content source: docs/ACTS_CONCEPT.md (Gemini draft that Zane approved). Hark's tweaks: rename the WoW-named Hunter skills, scale Ley Gem amounts to our economy (a vein is not 25-40 gems), Whispering Grate becomes a lockdown on the spot (no scene change), Pacifist's Opening = reach 2:30 at level 3 or lower, Dual Initiation is a mid-tree node.
+- Build order: 1 set pieces + rings + Discovery Director, 2 carried satchel + 3 Act 1 secrets, 3 Warden phases + arena boundary, 4 Altar Points + Altar Tree, 5 HUD/UI refresh, 6 Act 2, 7 Hunter.
+- Secrets are always optional detours. Rewards are carried and only claimed if you survive.
+- Hunter replaces Paladin at launch (Mage, Warrior, Hunter). Paladin is the first unlock and the spell-FX showcase.
+- Landmarks are no longer placed at run start. The Discovery Director (data/discovery.ts) spawns them off screen after 75 s from a hidden luck meter (time, kills, new ground) with pity. Rare tier from 3:30 in the middle and outer rings. Undiscovered finds only show a faint edge glow; once seen they get the pointer.
+- Crates spawn just off screen at jittered times, sometimes in pairs.
+- Art workflow: Gemini makes the art AND cuts and packs it (saves Hark usage). Hark reviews and wires it in.
