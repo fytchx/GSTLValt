@@ -121,7 +121,7 @@ export const TalentsV2: React.FC<{
             </React.Fragment>
           ))}
         </div>
-        <div style={{ marginTop: 'auto', display: 'flex', gap: 6 }}>
+        <div className="v2-tfoot">
           {!confirmReset ? (
             <V2Button tone="dark" size="wide" style={{ flex: 1 }} disabled={totalSpent === 0} onClick={() => setConfirmReset(true)}>
               Refund all ({totalSpent})

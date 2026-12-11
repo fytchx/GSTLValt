@@ -426,7 +426,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                     const locked = i >= maxStarters;
                     return (
                       <V2ItemSquare key={'st' + i} rarity={a ? 'rare' : null} title={a?.name ?? (locked ? 'Vault Arsenal (Class Tree)' : 'Empty')}>
-                        {a ? img ? <img src={img} alt="" /> : <span style={{ color: a.color }}>{a.glyph}</span> : <span className="v2-lock">{locked ? '🔒' : '+'}</span>}
+                        {a ? img ? <img src={img} alt="" /> : <span style={{ color: a.color }}>{a.glyph}</span> : <span className="v2-lock">{locked ? <img src={iconFor('locked') ?? ''} alt="Locked" /> : '+'}</span>}
                       </V2ItemSquare>
                     );
                   })}
@@ -435,7 +435,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                     {iconFor(activeMoveId) ? <img src={iconFor(activeMoveId) ?? undefined} alt="" /> : <span>{move.name[0]}</span>}
                   </V2ItemSquare>
                   <V2ItemSquare rarity={spec ? 'legendary' : null} title={spec?.name ?? (unlockedSpecs.length ? 'No spec' : 'Spec unlocks at Lv 10')}>
-                    {spec ? <span>{spec.name[0]}</span> : <span className="v2-lock">{unlockedSpecs.length ? '–' : '🔒'}</span>}
+                    {spec ? <span>{spec.name[0]}</span> : <span className="v2-lock">{unlockedSpecs.length ? '–' : <img src={iconFor('locked') ?? ''} alt="Locked" />}</span>}
                   </V2ItemSquare>
                   <div className="v2-cc-loadout-copy">
                     <b style={{ color: move.color }}>{move.name}</b>
@@ -561,7 +561,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                 {!ok && <UiBadge kind="lock" size={11} className="ui-inline-lock" />}
                 {sp.name}
               </span>
-              <span className="sv-spec-asc">{ok ? sp.passiveDescription : `🔒 Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
+              <span className="sv-spec-asc">{ok ? sp.passiveDescription : `Unlocks at Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
             </UiButton>
           );
         })}

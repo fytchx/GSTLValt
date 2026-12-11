@@ -19,6 +19,13 @@ interface Props {
   onClaimDaily: (questId: string) => void;
 }
 
+function resetIn(): string {
+  const now = new Date();
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const mins = Math.max(0, Math.floor((next - now.getTime()) / 60000));
+  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
+
 export const MerchantTab: React.FC<Props> = ({ save, classId, buyCache, onBuyToken, onClaimDaily }) => {
   const [note, setNote] = useState<string | null>(null);
   const bagFull = save.inventory.length >= SHOP.inventoryCap;
@@ -68,7 +75,7 @@ export const MerchantTab: React.FC<Props> = ({ save, classId, buyCache, onBuyTok
       <div className="v2-daily-head">
         {iconFor('questScroll') && <img src={iconFor('questScroll')!} alt="" />}
         <b>Daily Quests</b>
-        <span>Resets 00:00 UTC</span>
+        <span>Resets in {resetIn()}</span>
       </div>
       {(() => {
         const day = utcDayKey();

@@ -400,10 +400,10 @@
 .v2-cc-xp { position: relative; height: 14px; background: rgba(0,0,0,0.45); border: 1px solid rgba(242,199,90,0.35); border-radius: 3px; overflow: hidden; }
 .v2-cc-xp i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #3b6fd6, #5fc8ff); }
 .v2-cc-xp span { position: relative; display: block; text-align: center; font-size: 10px; line-height: 14px; color: #fff; text-shadow: 0 1px 1px #000; }
-.v2-cc-records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; font-size: 9.5px; color: #c9b98f; white-space: nowrap; }
+.v2-cc-records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; font-size: 10.5px; color: #c9b98f; white-space: nowrap; }
 .v2-cc-records span { overflow: hidden; text-overflow: ellipsis; }
 .v2-cc-records b { color: #fff; }
-.v2-cc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 3px; font-size: 9px; color: #c9b98f; }
+.v2-cc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 5px; font-size: 10px; color: #c9b98f; }
 .v2-cc-stats span { display: flex; align-items: center; gap: 2px; white-space: nowrap; min-width: 0; overflow: hidden; }
 .v2-cc-stats b { color: #fff; margin-left: auto; }
 .v2-cc-loadout { display: flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -540,3 +540,14 @@
 .v2-cc-next { font-size: 10px; color: var(--v2-muted); }
 .v2-cc-loadout-copy b { font: 700 12px/1.2 'Cinzel', serif; }
 .v2-cc-loadout-copy { font-size: 11px; }
+
+/* ---- 12-11 fuller pass */
+.v2-lock img { width: 62%; height: 62%; object-fit: contain; image-rendering: pixelated; opacity: 0.85; }
+.v2-tfoot { display: flex; gap: 6px; margin-top: 6px; }
+.v2-scroll .v2-tfoot { position: sticky; bottom: 0; z-index: 3; padding: 6px 0 2px; background: linear-gradient(180deg, transparent, rgba(6, 7, 10, 0.92) 35%); }
+.v2-dock-btn { font-size: 10px; }
+.v2-trow-text, .v2-shelf-copy, .v2-cc-loadout-copy { font-family: Georgia, 'Times New Roman', serif; }
+.v2-trow-text { font-size: 11px; }
+.v2-shelf-copy { font-size: 11.5px; }
+.v2-tsec { padding: 4px 2px 2px; }
+.v2-np-sub { opacity: 0.85; }
