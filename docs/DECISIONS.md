@@ -110,3 +110,5 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Campfire: START moves to the top. Three spec buttons with art; each has an info tab (bonus + starter spell). Locked specs show their art but can't be tapped. Records & Stats move to a popup.
 - Synergy bonuses to be drafted by Gemini (docs/SPEC_SYNERGIES.md), reviewed before wiring.
 - Open (Hark): the old per-class ability "synergies" (in-run, Class Kit) clash in name; the Vault Arsenal starter-slot node becomes obsolete.
+- Zane 15:46: spec 1 is auto-selected at Lv 1. The old in-run ability "synergies" are renamed to Fusions.
+- Spec Synergies draft landed (docs/SPEC_SYNERGIES.md, Gemini). Hark review: adopt the Vindication 0.25s Judgment ICD (A15 perf) and the Sentinel tweak. Trim Retaliation Tempest (two-way trigger loop risk) and the Iron Ward size when tuning.
