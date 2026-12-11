@@ -398,3 +398,5 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 - Known test issue (found 2026-12-11, already on 6e187f3): the "vfx: casts and projectile hits" test in tests/acts.test.ts fails because frostNova:cast never fires in 400 steps. It sits after the exit-code check, so npm test still exits 0. Fix the test order and the cast condition.
 
 - 2026-12-11: DEV is gated by ?dev=1 (localStorage dstlv_dev). PWA: public/manifest.webmanifest, public/sw.js (pass-through), icon-192/512. __BUILD_ID__ and __BUILD_DATE__ are defined in vite.config.ts and shown in Settings. Bottom-only scroll uses .v2-bottom-scroll and .v2-tlist.
+
+- 2026-12-11 floor tuning: objects are placed in world space per chunk (chunkObjects, cached) and each chunk draws its neighbours' objects too, so there is no edge clipping. FLOOR_SCALE (island 0.30-0.42, decal 0.26-0.42, prop 0.36-0.50) and FLOOR_GLOOM 0.36 (constant) live in renderer.ts. Islands appear only on stone regions; decals and props are themed by region (earth/stone/ash); props come in clusters. Each base texture squeezes into one 512 chunk.

@@ -76,3 +76,5 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Floor uses blended base textures plus scattered decals, islands and props; no tile grid.
 - Assets live in `public/assets/arena/floor/` (3 seamless 1024×1024 `.webp` bases, `floor_atlas.png` + `floor_atlas.json`, and 5 atmosphere PNGs) cut by `scripts/art/cut_floor.py` from `art/floor/`.
 - `renderer.ts` bakes noise-splatted earth/stone/ash, non-overlapping stone islands, soft-edged decals, and island/edge-clustered props into 512×512 offscreen chunks once, with slow-drifting additive fog and ley glow scaled by Graphics quality (off on Low) and automatic fallback to legacy tiles if assets fail to load.
+
+- 2026-12-11: Floor tuning. Art is scaled down to hero scale, placement follows the ground regions, props cluster, and nothing is clipped at chunk edges. The gloom is constant.

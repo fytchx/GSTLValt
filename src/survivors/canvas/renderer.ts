@@ -12,14 +12,7 @@ import { ABILITY_VFX } from '../data/vfx';
 import { ABILITIES } from '../data/abilities';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
-import {
-  DECAL_NAMES,
-  getFloorArt,
-  ISLAND_NAMES,
-  PALE_PROPS,
-  PROP_NAMES,
-  type FloorArt,
-} from './floorAssets';
+import { getFloorArt, PALE_PROPS, type FloorArt, type FloorRect } from './floorAssets';
 import type { Rect } from './art/atlasData';
 
 type Sprite = HTMLCanvasElement;
@@ -146,23 +139,179 @@ function splatBaseLayer(
   sc.imageSmoothingEnabled = true;
   sc.drawImage(_maskCanvas!, 0, 0, NOISE_GRID, NOISE_GRID, 0, 0, CHUNK_SZ, CHUNK_SZ);
   sc.globalCompositeOperation = 'source-in';
-  sc.drawImage(baseImg, srcX, srcY, CHUNK_SZ, CHUNK_SZ, 0, 0, CHUNK_SZ, CHUNK_SZ);
+  sc.drawImage(baseImg, srcX, srcY, baseImg.width, baseImg.height, 0, 0, CHUNK_SZ, CHUNK_SZ);
   sc.globalCompositeOperation = 'source-over';
 
   dest.drawImage(_splatCanvas!, 0, 0);
 }
 
-const ISLAND_WEIGHTS: readonly number[] = [0.26, 0.24, 0.24, 0.08, 0.11, 0.07];
+// ---- Natural floor layout (12-11 tuning pass) ----------------------------
+// Everything is placed in WORLD space and each chunk also draws its
+// neighbours' objects, so nothing is ever clipped at a chunk edge (that was
+// the straight-line seams). Sizes are tuned to the ~430-unit-wide view where a
+// hero is ~30 units tall. Placement follows the ground blend: islands only
+// where the stone layer shows, decals and props themed per region, props in
+// small clusters instead of an even sprinkle.
+
+/** World size multipliers for atlas art (source px -> world units). */
+const FLOOR_SCALE = { island: [0.3, 0.42], decal: [0.26, 0.42], prop: [0.36, 0.5] } as const;
+const FLOOR_GLOOM = 0.36;
+
+type Region = 'earth' | 'stone' | 'ash';
+interface FloorObj {
+  layer: 0 | 1 | 2 | 3; // 0 island, 1 decal, 2 ley (additive), 3 prop
+  name: string;
+  x: number; // world
+  y: number;
+  rot: number;
+  scale: number;
+  alpha: number;
+  tint: number;
+  rad: number; // world bounding radius
+}
+
 const TINTS = ['rgba(12,10,8,0.14)', 'rgba(8,10,16,0.14)', 'rgba(18,14,10,0.10)', 'rgba(10,14,12,0.12)'];
 
-function pickWeighted(r: () => number, weights: readonly number[]): number {
-  const v = r();
-  let acc = 0;
-  for (let i = 0; i < weights.length; i++) {
-    acc += weights[i];
-    if (v <= acc) return i;
+const DECALS_BY_REGION: Record<Region, readonly string[]> = {
+  earth: ['decal_moss_1', 'decal_moss_3', 'decal_damp_1', 'decal_damp_2', 'decal_puddle_1', 'decal_crack_2'],
+  stone: ['decal_crack_1', 'decal_crack_2', 'decal_rubble_1', 'decal_moss_2', 'decal_damp_2'],
+  ash: ['decal_scorch_1', 'decal_crack_1', 'decal_rubble_1', 'decal_crack_2'],
+};
+const PROPS_BY_REGION: Record<Region, readonly string[]> = {
+  earth: ['prop_pebbles_1', 'prop_pebbles_2', 'prop_roots_1', 'prop_roots_2', 'prop_grass_tuft_1', 'prop_grass_tuft_2', 'prop_fungus_1', 'prop_fungus_2'],
+  stone: ['prop_pebbles_1', 'prop_pebbles_2', 'prop_pebbles_3', 'prop_pottery_shard_1', 'prop_pottery_shard_2', 'prop_chain_1', 'prop_rusted_shackle_1', 'prop_bones_1'],
+  ash: ['prop_pebbles_3', 'prop_bones_1', 'prop_bones_2', 'prop_candle_stub_1', 'prop_scroll_scrap_1', 'prop_pebbles_2'],
+};
+const ISLANDS_COMMON = ['island_flagstones_1', 'island_flagstones_2', 'island_flagstones_3'];
+const ISLANDS_RARE = ['island_ritual_circle', 'island_road_1', 'island_grate'];
+
+function smooth01(n: number, lo: number, hi: number): number {
+  const t = Math.max(0, Math.min(1, (n - lo) / Math.max(0.05, hi - lo)));
+  return t * t * (3 - 2 * t);
+}
+
+function regionAt(wx: number, wy: number, seed: number): Region {
+  if (smooth01(fbm2D(wx, wy, seed + 577), 0.44, 0.78) * 0.85 > 0.45) return 'ash';
+  if (smooth01(fbm2D(wx, wy, seed + 131), 0.34, 0.72) * 0.92 > 0.5) return 'stone';
+  return 'earth';
+}
+
+function stoneWeight(wx: number, wy: number, seed: number): number {
+  return smooth01(fbm2D(wx, wy, seed + 131), 0.34, 0.72) * 0.92;
+}
+
+const _objCache = new Map<string, FloorObj[]>();
+
+function chunkObjects(cx: number, cy: number, seed: number, frames: Record<string, FloorRect>): FloorObj[] {
+  const key = `${cx},${cy},${seed}`;
+  const hit = _objCache.get(key);
+  if (hit) return hit;
+  const r = lcg(hash2d(cx, cy, seed + 4099) || 1);
+  const ox = cx * CHUNK_SZ;
+  const oy = cy * CHUNK_SZ;
+  const out: FloorObj[] = [];
+  const lerp = (a: readonly [number, number] | readonly number[]): number => a[0] + r() * (a[1] - a[0]);
+  const add = (layer: FloorObj['layer'], name: string, x: number, y: number, scale: number, alpha: number): FloorObj | null => {
+    const rect = frames[name];
+    if (!rect) return null;
+    const o: FloorObj = { layer, name, x, y, rot: r() * Math.PI * 2, scale, alpha, tint: Math.floor(r() * TINTS.length), rad: Math.hypot(rect.w, rect.h) * 0.5 * scale };
+    out.push(o);
+    return o;
+  };
+
+  // Islands: up to 2, only where the stone layer is showing, never overlapping.
+  const islands: FloorObj[] = [];
+  for (let t = 0; t < 6 && islands.length < 2; t++) {
+    const x = ox + 60 + r() * (CHUNK_SZ - 120);
+    const y = oy + 60 + r() * (CHUNK_SZ - 120);
+    if (stoneWeight(x, y, seed) < 0.42 || r() < 0.35) continue;
+    const rare = r() < 0.14;
+    const pool = rare ? ISLANDS_RARE : ISLANDS_COMMON;
+    const name = pool[Math.floor(r() * pool.length)];
+    const rect = frames[name];
+    if (!rect) continue;
+    const scale = lerp(FLOOR_SCALE.island);
+    const rad = Math.hypot(rect.w, rect.h) * 0.5 * scale;
+    if (islands.some((o) => Math.hypot(o.x - x, o.y - y) < o.rad + rad)) continue;
+    const o = add(0, name, x, y, scale, 0.9 + r() * 0.08);
+    if (o) islands.push(o);
   }
-  return weights.length - 1;
+
+  // Decals: 3-6, themed by the ground under them; blood and ley stay rare.
+  const decals = 3 + Math.floor(r() * 4);
+  for (let i = 0; i < decals; i++) {
+    const x = ox + r() * CHUNK_SZ;
+    const y = oy + r() * CHUNK_SZ;
+    const roll = r();
+    if (roll < 0.05) add(1, 'decal_blood_1', x, y, lerp(FLOOR_SCALE.decal) * 0.8, 0.5 + r() * 0.2);
+    else if (roll < 0.12) add(2, 'decal_ley_1', x, y, lerp(FLOOR_SCALE.decal) * 1.2, 0.22 + r() * 0.14);
+    else {
+      const pool = DECALS_BY_REGION[regionAt(x, y, seed)];
+      add(1, pool[Math.floor(r() * pool.length)], x, y, lerp(FLOOR_SCALE.decal), 0.55 + r() * 0.3);
+    }
+  }
+
+  // Props: 2-4 small clusters (hugging island rims when there are islands) + a few loose pebbles.
+  let skulls = 0;
+  const clusters = 2 + Math.floor(r() * 3);
+  for (let c = 0; c < clusters; c++) {
+    let cxw: number;
+    let cyw: number;
+    if (islands.length && r() < 0.6) {
+      const isl = islands[Math.floor(r() * islands.length)];
+      const a = r() * Math.PI * 2;
+      const d = isl.rad * (0.75 + r() * 0.25);
+      cxw = isl.x + Math.cos(a) * d;
+      cyw = isl.y + Math.sin(a) * d;
+    } else {
+      cxw = ox + r() * CHUNK_SZ;
+      cyw = oy + r() * CHUNK_SZ;
+    }
+    const pool = PROPS_BY_REGION[regionAt(cxw, cyw, seed)];
+    const n = 3 + Math.floor(r() * 4);
+    for (let k = 0; k < n; k++) {
+      let name = pool[Math.floor(r() * pool.length)];
+      if (name === 'prop_candle_stub_1' && r() < 0.6) name = 'prop_pebbles_1';
+      if (k === 0 && skulls === 0 && r() < 0.08) {
+        name = 'prop_skull_1';
+        skulls++;
+      }
+      const a = r() * Math.PI * 2;
+      const d = Math.sqrt(r()) * (22 + r() * 26);
+      add(3, name, cxw + Math.cos(a) * d, cyw + Math.sin(a) * d, lerp(FLOOR_SCALE.prop), 0.75 + r() * 0.2);
+    }
+  }
+  const loose = 3 + Math.floor(r() * 5);
+  for (let i = 0; i < loose; i++) {
+    add(3, `prop_pebbles_${1 + Math.floor(r() * 3)}`, ox + r() * CHUNK_SZ, oy + r() * CHUNK_SZ, lerp(FLOOR_SCALE.prop) * 0.85, 0.7 + r() * 0.2);
+  }
+
+  if (_objCache.size > 96) _objCache.clear();
+  _objCache.set(key, out);
+  return out;
+}
+
+function drawFloorDecal(g: CanvasRenderingContext2D, img: CanvasImageSource, rect: FloorRect, tint: number): void {
+  // Tint + soft radial feather into the scratch canvas, then draw it.
+  ensureScratch();
+  const dc = _decalCtx!;
+  const sw = Math.min(320, rect.w);
+  const sh = Math.min(320, rect.h);
+  dc.globalCompositeOperation = 'source-over';
+  dc.clearRect(0, 0, 320, 320);
+  dc.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, sw, sh);
+  dc.globalCompositeOperation = 'source-atop';
+  dc.fillStyle = TINTS[tint];
+  dc.fillRect(0, 0, sw, sh);
+  const mr = Math.max(sw, sh) * 0.5;
+  const feather = dc.createRadialGradient(sw / 2, sh / 2, mr * 0.55, sw / 2, sh / 2, mr);
+  feather.addColorStop(0, 'rgba(255,255,255,1)');
+  feather.addColorStop(1, 'rgba(255,255,255,0)');
+  dc.globalCompositeOperation = 'destination-in';
+  dc.fillStyle = feather;
+  dc.fillRect(0, 0, sw, sh);
+  dc.globalCompositeOperation = 'source-over';
+  g.drawImage(_decalCanvas!, 0, 0, sw, sh, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
 }
 
 function buildNaturalFloorChunk(
@@ -177,181 +326,51 @@ function buildNaturalFloorChunk(
 ): void {
   const ox = cx * CHUNK_SZ;
   const oy = cy * CHUNK_SZ;
-  const srcX = (cx & 1) * CHUNK_SZ;
-  const srcY = (cy & 1) * CHUNK_SZ;
 
-  // 1. Blended base textures (earth -> stone -> ash) via world-continuous seeded value noise
+  // 1. Blended base textures (earth -> stone -> ash). Each 1024 texture fills one
+  // 512 chunk, so the grain is finer and it still tiles seamlessly.
   g.imageSmoothingEnabled = true;
-  g.drawImage(floorArt.baseEarth!, srcX, srcY, CHUNK_SZ, CHUNK_SZ, 0, 0, CHUNK_SZ, CHUNK_SZ);
-  splatBaseLayer(g, floorArt.baseStone!, ox, oy, seed + 131, 0.34, 0.72, 0.92, srcX, srcY);
-  splatBaseLayer(g, floorArt.baseAsh!, ox, oy, seed + 577, 0.44, 0.78, 0.85, srcX, srcY);
+  const be = floorArt.baseEarth!;
+  g.drawImage(be, 0, 0, be.width, be.height, 0, 0, CHUNK_SZ, CHUNK_SZ);
+  splatBaseLayer(g, floorArt.baseStone!, ox, oy, seed + 131, 0.34, 0.72, 0.92, 0, 0);
+  splatBaseLayer(g, floorArt.baseAsh!, ox, oy, seed + 577, 0.44, 0.78, 0.85, 0, 0);
 
-  const meta = floorArt.atlasData!;
-  const frames = meta.frames;
+  const frames = floorArt.atlasData!.frames;
   const atlasImg = floorArt.atlasImage!;
   const mutedImg = floorArt.atlasMuted ?? atlasImg;
 
-  // 2. Stone islands: 1-3 per chunk, seeded, random rotation, scale 0.8-1.2, never overlapping
-  const islandCount = 1 + Math.floor(r() * 3);
-  const placedIslands: { x: number; y: number; rad: number }[] = [];
-  for (let i = 0; i < islandCount; i++) {
-    const name = ISLAND_NAMES[pickWeighted(r, ISLAND_WEIGHTS)];
-    const rect = frames[name];
-    if (!rect) continue;
-    const scale = 0.8 + r() * 0.4;
-    const dw = rect.w * scale;
-    const dh = rect.h * scale;
-    const rad = Math.max(dw, dh) * 0.46;
-    const margin = Math.min(CHUNK_SZ * 0.4, rad * 0.65);
-    let placed = false;
-    let ix = 0;
-    let iy = 0;
-    for (let attempt = 0; attempt < 12; attempt++) {
-      ix = margin + r() * Math.max(16, CHUNK_SZ - margin * 2);
-      iy = margin + r() * Math.max(16, CHUNK_SZ - margin * 2);
-      let overlap = false;
-      for (const other of placedIslands) {
-        const dx = ix - other.x;
-        const dy = iy - other.y;
-        const minD = rad + other.rad + 18;
-        if (dx * dx + dy * dy < minD * minD) {
-          overlap = true;
-          break;
-        }
+  // 2. Gather this chunk's objects plus its 8 neighbours' that reach into it.
+  const objs: FloorObj[] = [];
+  for (let ny = cy - 1; ny <= cy + 1; ny++) {
+    for (let nx = cx - 1; nx <= cx + 1; nx++) {
+      for (const o of chunkObjects(nx, ny, seed, frames)) {
+        if (o.x + o.rad < ox || o.x - o.rad > ox + CHUNK_SZ || o.y + o.rad < oy || o.y - o.rad > oy + CHUNK_SZ) continue;
+        objs.push(o);
+        const own = nx === cx && ny === cy;
+        if (own && (o.name === 'island_ritual_circle' || o.name === 'prop_candle_stub_1')) lights.push({ x: o.x, y: o.y });
       }
-      if (!overlap) {
-        placed = true;
-        break;
-      }
-    }
-    if (!placed) continue;
-    placedIslands.push({ x: ix, y: iy, rad });
-
-    const rot = r() * Math.PI * 2;
-    g.save();
-    g.translate(ix, iy);
-    g.rotate(rot);
-    g.globalAlpha = 0.88 + r() * 0.1;
-    g.drawImage(atlasImg, rect.x, rect.y, rect.w, rect.h, -dw / 2, -dh / 2, dw, dh);
-    g.restore();
-
-    if (name === 'island_ritual_circle') {
-      lights.push({ x: ox + ix, y: oy + iy });
     }
   }
+  objs.sort((a, b) => a.layer - b.layer);
 
-  // 3. Decals: 6-12 per chunk, random rotation, scale 0.6-1.4, slight tint/alpha, soft edges
-  ensureScratch();
-  const dc = _decalCtx!;
-  const decalCount = 6 + Math.floor(r() * 7);
-  for (let i = 0; i < decalCount; i++) {
-    const name = DECAL_NAMES[Math.floor(r() * DECAL_NAMES.length)];
-    const rect = frames[name];
-    if (!rect) continue;
-    const scale = 0.6 + r() * 0.8;
-    const dw = rect.w * scale;
-    const dh = rect.h * scale;
-    const dx = 24 + r() * (CHUNK_SZ - 48);
-    const dy = 24 + r() * (CHUNK_SZ - 48);
-    const rot = r() * Math.PI * 2;
-
-    if (name === 'decal_ley_1') {
-      g.save();
-      g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = 0.24 + r() * 0.16;
-      g.translate(dx, dy);
-      g.rotate(rot);
-      g.drawImage(atlasImg, rect.x, rect.y, rect.w, rect.h, -dw / 2, -dh / 2, dw, dh);
-      g.restore();
-      continue;
-    }
-
-    // Draw into scratch at natural rect size, apply subtle tint + soft outer edge feather
-    const sw = Math.min(320, rect.w);
-    const sh = Math.min(320, rect.h);
-    dc.globalCompositeOperation = 'source-over';
-    dc.clearRect(0, 0, sw, sh);
-    dc.drawImage(atlasImg, rect.x, rect.y, rect.w, rect.h, 0, 0, sw, sh);
-    dc.globalCompositeOperation = 'source-atop';
-    dc.fillStyle = TINTS[Math.floor(r() * TINTS.length)];
-    dc.fillRect(0, 0, sw, sh);
-    // Soft outer radial feather so decals blend seamlessly into ground
-    const mr = Math.max(sw, sh) * 0.5;
-    const feather = dc.createRadialGradient(sw / 2, sh / 2, mr * 0.62, sw / 2, sh / 2, mr);
-    feather.addColorStop(0, 'rgba(255,255,255,1)');
-    feather.addColorStop(1, 'rgba(255,255,255,0)');
-    dc.globalCompositeOperation = 'destination-in';
-    dc.fillStyle = feather;
-    dc.fillRect(0, 0, sw, sh);
-    dc.globalCompositeOperation = 'source-over';
-
+  for (const o of objs) {
+    const rect = frames[o.name];
     g.save();
-    g.globalAlpha = 0.58 + r() * 0.30;
-    g.translate(dx, dy);
-    g.rotate(rot);
-    g.drawImage(_decalCanvas!, 0, 0, sw, sh, -dw / 2, -dh / 2, dw, dh);
-    g.restore();
-  }
-
-  // 4. Props: 20-40 per chunk, random rotation, clustered around islands and edges, skulls rare (<=1)
-  const propCount = 20 + Math.floor(r() * 21);
-  let skulls = 0;
-  for (let i = 0; i < propCount; i++) {
-    let name = PROP_NAMES[Math.floor(r() * PROP_NAMES.length)];
-    if (name === 'prop_skull_1') {
-      if (skulls >= 1 || r() > 0.25) {
-        name = PROP_NAMES[Math.floor(r() * 3)]; // fall back to pebbles
-      } else {
-        skulls++;
-      }
-    }
-    const rect = frames[name];
-    if (!rect) continue;
-
-    let px = 0;
-    let py = 0;
-    const mode = r();
-    if (mode < 0.46 && placedIslands.length > 0) {
-      // Cluster around an island perimeter
-      const isl = placedIslands[Math.floor(r() * placedIslands.length)];
-      const ang = r() * Math.PI * 2;
-      const dist = isl.rad * (0.78 + r() * 0.55);
-      px = Math.max(16, Math.min(CHUNK_SZ - 16, isl.x + Math.cos(ang) * dist));
-      py = Math.max(16, Math.min(CHUNK_SZ - 16, isl.y + Math.sin(ang) * dist));
-    } else if (mode < 0.72) {
-      // Cluster near chunk edges
-      if (r() < 0.5) {
-        px = r() < 0.5 ? 16 + r() * 56 : CHUNK_SZ - 16 - r() * 56;
-        py = 16 + r() * (CHUNK_SZ - 32);
-      } else {
-        px = 16 + r() * (CHUNK_SZ - 32);
-        py = r() < 0.5 ? 16 + r() * 56 : CHUNK_SZ - 16 - r() * 56;
-      }
+    g.translate(o.x - ox, o.y - oy);
+    g.rotate(o.rot);
+    g.scale(o.scale, o.scale);
+    g.globalAlpha = o.alpha;
+    if (o.layer === 1) {
+      drawFloorDecal(g, atlasImg, rect, o.tint);
     } else {
-      // Open ground
-      px = 20 + r() * (CHUNK_SZ - 40);
-      py = 20 + r() * (CHUNK_SZ - 40);
+      if (o.layer === 2) g.globalCompositeOperation = 'lighter';
+      const img = o.layer === 3 && PALE_PROPS.has(o.name) ? mutedImg : atlasImg;
+      g.drawImage(img, rect.x, rect.y, rect.w, rect.h, -rect.w / 2, -rect.h / 2, rect.w, rect.h);
     }
-
-    const scale = 0.85 + r() * 0.35;
-    const dw = rect.w * scale;
-    const dh = rect.h * scale;
-    const rot = r() * Math.PI * 2;
-    const srcImg = PALE_PROPS.has(name) ? mutedImg : atlasImg;
-
-    g.save();
-    g.globalAlpha = 0.72 + r() * 0.24;
-    g.translate(px, py);
-    g.rotate(rot);
-    g.drawImage(srcImg, rect.x, rect.y, rect.w, rect.h, -dw / 2, -dh / 2, dw, dh);
     g.restore();
-
-    if (name === 'prop_candle_stub_1') {
-      lights.push({ x: ox + px, y: oy + py });
-    }
   }
 
-  // Keep rare braziers from the main pack atlas so FLOOR_LIGHTS / warm pools continue working
+  // Rare braziers from the main pack keep FLOOR_LIGHTS / warm pools working.
   if (atlas?.ready && atlas.image && atlas.props.length > BRAZIER_PROP && r() < 0.18) {
     const bp = atlas.props[BRAZIER_PROP];
     const bx = 48 + r() * (CHUNK_SZ - 96 - bp[2]);
@@ -363,9 +382,8 @@ function buildNaturalFloorChunk(
     lights.push({ x: ox + Math.round(bx) + bp[2] / 2, y: oy + Math.round(by) + bp[3] * 0.25 });
   }
 
-  // Dungeon gloom so heroes, enemies and spells pop clearly
-  const gloom = 0.34 + r() * 0.06;
-  g.fillStyle = `rgba(5,7,12,${gloom.toFixed(3)})`;
+  // One constant gloom for every chunk (a random value per chunk showed as squares).
+  g.fillStyle = `rgba(5,7,12,${FLOOR_GLOOM})`;
   g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
 }
 
