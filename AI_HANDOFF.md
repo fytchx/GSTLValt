@@ -428,3 +428,10 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 ## 2026-12-11 Campfire hero carousel (Hark)
 - ui/CampfireScene.tsx CampfireShowcase is now a scroll-snap carousel driven by CLASS_ORDER: centred hero (full art), neighbours scaled/dimmed and peeking, a bust strip that scrolls, and tapping the centred hero opens the loadout. Full art loads only within ART_RANGE=1 of the centre. Role filters (ClassDefinition.role: melee/ranged/caster) + the "All Heroes" grid sheet show once the roster is > FILTER_MIN (5).
 - CSS is in uiV2.css (.v2-car-*); stand-in styling until the Gemini menu pack (public/assets/menu: card_class, thumb_frame, chip_filter, arrows, badges) lands.
+
+## 2026-12-11 Menu pack wired (Hark)
+- Cherry-picked Gemini "art: menu pack + spec emblems" (public/assets/menu/*, menu_manifest.json, ui/icons/spec_*.png, art/menu sheets).
+- ui/menu.css (imported after uiV2.css): carousel heroes sit in card_class / card_class_hi frames with the class name in the bottom slot; bust strip + All Heroes grid use thumb_frame/_hi; filter chips chip_filter/_on; nameplate arrows arrow_left/right; Campfire dock uses tab_bar + tab_btn/_on.
+- Armory spec picker is now a vertical list of spec_btn/_on/_locked (9-slice drawn on ::before so state slices can differ) with the spec_* emblem in the socket.
+- Unused so far: node_*/link_* (Altar Tree, step 4), btn_menu/_down (title), badge_*, card_class_locked/thumb_frame_locked (no class ownership yet).
+- TODO perf: menu PNGs total ~2.5 MB (spec_btn ~250 KB each); convert to webp if load time hurts on the A15.

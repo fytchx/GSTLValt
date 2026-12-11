@@ -539,24 +539,25 @@ export const CampfireHub: React.FC<HubProps> = ({
       </div>
 
       <div className="v2-sheet-lbl">Specialization · pick 1 (Lv 10 / 15 / 20)</div>
-      <div className="sv-spec-row">
+      <div className="sv-spec-row mn-spec-col">
         {cls.specs.map((sp) => {
           const ok = unlockedSpecs.includes(sp.id);
           const on = sp.id === setup.specId;
           return (
-            <UiButton
+            <button
               key={sp.id}
-              variant={on ? 'gold' : 'dark'}
-              className={`ui-spec-btn${on ? ' on' : ''}`}
+              type="button"
+              className={`mn-spec${on ? ' on' : ''}${ok ? '' : ' locked'}`}
               disabled={!ok}
+              aria-pressed={on}
               onClick={() => pickSpec(sp.id)}
             >
-              <span className="sv-spec-name">
-                {!ok && <UiBadge kind="lock" size={11} className="ui-inline-lock" />}
-                {sp.name}
+              {ok && iconFor(sp.id) && <img className="mn-spec-emblem" src={iconFor(sp.id)!} alt="" draggable={false} />}
+              <span className="mn-spec-text">
+                <span className="sv-spec-name">{sp.name}</span>
+                <span className="sv-spec-asc">{ok ? sp.passiveDescription : `Unlocks at Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
               </span>
-              <span className="sv-spec-asc">{ok ? sp.passiveDescription : `Unlocks at Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
-            </UiButton>
+            </button>
           );
         })}
       </div>

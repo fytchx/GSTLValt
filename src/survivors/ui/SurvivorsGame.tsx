@@ -22,6 +22,7 @@ import './hud.css';
 import './uiPack.css';
 import './uiV2.gen.css';
 import './uiV2.css';
+import './menu.css';
 
 /** Build a run from the pick + whatever is saved for that class. */
 /** Enforce the level-gated loadout rules on whatever the hub sent. */

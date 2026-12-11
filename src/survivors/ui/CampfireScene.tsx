@@ -261,7 +261,12 @@ export const CampfireShowcase: React.FC<{
               aria-label={on ? `${CLASSES[id].name}: open loadout` : CLASSES[id].name}
               onClick={() => (on ? onOpen() : onSelectClass(id))}
             >
-              {near ? <img className={`v2-hero-art${on ? '' : ' v2-car-dim'}`} src={heroFull(id)} alt="" draggable={false} /> : <span className="v2-car-ph" />}
+              <span className="v2-car-card">
+                {near ? <img className={`v2-hero-art${on ? '' : ' v2-car-dim'}`} src={heroFull(id)} alt="" draggable={false} /> : <span className="v2-car-ph" />}
+                <span className="v2-car-name" style={{ color: CLASSES[id].color }}>
+                  {CLASSES[id].name}
+                </span>
+              </span>
             </button>
           );
         })}
