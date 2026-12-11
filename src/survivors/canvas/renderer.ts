@@ -12,6 +12,14 @@ import { ABILITY_VFX } from '../data/vfx';
 import { ABILITIES } from '../data/abilities';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
+import {
+  DECAL_NAMES,
+  getFloorArt,
+  ISLAND_NAMES,
+  PALE_PROPS,
+  PROP_NAMES,
+  type FloorArt,
+} from './floorAssets';
 import type { Rect } from './art/atlasData';
 
 type Sprite = HTMLCanvasElement;
@@ -51,17 +59,333 @@ interface FloorChunk {
   lights: { x: number; y: number }[];
 }
 
-function buildFloorChunk(cx: number, cy: number, seed: number, atlas?: Atlas): FloorChunk {
+function valueNoise2D(wx: number, wy: number, seed: number): number {
+  const ix = Math.floor(wx);
+  const iy = Math.floor(wy);
+  const fx = wx - ix;
+  const fy = wy - iy;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const n00 = (hash2d(ix, iy, seed) & 0xffff) / 65535;
+  const n10 = (hash2d(ix + 1, iy, seed) & 0xffff) / 65535;
+  const n01 = (hash2d(ix, iy + 1, seed) & 0xffff) / 65535;
+  const n11 = (hash2d(ix + 1, iy + 1, seed) & 0xffff) / 65535;
+  const a = n00 + (n10 - n00) * u;
+  const b = n01 + (n11 - n01) * u;
+  return a + (b - a) * v;
+}
+
+function fbm2D(wx: number, wy: number, seed: number): number {
+  return (
+    valueNoise2D(wx / 460, wy / 460, seed) * 0.68 +
+    valueNoise2D(wx / 190, wy / 190, seed + 97) * 0.32
+  );
+}
+
+const NOISE_GRID = 33;
+let _maskCanvas: HTMLCanvasElement | null = null;
+let _maskCtx: CanvasRenderingContext2D | null = null;
+let _maskData: ImageData | null = null;
+let _splatCanvas: HTMLCanvasElement | null = null;
+let _splatCtx: CanvasRenderingContext2D | null = null;
+let _decalCanvas: HTMLCanvasElement | null = null;
+let _decalCtx: CanvasRenderingContext2D | null = null;
+
+function ensureScratch(): void {
+  if (!_maskCanvas) {
+    _maskCanvas = makeCanvas(NOISE_GRID, NOISE_GRID);
+    _maskCtx = _maskCanvas.getContext('2d')!;
+    _maskData = _maskCtx.createImageData(NOISE_GRID, NOISE_GRID);
+  }
+  if (!_splatCanvas) {
+    _splatCanvas = makeCanvas(CHUNK_SZ, CHUNK_SZ);
+    _splatCtx = _splatCanvas.getContext('2d')!;
+  }
+  if (!_decalCanvas) {
+    _decalCanvas = makeCanvas(320, 320);
+    _decalCtx = _decalCanvas.getContext('2d')!;
+  }
+}
+
+function splatBaseLayer(
+  dest: CanvasRenderingContext2D,
+  baseImg: HTMLImageElement,
+  ox: number,
+  oy: number,
+  seed: number,
+  lowThresh: number,
+  highThresh: number,
+  maxAlpha: number,
+  srcX: number,
+  srcY: number,
+): void {
+  ensureScratch();
+  const px = _maskData!.data;
+  const step = CHUNK_SZ / (NOISE_GRID - 1);
+  const span = Math.max(0.05, highThresh - lowThresh);
+  let k = 0;
+  for (let gy = 0; gy < NOISE_GRID; gy++) {
+    const wy = oy + gy * step;
+    for (let gx = 0; gx < NOISE_GRID; gx++) {
+      const wx = ox + gx * step;
+      const n = fbm2D(wx, wy, seed);
+      const t = Math.max(0, Math.min(1, (n - lowThresh) / span));
+      const smooth = t * t * (3 - 2 * t);
+      px[k] = 255;
+      px[k + 1] = 255;
+      px[k + 2] = 255;
+      px[k + 3] = Math.round(smooth * maxAlpha * 255);
+      k += 4;
+    }
+  }
+  _maskCtx!.putImageData(_maskData!, 0, 0);
+
+  const sc = _splatCtx!;
+  sc.globalCompositeOperation = 'source-over';
+  sc.clearRect(0, 0, CHUNK_SZ, CHUNK_SZ);
+  sc.imageSmoothingEnabled = true;
+  sc.drawImage(_maskCanvas!, 0, 0, NOISE_GRID, NOISE_GRID, 0, 0, CHUNK_SZ, CHUNK_SZ);
+  sc.globalCompositeOperation = 'source-in';
+  sc.drawImage(baseImg, srcX, srcY, CHUNK_SZ, CHUNK_SZ, 0, 0, CHUNK_SZ, CHUNK_SZ);
+  sc.globalCompositeOperation = 'source-over';
+
+  dest.drawImage(_splatCanvas!, 0, 0);
+}
+
+const ISLAND_WEIGHTS: readonly number[] = [0.26, 0.24, 0.24, 0.08, 0.11, 0.07];
+const TINTS = ['rgba(12,10,8,0.14)', 'rgba(8,10,16,0.14)', 'rgba(18,14,10,0.10)', 'rgba(10,14,12,0.12)'];
+
+function pickWeighted(r: () => number, weights: readonly number[]): number {
+  const v = r();
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i];
+    if (v <= acc) return i;
+  }
+  return weights.length - 1;
+}
+
+function buildNaturalFloorChunk(
+  g: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  seed: number,
+  r: () => number,
+  floorArt: FloorArt,
+  atlas?: Atlas,
+  lights: { x: number; y: number }[] = [],
+): void {
+  const ox = cx * CHUNK_SZ;
+  const oy = cy * CHUNK_SZ;
+  const srcX = (cx & 1) * CHUNK_SZ;
+  const srcY = (cy & 1) * CHUNK_SZ;
+
+  // 1. Blended base textures (earth -> stone -> ash) via world-continuous seeded value noise
+  g.imageSmoothingEnabled = true;
+  g.drawImage(floorArt.baseEarth!, srcX, srcY, CHUNK_SZ, CHUNK_SZ, 0, 0, CHUNK_SZ, CHUNK_SZ);
+  splatBaseLayer(g, floorArt.baseStone!, ox, oy, seed + 131, 0.34, 0.72, 0.92, srcX, srcY);
+  splatBaseLayer(g, floorArt.baseAsh!, ox, oy, seed + 577, 0.44, 0.78, 0.85, srcX, srcY);
+
+  const meta = floorArt.atlasData!;
+  const frames = meta.frames;
+  const atlasImg = floorArt.atlasImage!;
+  const mutedImg = floorArt.atlasMuted ?? atlasImg;
+
+  // 2. Stone islands: 1-3 per chunk, seeded, random rotation, scale 0.8-1.2, never overlapping
+  const islandCount = 1 + Math.floor(r() * 3);
+  const placedIslands: { x: number; y: number; rad: number }[] = [];
+  for (let i = 0; i < islandCount; i++) {
+    const name = ISLAND_NAMES[pickWeighted(r, ISLAND_WEIGHTS)];
+    const rect = frames[name];
+    if (!rect) continue;
+    const scale = 0.8 + r() * 0.4;
+    const dw = rect.w * scale;
+    const dh = rect.h * scale;
+    const rad = Math.max(dw, dh) * 0.46;
+    const margin = Math.min(CHUNK_SZ * 0.4, rad * 0.65);
+    let placed = false;
+    let ix = 0;
+    let iy = 0;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      ix = margin + r() * Math.max(16, CHUNK_SZ - margin * 2);
+      iy = margin + r() * Math.max(16, CHUNK_SZ - margin * 2);
+      let overlap = false;
+      for (const other of placedIslands) {
+        const dx = ix - other.x;
+        const dy = iy - other.y;
+        const minD = rad + other.rad + 18;
+        if (dx * dx + dy * dy < minD * minD) {
+          overlap = true;
+          break;
+        }
+      }
+      if (!overlap) {
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) continue;
+    placedIslands.push({ x: ix, y: iy, rad });
+
+    const rot = r() * Math.PI * 2;
+    g.save();
+    g.translate(ix, iy);
+    g.rotate(rot);
+    g.globalAlpha = 0.88 + r() * 0.1;
+    g.drawImage(atlasImg, rect.x, rect.y, rect.w, rect.h, -dw / 2, -dh / 2, dw, dh);
+    g.restore();
+
+    if (name === 'island_ritual_circle') {
+      lights.push({ x: ox + ix, y: oy + iy });
+    }
+  }
+
+  // 3. Decals: 6-12 per chunk, random rotation, scale 0.6-1.4, slight tint/alpha, soft edges
+  ensureScratch();
+  const dc = _decalCtx!;
+  const decalCount = 6 + Math.floor(r() * 7);
+  for (let i = 0; i < decalCount; i++) {
+    const name = DECAL_NAMES[Math.floor(r() * DECAL_NAMES.length)];
+    const rect = frames[name];
+    if (!rect) continue;
+    const scale = 0.6 + r() * 0.8;
+    const dw = rect.w * scale;
+    const dh = rect.h * scale;
+    const dx = 24 + r() * (CHUNK_SZ - 48);
+    const dy = 24 + r() * (CHUNK_SZ - 48);
+    const rot = r() * Math.PI * 2;
+
+    if (name === 'decal_ley_1') {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.24 + r() * 0.16;
+      g.translate(dx, dy);
+      g.rotate(rot);
+      g.drawImage(atlasImg, rect.x, rect.y, rect.w, rect.h, -dw / 2, -dh / 2, dw, dh);
+      g.restore();
+      continue;
+    }
+
+    // Draw into scratch at natural rect size, apply subtle tint + soft outer edge feather
+    const sw = Math.min(320, rect.w);
+    const sh = Math.min(320, rect.h);
+    dc.globalCompositeOperation = 'source-over';
+    dc.clearRect(0, 0, sw, sh);
+    dc.drawImage(atlasImg, rect.x, rect.y, rect.w, rect.h, 0, 0, sw, sh);
+    dc.globalCompositeOperation = 'source-atop';
+    dc.fillStyle = TINTS[Math.floor(r() * TINTS.length)];
+    dc.fillRect(0, 0, sw, sh);
+    // Soft outer radial feather so decals blend seamlessly into ground
+    const mr = Math.max(sw, sh) * 0.5;
+    const feather = dc.createRadialGradient(sw / 2, sh / 2, mr * 0.62, sw / 2, sh / 2, mr);
+    feather.addColorStop(0, 'rgba(255,255,255,1)');
+    feather.addColorStop(1, 'rgba(255,255,255,0)');
+    dc.globalCompositeOperation = 'destination-in';
+    dc.fillStyle = feather;
+    dc.fillRect(0, 0, sw, sh);
+    dc.globalCompositeOperation = 'source-over';
+
+    g.save();
+    g.globalAlpha = 0.58 + r() * 0.30;
+    g.translate(dx, dy);
+    g.rotate(rot);
+    g.drawImage(_decalCanvas!, 0, 0, sw, sh, -dw / 2, -dh / 2, dw, dh);
+    g.restore();
+  }
+
+  // 4. Props: 20-40 per chunk, random rotation, clustered around islands and edges, skulls rare (<=1)
+  const propCount = 20 + Math.floor(r() * 21);
+  let skulls = 0;
+  for (let i = 0; i < propCount; i++) {
+    let name = PROP_NAMES[Math.floor(r() * PROP_NAMES.length)];
+    if (name === 'prop_skull_1') {
+      if (skulls >= 1 || r() > 0.25) {
+        name = PROP_NAMES[Math.floor(r() * 3)]; // fall back to pebbles
+      } else {
+        skulls++;
+      }
+    }
+    const rect = frames[name];
+    if (!rect) continue;
+
+    let px = 0;
+    let py = 0;
+    const mode = r();
+    if (mode < 0.46 && placedIslands.length > 0) {
+      // Cluster around an island perimeter
+      const isl = placedIslands[Math.floor(r() * placedIslands.length)];
+      const ang = r() * Math.PI * 2;
+      const dist = isl.rad * (0.78 + r() * 0.55);
+      px = Math.max(16, Math.min(CHUNK_SZ - 16, isl.x + Math.cos(ang) * dist));
+      py = Math.max(16, Math.min(CHUNK_SZ - 16, isl.y + Math.sin(ang) * dist));
+    } else if (mode < 0.72) {
+      // Cluster near chunk edges
+      if (r() < 0.5) {
+        px = r() < 0.5 ? 16 + r() * 56 : CHUNK_SZ - 16 - r() * 56;
+        py = 16 + r() * (CHUNK_SZ - 32);
+      } else {
+        px = 16 + r() * (CHUNK_SZ - 32);
+        py = r() < 0.5 ? 16 + r() * 56 : CHUNK_SZ - 16 - r() * 56;
+      }
+    } else {
+      // Open ground
+      px = 20 + r() * (CHUNK_SZ - 40);
+      py = 20 + r() * (CHUNK_SZ - 40);
+    }
+
+    const scale = 0.85 + r() * 0.35;
+    const dw = rect.w * scale;
+    const dh = rect.h * scale;
+    const rot = r() * Math.PI * 2;
+    const srcImg = PALE_PROPS.has(name) ? mutedImg : atlasImg;
+
+    g.save();
+    g.globalAlpha = 0.72 + r() * 0.24;
+    g.translate(px, py);
+    g.rotate(rot);
+    g.drawImage(srcImg, rect.x, rect.y, rect.w, rect.h, -dw / 2, -dh / 2, dw, dh);
+    g.restore();
+
+    if (name === 'prop_candle_stub_1') {
+      lights.push({ x: ox + px, y: oy + py });
+    }
+  }
+
+  // Keep rare braziers from the main pack atlas so FLOOR_LIGHTS / warm pools continue working
+  if (atlas?.ready && atlas.image && atlas.props.length > BRAZIER_PROP && r() < 0.18) {
+    const bp = atlas.props[BRAZIER_PROP];
+    const bx = 48 + r() * (CHUNK_SZ - 96 - bp[2]);
+    const by = 48 + r() * (CHUNK_SZ - 96 - bp[3]);
+    g.save();
+    g.globalAlpha = 0.86;
+    g.drawImage(atlas.image, bp[0], bp[1], bp[2], bp[3], Math.round(bx), Math.round(by), bp[2], bp[3]);
+    g.restore();
+    lights.push({ x: ox + Math.round(bx) + bp[2] / 2, y: oy + Math.round(by) + bp[3] * 0.25 });
+  }
+
+  // Dungeon gloom so heroes, enemies and spells pop clearly
+  const gloom = 0.34 + r() * 0.06;
+  g.fillStyle = `rgba(5,7,12,${gloom.toFixed(3)})`;
+  g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
+}
+
+function buildFloorChunk(cx: number, cy: number, seed: number, atlas?: Atlas, floorArt?: FloorArt): FloorChunk {
   const c = makeCanvas(CHUNK_SZ, CHUNK_SZ);
   const g = c.getContext('2d', { alpha: false })!;
   const r = lcg(hash2d(cx, cy, seed) || 1);
   g.fillStyle = '#0d0e13';
   g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
 
-  const T = 64;
-  const tiles = atlas?.ready ? atlas.floorTiles : null;
   const lights: { x: number; y: number }[] = [];
 
+  if (floorArt?.ready && floorArt.baseEarth && floorArt.baseStone && floorArt.baseAsh && floorArt.atlasImage && floorArt.atlasData) {
+    buildNaturalFloorChunk(g, cx, cy, seed, r, floorArt, atlas, lights);
+    return { canvas: c, lights };
+  }
+
+  // Fallback to legacy atlas tiles or procedural flagstones if floorArt failed or is still loading
+  const T = 64;
+  const tiles = atlas?.ready ? atlas.floorTiles : null;
   if (tiles && atlas?.image) {
     const img = atlas.image;
     const n = tiles.length;
@@ -87,7 +411,6 @@ function buildFloorChunk(cx: number, cy: number, seed: number, atlas?: Atlas): F
       }
     }
 
-    // Subtle organic dampness/shadow patches to break up tile grid
     const patches = 2 + Math.floor(r() * 3);
     for (let i = 0; i < patches; i++) {
       const px = r() * CHUNK_SZ;
@@ -100,13 +423,11 @@ function buildFloorChunk(cx: number, cy: number, seed: number, atlas?: Atlas): F
       g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
     }
 
-    // Sparse props: at most 0-2 per 512x512 chunk, keeping bones (0) rare
     const props = atlas.props;
     if (props.length) {
       const roll = r();
       const propCount = roll < 0.28 ? 1 : roll < 0.36 ? 2 : 0;
       for (let i = 0; i < propCount; i++) {
-        // Weighted pick: avoid CRATE_PROP (4), keep bones (0) rare
         const candidates: number[] = [];
         for (let idx = 0; idx < props.length; idx++) {
           if (idx === CRATE_PROP) continue;
@@ -129,7 +450,6 @@ function buildFloorChunk(cx: number, cy: number, seed: number, atlas?: Atlas): F
       }
     }
 
-    // Darker dungeon gloom so characters, gems and spells pop cleanly
     const gloom = 0.56 + r() * 0.08;
     g.fillStyle = `rgba(5,7,12,${gloom.toFixed(3)})`;
     g.fillRect(0, 0, CHUNK_SZ, CHUNK_SZ);
@@ -152,7 +472,22 @@ const BRAZIER_PROP = 1;
 /** The crate prop: used for breakable crates, never baked into the floor. */
 const CRATE_PROP = 4;
 
-export function buildFloor(atlas?: Atlas): HTMLCanvasElement {
+export function buildFloor(atlas?: Atlas, floorArt?: FloorArt): HTMLCanvasElement {
+  if (floorArt?.ready && floorArt.baseEarth) {
+    const W = RUN.arenaW;
+    const H = RUN.arenaH;
+    const c = makeCanvas(W, H);
+    const g = c.getContext('2d', { alpha: false })!;
+    FLOOR_LIGHTS.length = 0;
+    for (let cy = 0; cy * CHUNK_SZ < H; cy++) {
+      for (let cx = 0; cx * CHUNK_SZ < W; cx++) {
+        const ch = buildFloorChunk(cx, cy, 7, atlas, floorArt);
+        g.drawImage(ch.canvas, cx * CHUNK_SZ, cy * CHUNK_SZ);
+        for (const l of ch.lights) FLOOR_LIGHTS.push(l);
+      }
+    }
+    return c;
+  }
   const W = RUN.arenaW;
   const H = RUN.arenaH;
   const c = makeCanvas(W, H);
@@ -464,7 +799,10 @@ export class SurvivorsRenderer {
   private gemSmall: Sprite;
   private gemBig: Sprite;
   private atlas: Atlas;
+  private floorArt: FloorArt;
   private floorIsArt = false;
+  private floorIsNatural = false;
+  quality: 'low' | 'medium' | 'high' = 'medium';
   private chunks = new Map<string, FloorChunk>();
   private chunkSeed = 7;
   private shadow: Sprite;
@@ -492,6 +830,7 @@ export class SurvivorsRenderer {
     this.gemSmall = gemSprite('#7fd6ff', 5);
     this.gemBig = gemSprite('#c79bff', 7);
     this.atlas = getAtlas();
+    this.floorArt = getFloorArt();
     this.shadow = shadowSprite();
     this.fxa = getFxAtlas();
     this.digits = digitSprite();
@@ -531,6 +870,10 @@ export class SurvivorsRenderer {
       this.chunks.clear();
       this.floorIsArt = true;
     }
+    if (this.floorArt.ready && !this.floorIsNatural) {
+      this.chunks.clear();
+      this.floorIsNatural = true;
+    }
 
     // chunk-hashed infinite floor: each 512x512 chunk has deterministic tile
     // rotations, gloom variation, and sparse props so nothing visibly repeats
@@ -549,7 +892,7 @@ export class SurvivorsRenderer {
           const key = `${tx},${ty}`;
           let chunk = this.chunks.get(key);
           if (!chunk) {
-            chunk = buildFloorChunk(tx, ty, this.chunkSeed, this.atlas);
+            chunk = buildFloorChunk(tx, ty, this.chunkSeed, this.atlas, this.floorArt);
             this.chunks.set(key, chunk);
             if (this.chunks.size > CHUNK_CACHE_MAX) {
               const oldest = this.chunks.keys().next().value;
@@ -575,6 +918,56 @@ export class SurvivorsRenderer {
     const right = cx + viewW + 60;
     const top = cy - 60;
     const bottom = cy + viewH + 60;
+
+    // Slow-drifting additive fog and ley glow over the floor, under entities (scaled by quality)
+    if (this.quality !== 'low' && this.floorArt.atmoReady) {
+      const spanW = viewW + 520;
+      const spanH = viewH + 520;
+      const fogCount = this.quality === 'high' ? 5 : 3;
+      const leyCount = this.quality === 'high' ? 3 : 2;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+
+      if (this.quality === 'high' && this.floorArt.shadowBlob) {
+        const sh = this.floorArt.shadowBlob;
+        const sx = cx - 260 + (((190 + sim.time * 4.5 - cx) % spanW + spanW) % spanW);
+        const sy = cy - 260 + (((240 + sim.time * 2.5 - cy) % spanH + spanH) % spanH);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 0.14;
+        ctx.drawImage(sh, sx - 210, sy - 210, 420, 420);
+      }
+
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < fogCount; i++) {
+        const blob = this.floorArt.fogBlobs[i % this.floorArt.fogBlobs.length];
+        if (!blob) continue;
+        const vx = (i % 2 === 0 ? 1 : -1) * (5 + i * 2.2);
+        const vy = (i % 3 === 0 ? 3.5 : -2.5);
+        const ox = (i * 347) % spanW;
+        const oy = (i * 491) % spanH;
+        const fx = cx - 260 + (((ox + sim.time * vx - cx) % spanW + spanW) % spanW);
+        const fy = cy - 260 + (((oy + sim.time * vy - cy) % spanH + spanH) % spanH);
+        const sz = 280 + (i % 3) * 70;
+        ctx.globalAlpha = this.quality === 'high' ? 0.11 : 0.08;
+        ctx.drawImage(blob, fx - sz / 2, fy - sz / 2, sz, sz);
+      }
+
+      if (this.floorArt.leyGlow) {
+        const lg = this.floorArt.leyGlow;
+        for (let i = 0; i < leyCount; i++) {
+          const vx = (i % 2 === 0 ? -3.5 : 4.2);
+          const vy = 2.8 + i * 1.1;
+          const ox = (210 + i * 430) % spanW;
+          const oy = (150 + i * 370) % spanH;
+          const lx = cx - 260 + (((ox + sim.time * vx - cx) % spanW + spanW) % spanW);
+          const ly = cy - 260 + (((oy + sim.time * vy - cy) % spanH + spanH) % spanH);
+          const sz = 260 + i * 50;
+          ctx.globalAlpha = 0.10 + 0.03 * Math.sin(sim.time * 1.4 + i * 2.1);
+          ctx.drawImage(lg, lx - sz / 2, ly - sz / 2, sz, sz);
+        }
+      }
+      ctx.restore();
+    }
 
     // telegraphs (under everything) — PVFX Foundry lit telegraphs with crisp fallback
     for (const f of sim.fx) {

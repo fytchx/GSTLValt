@@ -71,3 +71,8 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Scrolling: only the bottom part scrolls (Armory bag, Altar talent list, Merchant dailies). The nameplate, doll, forge stage and shop shelves stay fixed. The bag shows every item; it no longer pages.
 - DEV menu: on in local dev. On the Pages build it's hidden unless the device opened the game with ?dev=1 (remembered; ?dev=0 turns it off).
 - The Pages build is an installable PWA (fullscreen, portrait, emblem icon). The service worker passes everything through and caches nothing. Settings shows "Build <sha> · <date>".
+
+## 2026-12-11 — Natural arena floor (no tile grid)
+- Floor uses blended base textures plus scattered decals, islands and props; no tile grid.
+- Assets live in `public/assets/arena/floor/` (3 seamless 1024×1024 `.webp` bases, `floor_atlas.png` + `floor_atlas.json`, and 5 atmosphere PNGs) cut by `scripts/art/cut_floor.py` from `art/floor/`.
+- `renderer.ts` bakes noise-splatted earth/stone/ash, non-overlapping stone islands, soft-edged decals, and island/edge-clustered props into 512×512 offscreen chunks once, with slow-drifting additive fog and ley glow scaled by Graphics quality (off on Low) and automatic fallback to legacy tiles if assets fail to load.

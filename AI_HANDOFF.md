@@ -40,6 +40,16 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 4. v2 screens: Altar Seals as a 4-wide `frame_medallion` grid (AltarTab.tsx), LevelUpModal on `frame_card_tall_<rarity>`, Pause, RunEndModal with the Descent Score breakdown (RunRewards.score), a Class XP bar, Ley Gems and gear earned.
 Tuning numbers everywhere are first guesses; keep them in data files, not inline.
 
+## Latest (2026-12-11 — Natural Arena Floor)
+- **Floor art & packer (`scripts/art/cut_floor.py`, `public/assets/arena/floor/`):**
+  - 3 seamless 1024×1024 `.webp` base ground textures (`floor_base_earth`, `floor_base_stone`, `floor_base_ash`).
+  - `floor_atlas.png` + `floor_atlas.json`: 36 sprites (12 decals, 6 stone islands, 18 scatter props), magenta-keyed with edge colour decontamination (and brightness-to-alpha for `decal_ley_1`).
+  - 5 atmosphere sprites (`fog_blob_1..3`, `shadow_blob_1`, `ley_glow_1`) cut on fixed 3×2 grid cells with brightness-to-alpha and smooth cell-edge fades.
+- **How the floor is built now (`src/survivors/canvas/floorAssets.ts`, `src/survivors/canvas/renderer.ts`, `src/survivors/ui/SurvivorsHUD.tsx`):**
+  - `FloorArt` loads the base textures, floor atlas (pre-muting pale props ~30% at load), and atmosphere sprites, falling back cleanly to legacy `atlas.floorTiles` if anything fails to load.
+  - `buildFloorChunk()` bakes each 512×512 chunk once: (1) world-continuous seeded 2D value noise (`hash2d` fBm on a 33×33 mask upscaled smoothly) splats earth, stone, and ash with zero chunk seams; (2) 1–3 non-overlapping stone islands (scale 0.8–1.2, random rotation); (3) 6–12 soft-edged decals (scale 0.6–1.4, random tint/alpha, additive `decal_ley_1`); (4) 20–40 rotated props clustered around islands and chunk edges (skulls capped at <=1/chunk, pale props darkened); (5) rare braziers + `prop_candle_stub_1` + `island_ritual_circle` push to `chunk.lights`/`FLOOR_LIGHTS`.
+  - `Renderer.draw()` renders slow-drifting additive `fog_blob_*` and `ley_glow_1` (plus subtle `shadow_blob_1` on High) over the floor and under entities, scaled by Graphics quality (`off` on `low`).
+
 ## Latest (2026-12-09 — Progression v3 phase 2, Hark)
 - Class tree (data/talentTrees.ts): 6 nodes per class, row 1 shared core (starter_slots max 2, vault_tempo), row 2 four class nodes; costs Gold + Ley Gems per rank (nextRankCost). persistence: rankUpTalent / refundTalents (full refund); v1/v2 ranks refund as Ley Gems on migrate (LEGACY_TALENT_COST). TalentsV2 redrawn (Vault Core / Class Path rows).
 - New StatBonus fields: physical/bleed/fire/frost/radiant damage (RunStats.tagDamage by ability tag), burnDuration (fire abilities' duration), chillSlow (chill duration), aoeRadius (aoe-tagged radius), killHeal, healingReceived, regenPct. All 1x at zero, so parity holds.
@@ -164,7 +174,8 @@ All three checks (tsc, npm test, build) must stay green after every change.
   - `lootAndCraft.ts` `generateGear` (strict counts), `rollRarity`, `salvageValue`, `enhance`, `runRewards` (Gold/Talent Essence/gear at run end)
   - `persistence.ts` versioned localStorage save (`SaveData`), `migrate`, `loadSave`/`writeSave`, Skill Tree rules `canRankUp`/`pointsSpent`
   - Enhancers live in sim.ts (search `enhancers.has`). Deferred explosions go through `blasts` + `flushBlasts()` so kills never recurse into a query.
-- `canvas/renderer.ts` cached offscreen floor/sprites, camera, all VFX
+- `canvas/floorAssets.ts` async loader for natural floor bases, `floor_atlas.png/.json`, pale-prop muting, and atmosphere sprites
+- `canvas/renderer.ts` cached offscreen floor chunks (noise-splatted bases, islands, decals, props), drifting fog/ley glow, camera, all VFX
 - `ui/` `SurvivorsGame.tsx` (root, owns the save; `buildRunSetup` turns save + pick into run bonuses) -> `CampfireHub.tsx` (wallet, class, 2-of-3 starters, Armory / Skill Tree / buy reroll token) -> `SurvivorsHUD.tsx` (run screen, game loop; calls `onFinish` once to pay out) with `LevelUpModal.tsx` (reroll button), `RunEndModal.tsx` (rewards); overlays `ArmoryOverlay.tsx`, `SkillTreeModal.tsx`; `format.ts`; styles in `survivors.css`
 - Tests: `tests/survivors.test.ts` (combat), `tests/survivors_meta.test.ts` (gear, craft, trees, enhancers, rewards, saves)
 
