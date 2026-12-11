@@ -407,3 +407,4 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 - Art: art/discovery/*.jpg -> scripts/art/cut_discovery.py -> public/assets/arena/discovery (atlas webp + json, tell_*.png). canvas/floorAssets.ts DiscoveryArt. Landmarks, crates and set-piece props use it.
 - Floor seam fix: splat mask sampled at texel centres (no more faint chunk squares).
 - NEXT: step 2 (satchel + Crimson Trail, Whispering Grate, Brazier of the Penitent). Gemini art batch 2 prompt sent (art/discovery2, cut_discovery2.py).
+- Solid props (12-11): SetPiecePart.solid marks big upright set-piece props (gallows, braziers) as colliders; sim.collideSolids pushes hero + non-boss enemies out (enemies slide around). Random floor props are never solid.

@@ -27,6 +27,12 @@ export interface SetPiecePart {
   alpha?: number;
   /** Adds a warm light pool at this part. */
   light?: boolean;
+  /**
+   * Blocks movement (hero and enemies; projectiles pass). Collider radius as a
+   * fraction of w, at the prop's base. Only big upright props inside set pieces
+   * are solid, and only once their art exists, so the open floor stays open.
+   */
+  solid?: number;
 }
 
 export interface SetPieceDef {
@@ -96,12 +102,12 @@ export const SET_PIECES: SetPieceDef[] = [
       { layer: 'island', name: 'island_flagstones_3', dx: 0, dy: 0, w: 260, rot: 0 },
       { layer: 'island', name: 'island_flagstones_1', dx: -150, dy: 110, w: 130 },
       { layer: 'decal', name: 'decal_blood_1', dx: 20, dy: 30, w: 80, alpha: 0.55 },
-      { layer: 'prop', name: 'prop_gallows', dx: 0, dy: -30, w: 110 },
+      { layer: 'prop', name: 'prop_gallows', dx: 0, dy: -30, w: 110, solid: 0.3 },
       ...ring4('prop_chain_post', 120, 26),
-      { layer: 'prop', name: 'prop_brazier_unlit', dx: 165, dy: 0, w: 30 },
-      { layer: 'prop', name: 'prop_brazier_unlit', dx: -165, dy: 0, w: 30 },
-      { layer: 'prop', name: 'prop_brazier_lit', dx: 0, dy: -150, w: 30, light: true },
-      { layer: 'prop', name: 'prop_brazier_unlit', dx: 0, dy: 150, w: 30 },
+      { layer: 'prop', name: 'prop_brazier_unlit', dx: 165, dy: 0, w: 30, solid: 0.3 },
+      { layer: 'prop', name: 'prop_brazier_unlit', dx: -165, dy: 0, w: 30, solid: 0.3 },
+      { layer: 'prop', name: 'prop_brazier_lit', dx: 0, dy: -150, w: 30, light: true, solid: 0.3 },
+      { layer: 'prop', name: 'prop_brazier_unlit', dx: 0, dy: 150, w: 30, solid: 0.3 },
       { layer: 'prop', name: 'prop_pebbles_3', dx: 90, dy: 90, w: 30 },
     ],
     landmarkSlot: { dx: 0, dy: 70 },

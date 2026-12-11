@@ -59,7 +59,7 @@ import {
 } from '../data/index';
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { CRATE_DISCOVERY, DISCOVERY, LANDMARK_TIER, type DiscoveryTier } from '../data/discovery';
-import { ringAt, setPiecesInRect } from './worldLayout';
+import { ringAt, setPiecesInRect, solidsInRect, type Solid } from './worldLayout';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
 import { LEY_GEM_SOURCES } from '../data/currencies';
@@ -2288,6 +2288,48 @@ export class SurvivorsSim {
   }
 
   /** Discovery Director: fill the hidden luck meter and roll for an off-screen find. */
+  /** Solid set-piece props near the hero (refreshed when the hero changes 500u cell). */
+  solids: Solid[] = [];
+  private solidKey = '';
+
+  /** Push the hero and enemies out of solid props (they slide around them). Projectiles pass. */
+  private collideSolids(): void {
+    const key = `${Math.floor(this.px / 500)},${Math.floor(this.py / 500)}`;
+    if (key !== this.solidKey) {
+      this.solidKey = key;
+      this.solids = solidsInRect(this.px - 1500, this.py - 1500, this.px + 1500, this.py + 1500, this.rng.seed, this.act.id, this.originX, this.originY);
+    }
+    if (!this.solids.length) return;
+    for (const so of this.solids) {
+      const dx = this.px - so.x;
+      const dy = this.py - so.y;
+      const min = so.r + 10;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < min * min) {
+        const d = Math.sqrt(d2) || 1e-3;
+        this.px = so.x + (dx / d) * min;
+        this.py = so.y + (dy / d) * min;
+      }
+    }
+    for (const e of this.enemies) {
+      if (!e.alive || ENEMIES[e.kind].boss) continue;
+      for (const so of this.solids) {
+        const dx = e.x - so.x;
+        const dy = e.y - so.y;
+        const min = so.r + e.radius * 0.8;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= min * min) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        const nx = dx / d;
+        const ny = dy / d;
+        // slide around the prop toward the hero instead of pinning against it
+        const side = (this.px - e.x) * -ny + (this.py - e.y) * nx >= 0 ? 1 : -1;
+        e.x = so.x + nx * min - ny * side * 1.6;
+        e.y = so.y + ny * min + nx * side * 1.6;
+      }
+    }
+  }
+
   private stepDiscovery(dt: number): void {
     const D = DISCOVERY;
     // explore credit: entering a never-visited cell
@@ -2729,6 +2771,7 @@ export class SurvivorsSim {
     }
 
     this.stepEnemies(dt);
+    this.collideSolids();
     this.stepShots(dt);
     this.stepZones(dt);
     this.stepGems(dt);

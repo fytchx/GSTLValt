@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 import { ABILITIES, CLASSES, MAX_ABILITY_LEVEL, MOVEMENT, RUN, SYNERGIES, synergyForPair } from '../src/survivors/data/index';
 import { computeRunStats } from '../src/survivors/engine/statCalc';
-import { setPieceInCell, setPiecesInRect } from '../src/survivors/engine/worldLayout';
+import { setPieceInCell, setPiecesInRect, solidsInRect } from '../src/survivors/engine/worldLayout';
 
 function runTest(name: string, fn: () => void): void {
   fn();
@@ -479,6 +479,25 @@ runTest('world layout: start cell is the Act start piece and layout is seeded', 
   for (let i = 0; i < ps.length; i++)
     for (let j = i + 1; j < ps.length; j++)
       assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) >= ps[i].def.radius + ps[j].def.radius, 'no overlap');
+});
+
+runTest('solids: only set-piece props marked solid block the hero and enemies', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 'SOLID-1' });
+  sim.devGod = true;
+  sim.step(1 / 60);
+  sim.solids = [{ x: sim.px + 40, y: sim.py, r: 20 }];
+  (sim as unknown as { solidKey: string }).solidKey = `${Math.floor(sim.px / 500)},${Math.floor(sim.py / 500)}`;
+  sim.px += 35;
+  sim.step(1 / 60);
+  const so = sim.solids[0];
+  assert.ok(Math.hypot(sim.px - so.x, sim.py - so.y) >= so.r + 9.9, 'hero pushed out');
+  for (const e of sim.enemies) if (e.alive && !ENEMIES[e.kind].boss) assert.ok(Math.hypot(e.x - so.x, e.y - so.y) >= so.r + e.radius * 0.8 - 0.01);
+  // real layouts: solids exist only inside set pieces, and stay rare
+  const ox = RUN.arenaW / 2;
+  const oy = RUN.arenaH / 2;
+  const all = solidsInRect(ox - 4000, oy - 4000, ox + 4000, oy + 4000, 77, 'prison', ox, oy);
+  assert.ok(all.length < 40, `solids in an 8000u square: ${all.length}`);
+  assert.ok(all.every((q) => Math.hypot(q.x - ox, q.y - oy) > 200), 'start area is clear');
 });
 
 runTest('chunk3: reliquary chest opens 3 tactical choices and applies selection', () => {

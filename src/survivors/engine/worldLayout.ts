@@ -103,3 +103,18 @@ export function setPiecesInRect(x0: number, y0: number, x1: number, y1: number, 
   }
   return out;
 }
+
+export interface Solid {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** Colliders of the solid set-piece props in a world rect (see SetPiecePart.solid). */
+export function solidsInRect(x0: number, y0: number, x1: number, y1: number, seed: number, actId: ActId, ox: number, oy: number): Solid[] {
+  const out: Solid[] = [];
+  for (const p of setPiecesInRect(x0, y0, x1, y1, seed, actId, ox, oy))
+    for (const part of p.def.parts)
+      if (part.solid) out.push({ x: p.x + part.dx, y: p.y + part.dy + part.w * 0.15, r: part.w * part.solid });
+  return out;
+}

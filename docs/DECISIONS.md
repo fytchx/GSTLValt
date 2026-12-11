@@ -87,3 +87,4 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Landmarks are no longer placed at run start. The Discovery Director (data/discovery.ts) spawns them off screen after 75 s from a hidden luck meter (time, kills, new ground) with pity. Rare tier from 3:30 in the middle and outer rings. Undiscovered finds only show a faint edge glow; once seen they get the pointer.
 - Crates spawn just off screen at jittered times, sometimes in pairs.
 - Art workflow: Gemini makes the art AND cuts and packs it (saves Hark usage). Hark reviews and wires it in.
+- Solid objects: only big upright props inside set pieces block movement (hero and enemies, not projectiles, not bosses). Scattered floor clutter is never solid, so the open floor stays open.
