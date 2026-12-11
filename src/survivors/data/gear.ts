@@ -96,7 +96,7 @@ export interface EnhancerDef {
 
 export const ENHANCERS: Record<string, EnhancerDef> = {
   juggernautsWake: { id: 'juggernautsWake', name: "Juggernaut's Wake", classId: 'warrior', description: 'Charge leaves a burning fissure that damages and slows.' },
-  executionersOath: { id: 'executionersOath', name: "Executioner's Oath", classId: 'warrior', description: 'Synergy kills refund 0.5s of Charge cooldown.' },
+  executionersOath: { id: 'executionersOath', name: "Executioner's Oath", classId: 'warrior', description: 'Fusion kills refund 0.5s of Charge cooldown.' },
   ironBastion: { id: 'ironBastion', name: 'Iron Bastion', classId: 'warrior', description: 'Taking damage triggers a free mini Thunder Clap (3s cooldown).' },
   rimeblink: { id: 'rimeblink', name: 'Rimeblink', classId: 'mage', description: 'Blink triggers a free mini Frost Nova at your destination.' },
   cinderheart: { id: 'cinderheart', name: 'Cinderheart', classId: 'mage', description: 'Burning enemies explode on death for 35% of their max HP.' },

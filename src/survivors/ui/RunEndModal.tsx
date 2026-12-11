@@ -51,7 +51,7 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, s
         )}
 
         {synergies.length > 0 && (
-          <div className="v2-runend-syn">Synergies: {synergies.join(' · ')}</div>
+          <div className="v2-runend-syn">Fusions: {synergies.join(' · ')}</div>
         )}
 
         {rewards && (

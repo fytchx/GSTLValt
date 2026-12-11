@@ -72,6 +72,16 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
     cast: { clip: 'impacts/block-guard', fit: 2.0, speed: 1.3 },
     hit: { clip: 'impacts/metal-clang', scale: 0.95, speed: 1.5 },
   },
+  // Spec Synergies (data/specSynergies.ts)
+  syn_bloodletting: { cast: { clip: 'shadow/blood-nova', fit: 2, speed: 1.6 } },
+  syn_ironexec: { cast: { clip: 'impacts/shockwave-ring', fit: 2, speed: 1.5 } },
+  syn_tempest: { cast: { clip: 'impacts/ground-slam', fit: 2, speed: 1.6 } },
+  syn_thermal: { cast: { clip: 'fire/flame-ring', fit: 2, speed: 1.5 } },
+  syn_cinder: { cast: { clip: 'fire/fireball-impact', fit: 2, speed: 1.5 } },
+  syn_prism: { cast: { clip: 'ice/frost-nova', fit: 2, speed: 1.6 } },
+  syn_bastion: { cast: { clip: 'holy/holy-nova', fit: 2, speed: 1.6 } },
+  syn_verdict: { cast: { clip: 'explosions/holy-explosion', fit: 1.8, speed: 1.6 } },
+  syn_pyre: { cast: { clip: 'fire/flame-ring', fit: 2, speed: 1.4 } },
 };
 
 /** Minimum seconds between two cast clips of one ability (trails, chains, multi-hits). */

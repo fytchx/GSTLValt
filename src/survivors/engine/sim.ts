@@ -65,6 +65,7 @@ import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
 import { LEY_GEM_SOURCES } from '../data/currencies';
 import type { SoulEchoSnapshot } from './persistence';
+import { specSynergyFor, type SpecSynergyDef, type SynergyAction, type SynergyRule, type SynBuffStat, type SynStatus } from '../data/specSynergies';
 
 export const STEP = 1 / 60;
 
@@ -351,8 +352,10 @@ export interface SimOptions {
   unlockedAbilities?: string[];
   /** Extra DamageTags that bias the draft (equipped gear affixes, chunk 7). */
   tagBias?: DamageTag[];
-  /** Chosen specialization id (`spec_*`); none = base class. */
+  /** Chosen specialization id (`spec_*`); none = base class. Legacy: prefer specIds. */
   specId?: string;
+  /** SAVE_VERSION 4: 1 spec, or 2 with Spec Synergy. Each spec's starter spell is a starter. */
+  specIds?: string[];
   dashId?: string;
   /** Optional snapshot from the player's previous run for Soul-Echo encounters. */
   lastEcho?: SoulEchoSnapshot;
@@ -471,6 +474,14 @@ export class SurvivorsSim {
   private resourceTicks: number[] = [];
   // --- specialization (Ascendance removed 12-09, SAVE_VERSION 3)
   readonly spec: SpecDefinition | null;
+  /** Active specs (1, or 2 with Spec Synergy). */
+  readonly specs: SpecDefinition[];
+  /** The pair's Spec Synergy, when two specs are active. */
+  readonly specSynergy: SpecSynergyDef | null;
+  private synCd: number[] = [];
+  private synBuffs = new Map<string, { stat: SynBuffStat; amount: number; stacks: number; t: number }>();
+  private inSynergy = false;
+  private specHurtCd = 0;
   private critProcCd = 0;
   private hurtProcCd = 0;
   private nthCastCount = 0;
@@ -572,10 +583,19 @@ export class SurvivorsSim {
     this.rng = createRunRng(opts.seed ?? 1);
     this.seedCode = this.rng.code;
     this.rand = this.rng.combatRng;
-    this.spec = this.cls.specs.find((sp) => sp.id === opts.specId) ?? null;
+    const specIds = (opts.specIds && opts.specIds.length ? opts.specIds : opts.specId ? [opts.specId] : []).slice(0, 2);
+    this.specs = specIds.map((id) => this.cls.specs.find((sp) => sp.id === id)).filter((sp): sp is SpecDefinition => !!sp);
+    if (this.specs.length === 2 && this.specs[0].id === this.specs[1].id) this.specs.pop();
+    this.spec = this.specs[0] ?? null;
+    this.specSynergy = this.specs.length === 2 ? specSynergyFor(this.specs[0].id, this.specs[1].id) ?? null : null;
     this.move = MOVEMENT[(opts.dashId as keyof typeof MOVEMENT) ?? this.spec?.dashId ?? this.cls.dash.id] ?? MOVEMENT[this.cls.dash.id];
     this.endless = !!opts.endless;
-    this.base = computeRunStats(this.cls, ...(opts.bonuses ?? []), this.spec?.passiveHooks.statBonuses ?? {});
+    this.base = computeRunStats(
+      this.cls,
+      ...(opts.bonuses ?? []),
+      ...this.specs.map((sp) => sp.passiveHooks.statBonuses ?? {}),
+      this.specSynergy?.statBonuses ?? {},
+    );
     this.mutator = opts.seed !== undefined
       ? FLOOR_MUTATOR_LIST[Math.floor(this.rng.eventRng() * FLOOR_MUTATOR_LIST.length)]
       : null;
@@ -601,9 +621,14 @@ export class SurvivorsSim {
     const picked = (opts.starters ?? this.cls.starters.slice(0, 2)).filter((id) => this.cls.starters.includes(id as never));
     // 1..3 starters (SAVE_VERSION 3: one slot by default, the class tree adds two)
     let chosen = picked.length >= 1 ? picked.slice(0, 3) : this.cls.starters.slice(0, 1);
-    // a spec locks its starting ability into slot 1 (same slot count)
-    const lock = this.spec?.startingAbilityId;
-    if (lock && ABILITIES[lock] && !chosen.includes(lock)) chosen = [lock, ...chosen].slice(0, chosen.length);
+    if (opts.specIds && this.specs.length) {
+      // SAVE_VERSION 4: the spec IS the starter (two with Spec Synergy)
+      chosen = this.specs.map((sp) => sp.startingAbilityId).filter((id) => !!ABILITIES[id]);
+    } else {
+      // legacy: a spec locks its starting ability into slot 1 (same slot count)
+      const lock = this.spec?.startingAbilityId;
+      if (lock && ABILITIES[lock] && !chosen.includes(lock)) chosen = [lock, ...chosen].slice(0, chosen.length);
+    }
     this.starters = chosen;
     for (const id of this.starters) this.addAbility(id);
     this.onRandomEvent('mimic', () => this.spawnMimicChest());
@@ -697,12 +722,21 @@ export class SurvivorsSim {
       else if (key === 'moveSpeed') v += 0.2;
     }
     if (this.shieldWallTime > 0 && key === 'defense') v += 0.5;
+    if (this.synBuffs.size) for (const b of this.synBuffs.values()) if (b.stat === key) v += b.amount * b.stacks;
     return v;
   }
 
   private stepProcCooldowns(dt: number): void {
     this.critProcCd = Math.max(0, this.critProcCd - dt);
     this.hurtProcCd = Math.max(0, this.hurtProcCd - dt);
+    this.specHurtCd = Math.max(0, this.specHurtCd - dt);
+    for (let i = 0; i < this.synCd.length; i++) if (this.synCd[i] > 0) this.synCd[i] -= dt;
+    if (this.synBuffs.size) {
+      for (const [k, b] of this.synBuffs) {
+        b.t -= dt;
+        if (b.t <= 0) this.synBuffs.delete(k);
+      }
+    }
   }
 
   get haste(): number {
@@ -1208,8 +1242,8 @@ export class SurvivorsSim {
     const vowLv = this.passives.ironVow ?? 0;
     if (vowLv > 0 && this.hp < this.maxHp * 0.6) amount *= 1 + 0.15 * vowLv;
     if (e.armorBreak > 0) amount *= 1.25;
-    const ph = this.spec?.passiveHooks;
-    if (ph) {
+    for (const sp of this.specs) {
+      const ph = sp.passiveHooks;
       if (ph.defenseToDamageRatio) amount *= 1 + this.base.defense * ph.defenseToDamageRatio;
       if (ph.execute && e.hp < e.maxHp * ph.execute.belowPct) amount *= 1 + ph.execute.bonus;
       if (ph.statusDamage && e[ph.statusDamage.status] > 0) amount *= 1 + ph.statusDamage.bonus;
@@ -1234,9 +1268,17 @@ export class SurvivorsSim {
       this.critProcCd = 0.7;
       this.castProxy('judgment', 0.55);
     }
-    if (crit && ph?.onCritAbilityId && !this.inProc && this.critProcCd <= 0) {
-      this.critProcCd = ph.onCritIcd ?? 0.5;
-      this.castProxy(ph.onCritAbilityId, ph.onCritScale ?? 1);
+    if (crit && !this.inProc && this.critProcCd <= 0) {
+      for (const sp of this.specs) {
+        const ph = sp.passiveHooks;
+        if (!ph.onCritAbilityId || this.critProcCd > 0) continue;
+        this.critProcCd = ph.onCritIcd ?? 0.5;
+        this.castProxy(ph.onCritAbilityId, ph.onCritScale ?? 1);
+      }
+    }
+    if (this.specSynergy && !this.inSynergy && e.alive) {
+      this.synTrigger('hit', e);
+      if (crit) this.synTrigger('crit', e);
     }
     if (e.hp <= 0 && e.alive) {
       this.sfxQueue.push('kill');
@@ -1288,7 +1330,8 @@ export class SurvivorsSim {
     }
     this.stats.kills++;
     this.noteSecretKill(e);
-    const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal + (this.passives.vampiricTouch ?? 0) * 0.004;
+    if (this.specSynergy && !this.inSynergy) this.synTrigger('kill', e);
+    const heal = this.specs.reduce((t, sp) => t + (sp.passiveHooks.onKillHealPct ?? 0), 0) + this.base.killHeal + (this.passives.vampiricTouch ?? 0) * 0.004;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
     const rimeLv = this.passives.rimeGlass ?? 0;
     if (rimeLv > 0 && (e.chill > 0 || e.freeze > 0) && !e.boss && !this.inCorpseBurst) {
@@ -1375,13 +1418,22 @@ export class SurvivorsSim {
         this.sfxQueue.push('clang');
         this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 44 });
       }
-      const oh = this.spec?.passiveHooks.onHurt;
-      if (oh && this.hurtProcCd <= 0 && !this.inProc) {
-        this.hurtProcCd = oh.icd;
-        this.sfxQueue.push('clang');
-        this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 52 });
-        this.castProxy(oh.abilityId, oh.scale);
+      for (const sp of this.specs) {
+        const oh = sp.passiveHooks.onHurt;
+        if (oh && this.hurtProcCd <= 0 && !this.inProc) {
+          this.hurtProcCd = oh.icd;
+          this.sfxQueue.push('clang');
+          this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 52 });
+          this.castProxy(oh.abilityId, oh.scale);
+        }
+        const cdr = sp.passiveHooks.onHurtCdr;
+        if (cdr && this.specHurtCd <= 0) {
+          this.specHurtCd = cdr.icd;
+          const own = this.abilities.find((x) => x.def.id === cdr.abilityId);
+          if (own) own.cd = Math.max(0, own.cd - cdr.seconds);
+        }
       }
+      if (this.specSynergy) this.synTrigger('hurt');
     }
   }
 
@@ -1444,6 +1496,72 @@ export class SurvivorsSim {
     if (def.kind === 'trail') { this.addZone(def.id === 'hallowedGround' ? 'hallowed' : 'pyre', this.px, this.py, a.radius, a.damage, a.duration); this.emitVfx(def.id, 'cast', this.px, this.py, 0, a.radius); }
     else this.cast(a);
     this.inProc = was;
+    if (this.specSynergy && !this.inSynergy) this.synTrigger('cast', undefined, id);
+  }
+
+  /** Burn/bleed tick multiplier from specs and Spec Synergy. */
+  private get dotMul(): number {
+    let m = 1;
+    for (const sp of this.specs) m *= sp.passiveHooks.dotTickRateMult ?? 1;
+    const ds = this.specSynergy?.dotDefenseScale;
+    if (ds) m *= 1 + this.base.defense * ds;
+    return m;
+  }
+
+  private hasStatus(e: Enemy, st: SynStatus): boolean {
+    return st === 'chill' ? e.chill > 0 || e.freeze > 0 : st === 'burn' ? e.burn > 0 : e.bleed > 0;
+  }
+
+  /** Spec Synergy: run every rule listening for `on` (data/specSynergies.ts). */
+  private synTrigger(on: SynergyRule['on'], e?: Enemy, abilityId?: string): void {
+    const syn = this.specSynergy;
+    if (!syn || this.inSynergy || this.state !== 'playing') return;
+    syn.rules.forEach((r, i) => {
+      if (r.on !== on || (this.synCd[i] ?? 0) > 0) return;
+      if (r.abilityId && r.abilityId !== abilityId) return;
+      if (r.needs && (!e || !r.needs.every((st) => this.hasStatus(e, st)))) return;
+      if (r.needsAny && (!e || !r.needsAny.some((st) => this.hasStatus(e, st)))) return;
+      this.synCd[i] = r.icd;
+      this.inSynergy = true;
+      for (const act of r.do) this.synAct(syn, act, e);
+      this.inSynergy = false;
+    });
+  }
+
+  private synAct(syn: SpecSynergyDef, act: SynergyAction, e?: Enemy): void {
+    if (act.kind === 'nova') {
+      const tgt = act.at === 'enemy' ? (e && e.alive ? e : e ?? this.nearestEnemy(this.px, this.py, 320)) : null;
+      if (act.at === 'enemy' && !tgt) return;
+      const x = tgt ? tgt.x : this.px;
+      const y = tgt ? tgt.y : this.py;
+      // grows with the run like an ability would (+8% per hero level)
+      const dmg = act.damage * (1 + 0.08 * (this.level - 1)) * (1 + this.base.defense * (act.defenseScale ?? 0));
+      for (const o of this.queryCopy(x, y, act.radius)) {
+        if (act.apply === 'burn') this.burnEnemy(o, dmg * 0.4, 2.5);
+        else if (act.apply === 'chill') this.chillEnemy(o, 2.5);
+        else if (act.apply === 'bleed') this.bleedEnemy(o, dmg * 0.25, 3);
+        this.hurtEnemy(o, dmg, false, false, false);
+      }
+      const was = this.curSrc;
+      this.curSrc = syn.id;
+      this.pushFx('nova', x, y, 0, 0, act.radius, act.color, 0.35);
+      this.curSrc = was;
+    } else if (act.kind === 'cast') {
+      this.castProxy(act.abilityId, act.scale);
+    } else if (act.kind === 'buff') {
+      const b = this.synBuffs.get(act.key);
+      if (b) {
+        b.stacks = Math.min(act.maxStacks, b.stacks + 1);
+        b.t = act.duration;
+      } else this.synBuffs.set(act.key, { stat: act.stat, amount: act.amount, stacks: 1, t: act.duration });
+    } else if (act.kind === 'cdr') {
+      for (const a of this.abilities) a.cd = Math.max(0, a.cd - act.seconds);
+    }
+  }
+
+  /** Stacks of a Spec Synergy buff (HUD / tests). */
+  synBuffStacks(key: string): number {
+    return this.synBuffs.get(key)?.stacks ?? 0;
   }
 
   // ------------------------------------------------------------- casting
@@ -2994,11 +3112,18 @@ export class SurvivorsSim {
           if (snd) this.sfxQueue.push(snd);
           this.applyNextCast(a);
           this.gainResource('cast', a.def);
-          const nth = this.spec?.passiveHooks.everyNthCast;
-          if (nth && (!nth.tag || a.def.tags.includes(nth.tag)) && ++this.nthCastCount % nth.n === 0) this.castProxy(nth.abilityId, nth.scale);
+          if (this.specSynergy) this.synTrigger('cast', undefined, a.def.id);
+          for (const sp of this.specs) {
+            const nth = sp.passiveHooks.everyNthCast;
+            if (nth && (!nth.tag || a.def.tags.includes(nth.tag)) && ++this.nthCastCount % nth.n === 0) {
+              this.castProxy(nth.abilityId, nth.scale);
+              if (this.specSynergy) this.synTrigger('nthCast');
+            }
+          }
           // Multi-Cast: chance to fire a bonus cast immediately
           if (a.def.kind !== 'trail' && this.multicast > 0 && this.rand() < this.multicast) {
             this.cast(a);
+            if (this.specSynergy) this.synTrigger('multicast');
           }
           // Ley-Conduit: every 4th cast fires again at 70%
           if (this.enhancers.has('leyConduit') && a.def.kind !== 'trail' && ++this.castCount % 4 === 0) {
@@ -3052,7 +3177,7 @@ export class SurvivorsSim {
         else e.bleedStacks = 0;
         if (e.dotTick <= 0) {
           e.dotTick = 0.5;
-          const dot = ((e.burn > 0 ? e.burnDps : 0) + (e.bleed > 0 ? e.bleedDps * e.bleedStacks : 0)) * (this.spec?.passiveHooks.dotTickRateMult ?? 1);
+          const dot = ((e.burn > 0 ? e.burnDps : 0) + (e.bleed > 0 ? e.bleedDps * e.bleedStacks : 0)) * this.dotMul;
           if (dot > 0) this.hurtEnemy(e, dot * 0.5, false, false, false);
           if (!e.alive) continue;
         }

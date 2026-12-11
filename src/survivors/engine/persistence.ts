@@ -2,7 +2,7 @@
 // in-run state (Essence, levels, drafted abilities) never touches it.
 
 import { LEY_GEM_SOURCES } from '../data/currencies';
-import { CLASSES, CLASS_UNLOCK_MILESTONES, type ClassId } from '../data/classes';
+import { CLASSES, CLASS_UNLOCK_MILESTONES, SPEC_SYNERGY_LEVEL, ALTAR_SPEC_RANK, type ClassId } from '../data/classes';
 import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
@@ -18,7 +18,7 @@ export const SAVE_KEY = 'dreadspire.survivors.save';
  *    level-gated specs/manual abilities, per-class records, gear level
  *    requirements, Ascendance removed.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export interface ClassRecord {
   runs: number;
@@ -61,7 +61,10 @@ export interface SaveData {
   unlockedAbilities: Record<ClassId, string[]>;
   unlockedSpecs: Record<ClassId, string[]>;
   unlockedMoves: Record<ClassId, string[]>;
-  starterSlots: Record<ClassId, number>;
+  /** Spec Synergy unlocked (class Lv 25 or Altar rank 3). SAVE_VERSION 4. */
+  synergyUnlocked: Record<ClassId, boolean>;
+  /** Altar Tree spec rank 0..3 (account-wide): 1 = spec 2, 2 = spec 3, 3 = Synergy for every class. */
+  altarSpecRank: number;
   unlockedShared: string[];
   awakenedSeals: string[];
   milestones: SaveMilestones;
@@ -99,9 +102,10 @@ export function newSave(): SaveData {
     record: { runs: 0, wins: 0, bestTime: 0 },
     classXp: Object.fromEntries(classes.map((c) => [c, 0])) as Record<ClassId, number>,
     unlockedAbilities: Object.fromEntries(classes.map((c) => [c, [...CLASSES[c].initialUnlocks]])) as Record<ClassId, string[]>,
-    unlockedSpecs: Object.fromEntries(classes.map((c) => [c, [] as string[]])) as Record<ClassId, string[]>,
+    unlockedSpecs: Object.fromEntries(classes.map((c) => [c, [CLASSES[c].specs[0].id]])) as Record<ClassId, string[]>,
     unlockedMoves: Object.fromEntries(classes.map((c) => [c, [CLASSES[c].dash.id]])) as Record<ClassId, string[]>,
-    starterSlots: Object.fromEntries(classes.map((c) => [c, 1])) as Record<ClassId, number>,
+    synergyUnlocked: Object.fromEntries(classes.map((c) => [c, false])) as Record<ClassId, boolean>,
+    altarSpecRank: 0,
     unlockedShared: [...INITIAL_SHARED_ABILITIES],
     awakenedSeals: [],
     milestones: { kragSlain: false, vexSlain: false, vaneSlain: false, mimicSlain: false, wardenSlain: false, maxRunLevel: 1 },
@@ -131,6 +135,7 @@ export function migrate(raw: unknown): SaveData {
       : [],
     nextItemId: num(r.nextItemId, 1),
     altarPoints: num(r.altarPoints, 0),
+    altarSpecRank: Math.min(3, Math.floor(num(r.altarSpecRank, 0))),
     secretsFound: Array.isArray(r.secretsFound) ? r.secretsFound.filter((x: unknown) => typeof x === 'string') : [],
     record: { ...base.record, ...(r.record ?? {}) },
     lastEcho: r.lastEcho && typeof r.lastEcho.label === 'string' ? r.lastEcho : undefined,
@@ -224,33 +229,45 @@ export function classLevel(save: SaveData, classId: ClassId): number {
   return classLevelForXp(save.classXp[classId] ?? 0);
 }
 
-/** Starting ability slots: 1, +1 per rank of the class tree's `starter_slots` node (max 3). */
-export function starterSlotsFor(save: SaveData, classId: ClassId): number {
-  return Math.max(1, Math.min(3, 1 + (save.talents[classId]?.starter_slots ?? 0)));
-}
-
 /**
- * Level-gated unlocks (SAVE_VERSION 3). Specs and manual abilities come ONLY
- * from class level (CLASS_UNLOCK_MILESTONES); the base dash is the manual
- * ability until the first one unlocks at Lv 5. Anything unlocked stays unlocked.
+ * Level-gated unlocks (SAVE_VERSION 4, DECISIONS 2026-12-11). Spec 1 is always
+ * open, spec 2 at Lv 5, spec 3 at Lv 15, Spec Synergy at Lv 25; Altar spec
+ * ranks 1-3 grant the same to every class. The base dash is always a manual
+ * choice; one more opens at Lv 5, 10 and 15. Recomputed from level + Altar.
  */
 export function syncProgressionUnlocks(save: SaveData): void {
+  const rank = save.altarSpecRank ?? 0;
   for (const c of Object.keys(CLASSES) as ClassId[]) {
     const cls = CLASSES[c];
     const lv = classLevel(save, c);
     const specs = new Set<string>();
-    const moves = new Set<string>();
+    const moves = new Set<string>([cls.dash.id]);
     for (const m of CLASS_UNLOCK_MILESTONES) {
       const sp = cls.specs[m.index];
       if (!sp || lv < m.level) continue;
       if (m.kind === 'spec') specs.add(sp.id);
       else moves.add(sp.dashId);
     }
-    if (moves.size === 0) moves.add(cls.dash.id);
-    save.unlockedSpecs[c] = Array.from(specs);
+    if (cls.specs[0]) specs.add(cls.specs[0].id);
+    if (rank >= ALTAR_SPEC_RANK.spec2 && cls.specs[1]) specs.add(cls.specs[1].id);
+    if (rank >= ALTAR_SPEC_RANK.spec3 && cls.specs[2]) specs.add(cls.specs[2].id);
+    save.unlockedSpecs[c] = cls.specs.map((sp) => sp.id).filter((id) => specs.has(id));
     save.unlockedMoves[c] = Array.from(moves);
-    save.starterSlots[c] = starterSlotsFor(save, c);
+    save.synergyUnlocked[c] = specs.size >= 2 && (lv >= SPEC_SYNERGY_LEVEL || rank >= ALTAR_SPEC_RANK.synergy);
   }
+}
+
+/**
+ * The specs a run uses from the player's selection order (most recent last):
+ * the last one, or the last two when Spec Synergy is unlocked. Locked or
+ * unknown ids drop out; with nothing valid, the class's first spec.
+ */
+export function activeSpecIds(save: SaveData, classId: ClassId, picked: readonly string[] | undefined): string[] {
+  const open = save.unlockedSpecs[classId] ?? [];
+  const valid = (picked ?? []).filter((id, i, a) => open.includes(id) && a.lastIndexOf(id) === i);
+  const n = save.synergyUnlocked[classId] ? 2 : 1;
+  const out = valid.slice(-n);
+  return out.length ? out : open.slice(0, 1).length ? open.slice(0, 1) : CLASSES[classId].specs.slice(0, 1).map((sp) => sp.id);
 }
 
 /** Equip is blocked until the class reaches the item's required level. */

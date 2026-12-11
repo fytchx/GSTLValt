@@ -5,6 +5,7 @@ import {
   ABILITIES, CLASSES, CLASS_ORDER, DAMAGE_TAGS, MOVEMENT, SYNERGIES, TALENT_TREES, signatureAbilities,
 } from '../src/survivors/data/index';
 import { ABILITY_VFX } from '../src/survivors/data/index';
+import { SPEC_SYNERGIES } from '../src/survivors/data/specSynergies';
 import { VFX_CLIPS } from '../src/survivors/canvas/art/vfxData';
 
 function runTest(name: string, fn: () => void): void {
@@ -66,7 +67,7 @@ runTest('abilities: pool, classId and tags are consistent with class kits', () =
 
 runTest('vfx: every mapped clip exists and every ability id is real', () => {
   for (const [id, set] of Object.entries(ABILITY_VFX)) {
-    assert.ok(ABILITIES[id] || MOVEMENT[id as keyof typeof MOVEMENT], `unknown ability ${id}`);
+    assert.ok(ABILITIES[id] || MOVEMENT[id as keyof typeof MOVEMENT] || SPEC_SYNERGIES.some((s) => s.id === id), `unknown ability ${id}`);
     for (const use of Object.values(set)) assert.ok(VFX_CLIPS[use!.clip], `missing clip ${use!.clip}`);
   }
 });

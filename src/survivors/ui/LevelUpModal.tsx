@@ -98,9 +98,9 @@ export const LevelUpModal: React.FC<Props> = ({
                 ) : null}
 
                 {c.completesSynergy ? (
-                  <div className="v2-draft-syn ready">SYNERGY: {c.completesSynergy}</div>
+                  <div className="v2-draft-syn ready">FUSION: {c.completesSynergy}</div>
                 ) : (
-                  c.synergyHint && <div className="v2-draft-syn">Synergy: {c.synergyHint}</div>
+                  c.synergyHint && <div className="v2-draft-syn">Fusion: {c.synergyHint}</div>
                 )}
 
                 <div className="v2-draft-acts">

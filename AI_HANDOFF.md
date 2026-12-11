@@ -40,6 +40,15 @@ where the code deliberately differs). Older plan: `docs/SURVIVORS_MASTER_HANDOFF
 4. v2 screens: Altar Seals as a 4-wide `frame_medallion` grid (AltarTab.tsx), LevelUpModal on `frame_card_tall_<rarity>`, Pause, RunEndModal with the Descent Score breakdown (RunRewards.score), a Class XP bar, Ley Gems and gear earned.
 Tuning numbers everywhere are first guesses; keep them in data files, not inline.
 
+## Latest (2026-12-11 — Spec rework, Spec Synergy, VFX batch 1, Hark)
+- SAVE_VERSION 4. A spec = passive + the starter spell (spec.startingAbilityId); no separate starter picker. Spec 1 open at Lv 0, spec 2 Lv 5, spec 3 Lv 15, Spec Synergy Lv 25 (`synergyUnlocked`). Altar `altarSpecRank` 1/2/3 grants spec 2 / spec 3 / Synergy to every class (Altar Tree node to wire in step 4). Manuals: base dash always + one more at Lv 5/10/15.
+- `activeSpecIds(save, class, picks)` (persistence): last pick, or last two with Synergy. RunPick.specIds -> SimOptions.specIds. Legacy `specId` path kept for tests/golden.
+- data/specSynergies.ts: 9 synergies as data rules (trigger -> nova/cast/buff/cdr). Sim: `specs[]`, `specSynergy`, `synTrigger`, `synBuffs` (feed burstStat). Design source docs/SPEC_SYNERGIES.md (Gemini).
+- Sentinel passive: getting hit cuts Judgment cd 0.25s (onHurtCdr). Vault Arsenal node (id starter_slots) is now +4% Multi-Cast/rank.
+- In-run ability "synergies" are now called Fusions in the UI (code ids unchanged: data/synergies.ts, sim.synergies).
+- Campfire: START at the top, specs with an i-tab info panel (bonus + starter), Synergy box, Records & Stats popup.
+- VFX batch 1 (Gemini): canvas/art/vfx2.png + vfxData2.ts override 16 CC0 clips by name (canvas/vfx.ts clipFor). Next batches: the other 30 clips; SFX from the Sonniss GDC bundle.
+
 ## Latest (2026-12-11 — Natural Arena Floor)
 - **Floor art & packer (`scripts/art/cut_floor.py`, `public/assets/arena/floor/`):**
   - 3 seamless 1024×1024 `.webp` base ground textures (`floor_base_earth`, `floor_base_stone`, `floor_base_ash`).

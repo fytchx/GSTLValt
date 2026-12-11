@@ -96,6 +96,8 @@ export interface SpecDefinition {
     everyNthCast?: { n: number; tag?: DamageTag; abilityId: string; scale: number };
     /** When hurt, cast this ability (thorns), max once per `icd` s. */
     onHurt?: { abilityId: string; scale: number; icd: number };
+    /** When hurt, cut this owned ability's cooldown by `seconds` (max once per `icd` s). */
+    onHurtCdr?: { abilityId: string; seconds: number; icd: number };
   };
 }
 
@@ -124,7 +126,7 @@ export interface ClassDefinition {
   // --- identity
   affinityTags: DamageTag[];
   dash: DashDefinition;
-  /** 3 starters: player picks 2 before the run; the 3rd joins the draft pool. */
+  /** 3 starters, one per spec (spec.startingAbilityId). The spec picks it; the rest join the draft pool. */
   starters: [string, string, string];
   /** Class-locked draft abilities beyond the starters. */
   extras: string[];
@@ -287,8 +289,8 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       },
       {
         id: 'spec_sentinel', name: 'Sentinel', startingAbilityId: 'judgment', dashId: 'sentinelBarrier',
-        passiveDescription: '+15% Defense.',
-        passiveHooks: { statBonuses: { defense: 0.15 }, blockCdrSeconds: 0.25 }
+        passiveDescription: '+15% Defense. Getting hit cuts Judgment\'s cooldown by 0.25s.',
+        passiveHooks: { statBonuses: { defense: 0.15 }, blockCdrSeconds: 0.25, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
       },
       {
         id: 'spec_inquisition', name: 'Inquisition', startingAbilityId: 'purgingFlame', dashId: 'inquisitionBlind',
@@ -312,7 +314,11 @@ export const INITIAL_CLASS_ABILITIES = Object.fromEntries(
   CLASS_ORDER.map((id) => [id, CLASSES[id].initialUnlocks]),
 ) as Record<ClassId, string[]>;
 
-/** What a class level unlocks (SAVE_VERSION 3). `index` is into `cls.specs`. */
+/** What a class level unlocks (SAVE_VERSION 4, DECISIONS 2026-12-11).
+ *  Spec 1 is always open; spec 2 at Lv 5, spec 3 at Lv 15. The base dash is
+ *  always a manual choice; one more manual ability opens at Lv 5, 10 and 15.
+ *  Spec Synergy (two specs at once) opens at SPEC_SYNERGY_LEVEL. Altar ranks
+ *  1-3 grant spec 2, spec 3 and Synergy to every class regardless of level. */
 export interface ClassUnlockMilestone {
   level: number;
   kind: 'manual' | 'spec';
@@ -320,13 +326,18 @@ export interface ClassUnlockMilestone {
 }
 
 export const CLASS_UNLOCK_MILESTONES: ClassUnlockMilestone[] = [
+  { level: 0, kind: 'spec', index: 0 },
+  { level: 5, kind: 'spec', index: 1 },
   { level: 5, kind: 'manual', index: 0 },
-  { level: 10, kind: 'spec', index: 0 },
-  { level: 15, kind: 'spec', index: 1 },
-  { level: 18, kind: 'manual', index: 1 },
-  { level: 20, kind: 'spec', index: 2 },
-  { level: 22, kind: 'manual', index: 2 },
+  { level: 10, kind: 'manual', index: 1 },
+  { level: 15, kind: 'spec', index: 2 },
+  { level: 15, kind: 'manual', index: 2 },
 ];
+
+/** Class level that unlocks Spec Synergy. */
+export const SPEC_SYNERGY_LEVEL = 25;
+/** Altar rank that grants spec index 1, spec index 2, and Synergy to every class. */
+export const ALTAR_SPEC_RANK = { spec2: 1, spec3: 2, synergy: 3 } as const;
 
 /** Level a spec or manual ability id unlocks at for `cls` (0 = always), or undefined if it is not one. */
 export function unlockLevelFor(cls: ClassDefinition, id: string): number | undefined {

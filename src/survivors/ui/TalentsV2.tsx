@@ -51,7 +51,6 @@ export const TalentsV2: React.FC<{
   const ranks = save.talents[classId];
   const nodes = TALENT_TREES[classId];
   const totalSpent = Object.values(ranks).reduce((a, b) => a + b, 0);
-  const slots = save.starterSlots[classId] ?? 1;
   const nodeIcon = (n: TalentNode) => iconFor(`tal_${classId}_${n.id}`) ?? iconFor(n.icon);
   const Cost: React.FC<{ n: TalentNode }> = ({ n }) => {
     const c = nextRankCost(n, ranks[n.id] ?? 0);
@@ -106,7 +105,6 @@ export const TalentsV2: React.FC<{
                           </span>
                         </div>
                         <div className="v2-trow-text">{n.text}</div>
-                        {n.id === 'starter_slots' && <div className="v2-trow-now">Now: {slots} starter slot{slots > 1 ? 's' : ''}</div>}
                       </div>
                       {maxed ? (
                         <span className="v2-gold" style={{ fontSize: 11, textAlign: 'center', minWidth: 74 }}>Mastered</span>

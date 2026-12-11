@@ -49,6 +49,7 @@ export const SurvivorsHUD: React.FC<{
       classId: setup.classId,
       starters: setup.starters,
       specId: setup.specId,
+      specIds: setup.specIds,
       dashId: setup.dashId,
       seed: setup.seed?.trim() || randomSeedCode(),
       lastEcho: setup.lastEcho,
@@ -279,7 +280,7 @@ export const SurvivorsHUD: React.FC<{
         const id = sim.newSynergies.shift()!;
         const s = SYNERGIES.find((x) => x.id === id);
         if (s) {
-          setBanner(`Synergy! ${s.name}`);
+          setBanner(`Fusion! ${s.name}`);
           window.setTimeout(() => setBanner(null), 2600);
         }
       }

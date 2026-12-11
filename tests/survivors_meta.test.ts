@@ -16,9 +16,10 @@ import {
 import { dailyQuestsFor } from '../src/survivors/data/dailyQuests';
 import { descentScore, enhance, enhanceCost, generateGear, REROLL_AFFIX_COST, REROLL_VALUE_COST, rerollAffix, rerollEnchant, rerollValue, statRange, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
 import { classLevelForXp, classXpProgress, xpForNextClassLevel } from '../src/survivors/data/altar';
-import { canEquip, canRankUp, claimDaily, recordDailyProgress, syncDaily, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
+import { canEquip, canRankUp, claimDaily, recordDailyProgress, syncDaily, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, activeSpecIds, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
+import { SPEC_SYNERGIES, specSynergyFor } from '../src/survivors/data/specSynergies';
 
 function runTest(name: string, fn: () => void): void {
   fn();
@@ -153,7 +154,7 @@ runTest('Haste really shortens cooldowns in the sim', () => {
   assert.ok(count(0.5) > count(0) * 1.3);
 });
 
-runTest('v3 class tree: 6 nodes, Gold + Ley Gem costs, starter slots, full refund', () => {
+runTest('v3 class tree: 6 nodes, Gold + Ley Gem costs, Vault Arsenal (Multi-Cast), full refund', () => {
   const s = newSave();
   for (const cls of ['warrior', 'mage', 'paladin'] as const) {
     assert.equal(TALENT_TREES[cls].length, 6);
@@ -166,14 +167,14 @@ runTest('v3 class tree: 6 nodes, Gold + Ley Gem costs, starter slots, full refun
   assert.ok(rankUpTalent(s, 'warrior', slotNode));
   assert.equal(s.gold, 850);
   assert.equal(s.leyGems, 8);
-  assert.equal(s.starterSlots.warrior, 2);
+  assert.equal(s.talents.warrior.starter_slots, 1);
+  assert.equal(slotNode.perRank.multicast, 0.04);
   assert.ok(rankUpTalent(s, 'warrior', slotNode));
-  assert.equal(s.starterSlots.warrior, 3);
   assert.equal(rankUpTalent(s, 'warrior', slotNode), false, 'max rank');
   refundTalents(s, 'warrior');
   assert.equal(s.gold, 1000);
   assert.equal(s.leyGems, 10);
-  assert.equal(s.starterSlots.warrior, 1);
+  assert.equal(s.talents.warrior.starter_slots ?? 0, 0);
   // legacy ranks refund as Ley Gems
   assert.equal(migrate({ version: 2, talents: { warrior: { might: 3, keystone: 1 } } }).leyGems, 9);
 });
@@ -395,7 +396,7 @@ runTest('chunk 8: shared abilities cast and unlockedAbilities restricts draft po
   assert.ok(s2.hp > 100, 'Blood Leech should heal player');
 });
 
-runTest('v3: class levels start at 0 and gate manual abilities and specs', () => {
+runTest('v4: class levels gate specs (Lv 0/5/15), manuals (Lv 5/10/15) and Spec Synergy (Lv 25)', () => {
   assert.equal(classLevelForXp(0), 0);
   assert.equal(xpForNextClassLevel(0), 60);
   const p = classXpProgress(70);
@@ -404,9 +405,10 @@ runTest('v3: class levels start at 0 and gate manual abilities and specs', () =>
   assert.equal(p.needed, xpForNextClassLevel(1));
   const s = newSave();
   syncProgressionUnlocks(s);
-  assert.deepEqual(s.unlockedSpecs.warrior, []);
-  assert.deepEqual(s.unlockedMoves.warrior, [CLASSES.warrior.dash.id]);
-  assert.equal(s.starterSlots.warrior, 1);
+  const W = CLASSES.warrior;
+  assert.deepEqual(s.unlockedSpecs.warrior, [W.specs[0].id], 'spec 1 open from the start');
+  assert.deepEqual(s.unlockedMoves.warrior, [W.dash.id]);
+  assert.equal(s.synergyUnlocked.warrior, false);
   const xpAt = (lv: number) => {
     let x = 0;
     for (let i = 0; i < lv; i++) x += xpForNextClassLevel(i);
@@ -414,12 +416,39 @@ runTest('v3: class levels start at 0 and gate manual abilities and specs', () =>
   };
   s.classXp.warrior = xpAt(5);
   syncProgressionUnlocks(s);
-  assert.deepEqual(s.unlockedMoves.warrior, [CLASSES.warrior.specs[0].dashId]);
-  assert.deepEqual(s.unlockedSpecs.warrior, []);
-  s.classXp.warrior = xpAt(22);
+  assert.deepEqual(s.unlockedSpecs.warrior, [W.specs[0].id, W.specs[1].id]);
+  assert.deepEqual(s.unlockedMoves.warrior, [W.dash.id, W.specs[0].dashId]);
+  s.classXp.warrior = xpAt(10);
+  syncProgressionUnlocks(s);
+  assert.equal(s.unlockedMoves.warrior.length, 3);
+  assert.equal(s.unlockedSpecs.warrior.length, 2);
+  s.classXp.warrior = xpAt(15);
   syncProgressionUnlocks(s);
   assert.equal(s.unlockedSpecs.warrior.length, 3);
-  assert.equal(s.unlockedMoves.warrior.length, 3);
+  assert.equal(s.unlockedMoves.warrior.length, 4);
+  assert.equal(s.synergyUnlocked.warrior, false);
+  s.classXp.warrior = xpAt(25);
+  syncProgressionUnlocks(s);
+  assert.equal(s.synergyUnlocked.warrior, true);
+  // active specs: last pick, or last two with Synergy
+  assert.deepEqual(activeSpecIds(s, 'warrior', ['spec_arms', 'spec_fury', 'spec_protection']), ['spec_fury', 'spec_protection']);
+  assert.deepEqual(activeSpecIds(s, 'mage', ['spec_cryomancy']), ['spec_pyromancy'], 'locked spec falls back to spec 1');
+  // Altar ranks grant specs + Synergy to every class regardless of level
+  const a = newSave();
+  a.altarSpecRank = 3;
+  syncProgressionUnlocks(a);
+  for (const c of ['warrior', 'mage', 'paladin'] as const) {
+    assert.equal(a.unlockedSpecs[c].length, 3);
+    assert.equal(a.synergyUnlocked[c], true);
+  }
+  assert.equal(a.unlockedMoves.mage.length, 1, 'Altar ranks do not grant manuals');
+  // v3 -> v4 migrate keeps working and opens spec 1
+  const m = migrate({ version: 3, starterSlots: { warrior: 3 }, classXp: { mage: xpAt(6) } });
+  assert.equal(m.version, 4);
+  assert.deepEqual(m.unlockedSpecs.warrior, ['spec_arms']);
+  assert.equal(m.unlockedSpecs.mage.length, 2);
+  assert.equal(m.altarSpecRank, 0);
+  assert.equal('starterSlots' in m, false);
   // gear level requirement blocks equipping
   const leg = generateGear('L', seeded(3), { rarity: 'legendary', classId: 'mage' });
   assert.equal(canEquip(s, 'mage', leg), false);
@@ -470,4 +499,41 @@ runTest('v3 daily quests: 3 distinct per UTC day, progress, claim once, reset ne
   syncDaily(s, '2026-12-11');
   assert.deepEqual(s.daily.claimed, []);
   assert.equal(migrate({ version: 2 }).daily.day, '');
+});
+
+runTest('v4 Spec Synergy: two specs give both starters, both passives, and the pair bonus', () => {
+  // every class has exactly one synergy per spec pair
+  for (const cls of Object.values(CLASSES)) {
+    const ids = cls.specs.map((sp) => sp.id);
+    for (let i = 0; i < ids.length; i++)
+      for (let j = i + 1; j < ids.length; j++) assert.ok(specSynergyFor(ids[i], ids[j]), `${ids[i]}+${ids[j]}`);
+  }
+  for (const syn of SPEC_SYNERGIES) assert.ok(syn.description.length <= 90, syn.id);
+
+  const one = new SurvivorsSim({ classId: 'warrior', specIds: ['spec_fury'], seed: 2 });
+  assert.deepEqual(one.starters, ['cleave'], 'the spec sets the starter');
+  assert.equal(one.specSynergy, null);
+
+  const two = new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication', 'spec_sentinel'], seed: 2 });
+  assert.deepEqual(two.starters, ['zealotStrike', 'judgment']);
+  assert.equal(two.specSynergy?.id, 'syn_bastion');
+  assert.ok(two.base.defense > new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication'], seed: 2 }).base.defense, 'Sentinel passive applies');
+
+  // Hammer of the Bastion: Judgment casts stack Defense
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (two as any).act = { ...two.act, waves: [{ from: 0, name: 'test', spawnMul: 0, mix: { thrall: 1 } }] };
+  two.hp = two.maxHp = 1e9;
+  for (let i = 0; i < 6; i++) two.spawnEnemy('thrall', two.px + 60, two.py + i * 6).hp = 1e6;
+  for (let i = 0; i < 60 * 8; i++) two.step();
+  assert.ok(two.synBuffStacks('bastionDef') >= 1, 'Judgment stacked Defense');
+
+  // Thermal Rupture fires on Burning + Chilled foes without recursing
+  const mg = new SurvivorsSim({ classId: 'mage', specIds: ['spec_pyromancy', 'spec_cryomancy'], seed: 4 });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (mg as any).act = { ...mg.act, waves: [{ from: 0, name: 'test', spawnMul: 0, mix: { thrall: 1 } }] };
+  mg.hp = mg.maxHp = 1e9;
+  const foes = Array.from({ length: 6 }, (_, i) => mg.spawnEnemy('thrall', mg.px + 50 + i * 8, mg.py));
+  for (const f of foes) f.hp = f.maxHp = 1e6;
+  for (let i = 0; i < 60 * 8; i++) mg.step();
+  assert.ok(foes.some((f) => f.hp < 1e6));
 });

@@ -1,7 +1,7 @@
 // Class Skill Trees (SAVE_VERSION 3): 6 nodes per class on one screen.
 // Row 1 is the shared core every class has (starter slots, tempo); row 2 is
 // four class nodes. Ranks cost Gold + Ley Gems. Bonuses aggregate in
-// engine/statCalc.ts (talentBonus); `starter_slots` is read by persistence.
+// engine/statCalc.ts (talentBonus).
 
 import type { ClassId } from './classes';
 import type { StatBonus } from '../engine/statCalc';
@@ -41,9 +41,10 @@ const CLASS_COSTS: TalentCost[] = [
 
 const core = (): TalentNode[] => [
   {
+    // id kept from v3 (was +1 starter slot; specs now set the starter, SAVE_VERSION 4)
     id: 'starter_slots', name: 'Vault Arsenal', tier: 1, maxRank: 2, icon: 'multicast',
     costs: [{ gold: 150, leyGems: 2 }, { gold: 400, leyGems: 5 }],
-    perRank: {}, text: '+1 starting ability slot per rank',
+    perRank: { multicast: 0.04 }, text: '+4% Multi-Cast per rank',
   },
   {
     id: 'vault_tempo', name: 'Ley-Swiftness', tier: 1, maxRank: 3, icon: 'haste',

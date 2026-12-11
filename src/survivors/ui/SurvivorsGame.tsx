@@ -6,7 +6,7 @@ import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
 import { CLASSES, SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, rerollAffix, rerollEnchant, rerollValue, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canEquip, claimSatchel, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { canEquip, claimSatchel, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, activeSpecIds, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -28,19 +28,15 @@ import './menu.css';
 /** Enforce the level-gated loadout rules on whatever the hub sent. */
 export function sanitizePick(save: SaveData, pick: RunPick): RunPick {
   const cls = CLASSES[pick.classId];
-  const slots = starterSlotsFor(save, pick.classId);
-  const unlocked = save.unlockedAbilities[pick.classId] ?? [];
-  const starters =
-    slots === 1
-      ? [cls.starters[0]]
-      : pick.starters.filter((id) => cls.starters.includes(id as never) && (id === cls.starters[0] || unlocked.includes(id))).slice(0, slots);
-  const specs = save.unlockedSpecs[pick.classId] ?? [];
+  const specIds = activeSpecIds(save, pick.classId, pick.specIds ?? (pick.specId ? [pick.specId] : undefined));
+  const starters = specIds.map((id) => cls.specs.find((sp) => sp.id === id)?.startingAbilityId).filter((x): x is string => !!x);
   const moves = save.unlockedMoves[pick.classId] ?? [cls.dash.id];
   return {
     ...pick,
+    specIds,
+    specId: specIds[0],
     starters: starters.length ? starters : [cls.starters[0]],
-    specId: pick.specId && specs.includes(pick.specId) ? pick.specId : undefined,
-    dashId: pick.dashId && moves.includes(pick.dashId) ? pick.dashId : moves[0] ?? cls.dash.id,
+    dashId: pick.dashId && moves.includes(pick.dashId) ? pick.dashId : cls.dash.id,
   };
 }
 

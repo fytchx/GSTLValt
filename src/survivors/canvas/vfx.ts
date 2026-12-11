@@ -5,6 +5,13 @@
 import { ABILITY_VFX, type VfxUse } from '../data/index';
 import type { Shot, SurvivorsSim } from '../engine/sim';
 import { VFX_CLIPS, type VfxClip } from './art/vfxData';
+import { VFX_CLIPS2 } from './art/vfxData2';
+
+/** Batch-2 art (Gemini, art/vfx2) overrides the CC0 clip of the same name. */
+function clipFor(name: string): VfxClip | undefined {
+  return VFX_CLIPS2[name] ?? VFX_CLIPS[name];
+}
+const CLIP2 = new Set<VfxClip>(Object.values(VFX_CLIPS2));
 
 interface Inst {
   clip: VfxClip;
@@ -21,6 +28,8 @@ const MAX = 48;
 
 export class VfxPlayer {
   private img: HTMLImageElement = typeof Image !== 'undefined' ? new Image() : ({} as HTMLImageElement);
+  private img2: HTMLImageElement = typeof Image !== 'undefined' ? new Image() : ({} as HTMLImageElement);
+  private ready2 = false;
   ready = false;
   private live: Inst[] = [];
   private pool: Inst[] = [];
@@ -29,6 +38,14 @@ export class VfxPlayer {
     if (typeof Image === 'undefined') return;
     this.img.onload = () => (this.ready = true);
     this.img.src = new URL('./art/vfx.png', import.meta.url).href;
+    this.img2.onload = () => (this.ready2 = true);
+    this.img2.src = new URL('./art/vfx2.png', import.meta.url).href;
+  }
+
+  /** The atlas a clip lives in, or null while that atlas is still loading. */
+  private imgFor(clip: VfxClip): HTMLImageElement | null {
+    if (CLIP2.has(clip)) return this.ready2 ? this.img2 : null;
+    return this.ready ? this.img : null;
   }
 
   private scaleFor(use: VfxUse, clip: VfxClip, radius: number): number {
@@ -44,7 +61,7 @@ export class VfxPlayer {
       const set = ABILITY_VFX[ev.src];
       const use = set?.[ev.phase];
       if (!use || (reduced && ev.phase === 'hit')) continue;
-      const clip = VFX_CLIPS[use.clip];
+      const clip = clipFor(use.clip);
       if (!clip || this.live.length >= MAX) continue;
       const it = this.pool.pop() ?? ({} as Inst);
       it.clip = clip;
@@ -64,15 +81,16 @@ export class VfxPlayer {
 
   private frame(ctx: CanvasRenderingContext2D, clip: VfxClip, k: number, x: number, y: number, angle: number, scale: number): void {
     const f = clip.f[k];
-    if (!f) return;
+    const img = this.imgFor(clip);
+    if (!f || !img) return;
     if (angle) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
-      ctx.drawImage(this.img, f[0], f[1], f[2], f[3], f[4] * scale, f[5] * scale, f[2] * scale, f[3] * scale);
+      ctx.drawImage(img, f[0], f[1], f[2], f[3], f[4] * scale, f[5] * scale, f[2] * scale, f[3] * scale);
       ctx.restore();
     } else {
-      ctx.drawImage(this.img, f[0], f[1], f[2], f[3], x + f[4] * scale, y + f[5] * scale, f[2] * scale, f[3] * scale);
+      ctx.drawImage(img, f[0], f[1], f[2], f[3], x + f[4] * scale, y + f[5] * scale, f[2] * scale, f[3] * scale);
     }
   }
 
@@ -98,14 +116,15 @@ export class VfxPlayer {
     opts?: { angle?: number; loop?: boolean; add?: boolean; alpha?: number; squashY?: number },
   ): boolean {
     if (!this.ready) return false;
-    const clip = VFX_CLIPS[clipName];
+    const clip = clipFor(clipName);
     if (!clip || clip.f.length === 0) return false;
     const loop = opts?.loop ?? false;
     const k = loop
       ? this.indexAt(clip, progressOrSec * 1000, true)
       : Math.min(clip.f.length - 1, Math.max(0, Math.floor(progressOrSec * clip.f.length)));
     const f = clip.f[k];
-    if (!f) return false;
+    const img = this.imgFor(clip);
+    if (!f || !img) return false;
     const scale = diameter / clip.size;
     const squashY = opts?.squashY ?? 1;
     const smooth = ctx.imageSmoothingEnabled;
@@ -118,7 +137,7 @@ export class VfxPlayer {
     ctx.translate(x, y);
     if (opts?.angle) ctx.rotate(opts.angle);
     if (squashY !== 1) ctx.scale(1, squashY);
-    ctx.drawImage(this.img, f[0], f[1], f[2], f[3], f[4] * scale, f[5] * scale, f[2] * scale, f[3] * scale);
+    ctx.drawImage(img, f[0], f[1], f[2], f[3], f[4] * scale, f[5] * scale, f[2] * scale, f[3] * scale);
     ctx.restore();
     ctx.globalCompositeOperation = prevComp;
     ctx.globalAlpha = prevAlpha;
@@ -156,7 +175,7 @@ export class VfxPlayer {
   drawShot(ctx: CanvasRenderingContext2D, sh: Shot, time: number): boolean {
     if (!this.ready || !sh.src) return false;
     const use = ABILITY_VFX[sh.src]?.flight;
-    const clip = use && VFX_CLIPS[use.clip];
+    const clip = use && clipFor(use.clip);
     if (!use || !clip) return false;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;

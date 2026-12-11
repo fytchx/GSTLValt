@@ -56,20 +56,20 @@ export const AltarTab: React.FC<Props> = ({ save, onOffer }) => {
 
   const quests = [
     {
-      id: 'qStarter2',
-      title: 'Dual Invocation',
-      desc: 'Unlock your 2nd Starter Ability Slot (2 Talents in a class or 2 Runs).',
-      progress: `${Math.min(2, Math.max(maxTalentsInClass, save.record.runs))}/2`,
-      done: (Object.keys(CLASSES) as ClassId[]).some((c) => (save.starterSlots[c] ?? 1) >= 2),
-      reward: '+1 Starter Ability Slot',
+      id: 'qSynergy',
+      title: 'Twin Disciplines',
+      desc: 'Unlock Spec Synergy on any hero (class Lv 25).',
+      progress: `${(Object.keys(CLASSES) as ClassId[]).some((c) => save.synergyUnlocked[c]) ? 1 : 0}/1`,
+      done: (Object.keys(CLASSES) as ClassId[]).some((c) => save.synergyUnlocked[c]),
+      reward: 'Two specs at once + their Synergy',
     },
     {
       id: 'qSpec2',
       title: 'Awakened Discipline',
-      desc: 'Unlock a 2nd Specialization & Class Ability (Lv 10 / 150 XP / Krag).',
+      desc: 'Unlock a 2nd Specialization & Class Ability (class Lv 5).',
       progress: `${Math.min(3, maxTalentsInClass)}/3 Talents`,
       done: maxUnlockedSpecs >= 2,
-      reward: 'Spec II + Class Ability II',
+      reward: 'Spec II + a 2nd manual ability',
     },
     {
       id: 'qKrag',
