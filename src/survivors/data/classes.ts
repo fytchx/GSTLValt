@@ -106,6 +106,9 @@ export interface DashDefinition {
   grantShieldPctMaxHp?: number; // chunk 4
 }
 
+export type ClassRole = 'melee' | 'ranged' | 'caster';
+export const CLASS_ROLE_LABEL: Record<ClassRole, string> = { melee: 'Melee', ranged: 'Ranged', caster: 'Caster' };
+
 export interface ClassDefinition {
   id: ClassId;
   name: string;
@@ -133,6 +136,8 @@ export interface ClassDefinition {
   specs: SpecDefinition[];
 
   // --- presentation
+  /** Role shown as a Campfire filter (melee / ranged / caster). */
+  role: ClassRole;
   color: string;
   resourceColor: string;
   /** Glow under the hero in combat. */
@@ -150,6 +155,7 @@ export function signatureAbilities(cls: ClassDefinition): string[] {
 export const CLASSES: Record<ClassId, ClassDefinition> = {
   warrior: {
     id: 'warrior',
+    role: 'melee',
     name: 'Warrior',
     title: 'Iron & Blood',
     flavor: 'Plate, axes and fury. Wades into the swarm and stays there.',
@@ -200,6 +206,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
   },
   mage: {
     id: 'mage',
+    role: 'caster',
     name: 'Mage',
     title: 'Arcane, Fire & Frost',
     flavor: 'Fragile, fast and devastating at range. Blink out of trouble.',
@@ -246,6 +253,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
   },
   paladin: {
     id: 'paladin',
+    role: 'melee',
     name: 'Paladin',
     title: 'Flame & Faith',
     flavor: 'A crimson zealot of the white spire. Hammer, banner and holy fire.',

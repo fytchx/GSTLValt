@@ -5,7 +5,7 @@ Every class ships the same kit. Replace `<cls>` with the class id (e.g. `hunter`
 ## 1. Data (src/survivors/data)
 | Piece | Count | Where |
 |---|---|---|
-| Class definition (name, title, flavour, HP, defense, speed, affinity tags, colours) | 1 | classes.ts `CLASSES.<cls>` |
+| Class definition (name, title, flavour, role melee/ranged/caster, HP, defense, speed, affinity tags, colours) | 1 | classes.ts `CLASSES.<cls>` |
 | Resource + burst (e.g. Fury) | 1 | classes.ts `resource` |
 | Signature abilities: 3 starters + 3 extras | 6 | abilities.ts, `classId: '<cls>'` |
 | Specs, each with a passive, a starting ability (one of the 6) and its own manual ability | 3 | classes.ts `specs` |

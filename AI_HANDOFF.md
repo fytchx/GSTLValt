@@ -424,3 +424,7 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 ## 2026-12-11 HUD pack wired (Hark)
 - Gemini HUD pack cherry-picked (public/assets/hud + hud_manifest.json, scripts/art/cut_hud.py; preview moved to art/hud). ui/hud.css (imported last in SurvivorsGame) overrides the run HUD: 9-slice HP/XP/resource frames with fills inset to the measured alpha windows (all scale off --h), level badge, timer band, stat plates with the pack's icons, pause button art, joystick base/knob, ability chips in ring slots.
 - Not yet used: frame_boss/boss_skull (step 3 Warden bar), ring_satchel, ring_slot_hi, frame_panel/frame_card (in-run modals), glow_* (level-up/low HP).
+
+## 2026-12-11 Campfire hero carousel (Hark)
+- ui/CampfireScene.tsx CampfireShowcase is now a scroll-snap carousel driven by CLASS_ORDER: centred hero (full art), neighbours scaled/dimmed and peeking, a bust strip that scrolls, and tapping the centred hero opens the loadout. Full art loads only within ART_RANGE=1 of the centre. Role filters (ClassDefinition.role: melee/ranged/caster) + the "All Heroes" grid sheet show once the roster is > FILTER_MIN (5).
+- CSS is in uiV2.css (.v2-car-*); stand-in styling until the Gemini menu pack (public/assets/menu: card_class, thumb_frame, chip_filter, arrows, badges) lands.

@@ -1,5 +1,6 @@
 import React from 'react';
-import { CLASSES, CLASS_ORDER, type ClassId } from '../data/index';
+import { CLASSES, CLASS_ORDER, CLASS_ROLE_LABEL, type ClassId, type ClassRole } from '../data/index';
+import { V2Sheet } from './V2';
 import { SpritePreview } from './OrnateUI';
 import { classBanner } from './icons';
 import { UI_PACK } from './uiTheme';
@@ -140,53 +141,152 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
 export const heroFull = (id: string) => `/assets/heroes/${id}_full.webp`;
 export const heroBust = (id: string) => `/assets/heroes/${id}_bust.webp`;
 
+/** Filters + the All Heroes grid appear once the roster is bigger than this. */
+const FILTER_MIN = 5;
+/** Full art loads only for heroes within this many slides of the centre (A15 memory). */
+const ART_RANGE = 1;
+
 /**
- * UI v2 hero select: one hero at a time, full master art standing by the painted fire.
- * Bust chips switch heroes; swipe left/right on the stage cycles them.
+ * Hero select carousel. Data-driven from CLASS_ORDER, so it scales to any roster:
+ * swipe (scroll-snap) to centre a hero, neighbours peek at the sides, a bust strip
+ * jumps anywhere, role filters + an All Heroes grid appear once the roster grows.
+ * Tap the centred hero to open its loadout.
  */
 export const CampfireShowcase: React.FC<{
   selectedClass: ClassId;
   onSelectClass: (id: ClassId) => void;
   onOpen: () => void;
 }> = ({ selectedClass, onSelectClass, onOpen }) => {
-  const touchX = React.useRef<number | null>(null);
-  const cycle = (dir: number) => {
-    const i = CLASS_ORDER.indexOf(selectedClass);
-    onSelectClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
+  const [role, setRole] = React.useState<ClassRole | 'all'>('all');
+  const [grid, setGrid] = React.useState(false);
+  const track = React.useRef<HTMLDivElement>(null);
+  const strip = React.useRef<HTMLDivElement>(null);
+  const settle = React.useRef<number | undefined>(undefined);
+  const programmatic = React.useRef(false);
+
+  const roles = React.useMemo(() => Array.from(new Set(CLASS_ORDER.map((id) => CLASSES[id].role))), []);
+  const showTools = CLASS_ORDER.length > FILTER_MIN;
+  const list = React.useMemo(
+    () => (role === 'all' ? CLASS_ORDER : CLASS_ORDER.filter((id) => CLASSES[id].role === role)),
+    [role],
+  );
+  const sel = Math.max(0, list.indexOf(selectedClass));
+
+  // keep the selection inside the current filter
+  React.useEffect(() => {
+    if (list.length && !list.includes(selectedClass)) onSelectClass(list[0]);
+  }, [list, selectedClass, onSelectClass]);
+
+  const centreOn = React.useCallback((i: number, smooth: boolean) => {
+    const t = track.current;
+    const slide = t?.children[i] as HTMLElement | undefined;
+    if (!t || !slide) return;
+    programmatic.current = true;
+    t.scrollTo({ left: slide.offsetLeft - (t.clientWidth - slide.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+    window.setTimeout(() => (programmatic.current = false), smooth ? 450 : 50);
+    const chip = strip.current?.children[i] as HTMLElement | undefined;
+    chip?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+
+  // follow outside changes (nameplate arrows, armory, filters)
+  const first = React.useRef(true);
+  React.useEffect(() => {
+    centreOn(sel, !first.current);
+    first.current = false;
+  }, [sel, list, centreOn]);
+
+  const onScroll = () => {
+    if (programmatic.current) return;
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      const t = track.current;
+      if (!t) return;
+      const mid = t.scrollLeft + t.clientWidth / 2;
+      let best = 0;
+      let bestD = Infinity;
+      Array.from(t.children).forEach((el, i) => {
+        const e = el as HTMLElement;
+        const d = Math.abs(e.offsetLeft + e.offsetWidth / 2 - mid);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      });
+      if (list[best] && list[best] !== selectedClass) onSelectClass(list[best]);
+    }, 90);
   };
-  const c = CLASSES[selectedClass];
+
   return (
-    <section
-      className="v2-show"
-      aria-label="Choose your hero"
-      onTouchStart={(e) => {
-        touchX.current = e.touches[0].clientX;
-      }}
-      onTouchEnd={(e) => {
-        if (touchX.current === null) return;
-        const dx = e.changedTouches[0].clientX - touchX.current;
-        touchX.current = null;
-        if (Math.abs(dx) > 40) cycle(dx < 0 ? 1 : -1);
-      }}
-    >
-      <div className="v2-show-chips" role="tablist">
-        {CLASS_ORDER.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={id === selectedClass}
-            aria-label={CLASSES[id].name}
-            className={`v2-show-chip ${id === selectedClass ? 'v2-frame-item-sq-selected on' : 'v2-frame-item-sq-common'}`}
-            onClick={() => onSelectClass(id)}
-          >
-            <img src={heroBust(id)} alt="" draggable={false} />
-          </button>
-        ))}
+    <section className="v2-show v2-car" aria-label="Choose your hero">
+      <div className="v2-car-top">
+        {showTools && (
+          <div className="v2-car-filters" role="tablist" aria-label="Filter heroes">
+            {(['all', ...roles] as const).map((r) => (
+              <button key={r} type="button" role="tab" aria-selected={role === r} className={`v2-car-filter${role === r ? ' on' : ''}`} onClick={() => setRole(r)}>
+                {r === 'all' ? 'All' : CLASS_ROLE_LABEL[r]}
+              </button>
+            ))}
+            <button type="button" className="v2-car-filter v2-car-gridbtn" onClick={() => setGrid(true)} aria-label="All heroes">
+              ▦
+            </button>
+          </div>
+        )}
+        <div className="v2-car-strip" ref={strip} role="tablist" aria-label="Heroes">
+          {list.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === selectedClass}
+              aria-label={CLASSES[id].name}
+              className={`v2-show-chip ${id === selectedClass ? 'v2-frame-item-sq-selected on' : 'v2-frame-item-sq-common'}`}
+              onClick={() => onSelectClass(id)}
+            >
+              <img src={heroBust(id)} alt="" draggable={false} loading="lazy" />
+            </button>
+          ))}
+        </div>
       </div>
-      <button type="button" className="v2-show-hero" onClick={onOpen} aria-label={`${c.name}: open loadout`} style={{ '--hero-glow': c.auraColor } as React.CSSProperties}>
-        <img key={selectedClass} className="v2-hero-art v2-show-enter" src={heroFull(selectedClass)} alt="" draggable={false} />
-      </button>
+
+      <div className="v2-car-track" ref={track} onScroll={onScroll}>
+        {list.map((id, i) => {
+          const near = Math.abs(i - sel) <= ART_RANGE;
+          const on = i === sel;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`v2-car-slide${on ? ' on' : ''}`}
+              style={{ '--hero-glow': CLASSES[id].auraColor } as React.CSSProperties}
+              aria-label={on ? `${CLASSES[id].name}: open loadout` : CLASSES[id].name}
+              onClick={() => (on ? onOpen() : onSelectClass(id))}
+            >
+              {near ? <img className={`v2-hero-art${on ? '' : ' v2-car-dim'}`} src={heroFull(id)} alt="" draggable={false} /> : <span className="v2-car-ph" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <V2Sheet open={grid} onClose={() => setGrid(false)} title="All Heroes" className="v2-car-sheet">
+        <div className="v2-car-grid">
+          {CLASS_ORDER.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`v2-car-cell${id === selectedClass ? ' on' : ''}`}
+              onClick={() => {
+                setRole('all');
+                onSelectClass(id);
+                setGrid(false);
+              }}
+            >
+              <img src={heroBust(id)} alt="" loading="lazy" draggable={false} />
+              <span style={{ color: CLASSES[id].color }}>{CLASSES[id].name}</span>
+              <small>{CLASS_ROLE_LABEL[CLASSES[id].role]}</small>
+            </button>
+          ))}
+        </div>
+      </V2Sheet>
     </section>
   );
 };
