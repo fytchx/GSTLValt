@@ -408,3 +408,7 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 - Floor seam fix: splat mask sampled at texel centres (no more faint chunk squares).
 - NEXT: step 2 (satchel + Crimson Trail, Whispering Grate, Brazier of the Penitent). Gemini art batch 2 prompt sent (art/discovery2, cut_discovery2.py).
 - Solid props (12-11): SetPiecePart.solid marks big upright set-piece props (gallows, braziers) as colliders; sim.collideSolids pushes hero + non-boss enemies out (enemies slide around). Random floor props are never solid.
+
+## POLISH LIST (after the build steps)
+- Floating flames: light-pool flames with no stand (torch/candle glow drawn without a holder prop). Give each a brazier or sconce, or drop the flame sprite and keep only the glow.
+- Chunk seam still faint on device (vertical and horizontal lines, 2026-12-11 screenshots), even after the texel-centre mask fix. Check the base-texture edges and the lighting/fog chunk edges.
