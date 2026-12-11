@@ -9,12 +9,14 @@ Every class ships the same kit. Replace `<cls>` with the class id (e.g. `hunter`
 | Resource + burst (e.g. Fury) | 1 | classes.ts `resource` |
 | Signature abilities: 3 starters + 3 extras | 6 | abilities.ts, `classId: '<cls>'` |
 | Specs, each with a passive, a starting ability (one of the 6) and its own manual ability | 3 | classes.ts `specs` |
-| Manual abilities: base dash + 1 per spec | 4 | classes.ts `dash` + each spec `dashId` |
+| Manual abilities: 1 class-themed movement ability (the only one selectable at start, e.g. Hunter leaps backwards) + 3 more unlocked by class level (Lv 5 / 18 / 22, CLASS_UNLOCK_MILESTONES) | 4 | classes.ts `dash` + each spec `dashId` |
 | Synergies: 4 class pairs + 2 with shared abilities | 6 | synergies.ts |
 | Class talent nodes (on top of the shared core) | 4 | talentTrees.ts |
 | Class-locked Legendary enhancers | 5 | gear.ts |
 | Pose map: which ability plays which animation | 1 | renderer POSE_BY_ID / POSE_BY_KIND |
 | VFX entries: cast, flight and/or hit per ability + manual | 10 | vfx.ts |
+
+Note: the Altar Tree will have an expensive account-wide node that unlocks every manual ability for every class (see DECISIONS 2026-12-11).
 
 ## 2. Hero art
 | Asset id | What |

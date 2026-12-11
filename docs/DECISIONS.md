@@ -96,3 +96,8 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 ## 2026-12-11: Act 1 secrets (step 2) tuning, first guesses
 - Crimson Trail: 1 AP + 60 Gold. Whispering Grate: 2 AP + 3 Ley Gems (scaled down from the concept's Ley Ember). Brazier of the Penitent: 1 AP + 120 Gold + 20 Scrap. Item rewards (Signet, Cinder-Core Relic) wait for the gear pass.
 - Brazier trigger: "while affected by Fire" became carrying the candle's flame (KINDLED, 18 s), so every class can do it.
+
+## 2026-12-11: Manual abilities per class (Zane)
+- Each class starts with ONE selectable manual ability: its class-themed movement ability (e.g. Hunter: a leap backwards). The other 3 manuals unlock through class progression (already coded: CLASS_UNLOCK_MILESTONES Lv 5 / 18 / 22).
+- Altar Tree (step 4): add an expensive account-wide node that unlocks ALL manual abilities for ALL classes.
+- docs/CLASS_KIT.md is the per-class checklist every new class must fill.
