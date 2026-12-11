@@ -101,3 +101,12 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Each class starts with ONE selectable manual ability: its class-themed movement ability (e.g. Hunter: a leap backwards). The other 3 manuals unlock through class progression (already coded: CLASS_UNLOCK_MILESTONES Lv 5 / 18 / 22).
 - Altar Tree (step 4): add an expensive account-wide node that unlocks ALL manual abilities for ALL classes.
 - docs/CLASS_KIT.md is the per-class checklist every new class must fill.
+
+## 2026-12-11 Specs, Spec Synergy, manuals, Campfire (Zane)
+- A spec enhances one kind of build: it grants its passive AND sets your starter spell (spec.startingAbilityId). Pick 1 of 3.
+- Spec unlocks by class level: spec 2 at Lv 5, spec 3 at Lv 15, Spec Synergy at Lv 25. Synergy = the last two specs you selected are both active: both starter spells + a unique Synergy bonus for that pair (3 pairs per class).
+- Altar Tree (account-wide, hard to get): rank 1 unlocks spec 2 for all classes, rank 2 spec 3, rank 3 Synergy, regardless of class level.
+- Manual abilities: the class movement ability at start, more manual choices at Lv 5, 10 and 15 (replaces 5/18/22).
+- Campfire: START moves to the top. Three spec buttons with art; each has an info tab (bonus + starter spell). Locked specs show their art but can't be tapped. Records & Stats move to a popup.
+- Synergy bonuses to be drafted by Gemini (docs/SPEC_SYNERGIES.md), reviewed before wiring.
+- Open (Hark): the old per-class ability "synergies" (in-run, Class Kit) clash in name; the Vault Arsenal starter-slot node becomes obsolete.
