@@ -1,4 +1,4 @@
-/* UI pack v2 layout: Campfire fits one screen; Armory, Altar and Merchant scroll inside the body (12-11).
+/* UI pack v2 layout: Campfire fits one screen; Armory bag, Altar lists and Merchant dailies scroll in their bottom section (12-11).
    Zones: top bar | body (flex, overflow hidden) | dock. Long lists page. */
 
 .v2-hub {
@@ -532,11 +532,14 @@
 
 .v2-cc-loadout .v2-btn { min-height: 32px; padding: 0 8px; font-size: 11px; }
 .v2-begin-btn { width: 100%; min-height: 44px; font-size: 14px; letter-spacing: 0.1em; color: #fff2cc; text-shadow: 0 2px 2px #000; }
-/* ---- 12-11 cleanup: Armory, Altar and Merchant scroll inside the body; tabs stay put */
-.v2-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; scrollbar-width: none; mask-image: linear-gradient(180deg, #000 calc(100% - 14px), transparent); }
-.v2-scroll::-webkit-scrollbar { display: none; }
-.v2-scroll > *, .v2-scroll .v2-armory, .v2-scroll .v2-altar, .v2-scroll .v2-window, .v2-scroll .v2-forge-stage { flex: 0 0 auto !important; min-height: auto !important; overflow: visible !important; }
-.v2-scroll .v2-merchant { min-height: 100% !important; }
+/* ---- 12-11: only the bottom part of Armory, Altar and Merchant scrolls */
+.v2-bottom-scroll { flex: 1 1 auto; min-height: 64px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; mask-image: linear-gradient(180deg, #000 calc(100% - 12px), transparent); }
+.v2-bottom-scroll::-webkit-scrollbar { display: none; }
+.v2-bottom-scroll > * { flex: 0 0 auto; }
+.v2-daily-list { flex: 0 1 auto; }
+.v2-tlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 4px; }
+.v2-tlist::-webkit-scrollbar { display: none; }
+.v2-tlist > * { flex: 0 0 auto; }
 .v2-cc-next { font-size: 10px; color: var(--v2-muted); }
 .v2-cc-loadout-copy b { font: 700 12px/1.2 'Cinzel', serif; }
 .v2-cc-loadout-copy { font-size: 11px; }
@@ -544,10 +547,10 @@
 /* ---- 12-11 fuller pass */
 .v2-lock img { width: 62%; height: 62%; object-fit: contain; image-rendering: pixelated; opacity: 0.85; }
 .v2-tfoot { display: flex; gap: 6px; margin-top: 6px; }
-.v2-scroll .v2-tfoot { position: sticky; bottom: 0; z-index: 3; padding: 6px 0 2px; background: linear-gradient(180deg, transparent, rgba(6, 7, 10, 0.92) 35%); }
 .v2-dock-btn { font-size: 10px; }
 .v2-trow-text, .v2-shelf-copy, .v2-cc-loadout-copy { font-family: Georgia, 'Times New Roman', serif; }
 .v2-trow-text { font-size: 11px; }
 .v2-shelf-copy { font-size: 11.5px; }
 .v2-tsec { padding: 4px 2px 2px; }
 .v2-np-sub { opacity: 0.85; }
+.ui-build-tag { margin: 8px 0 0; text-align: center; font-size: 10px; color: #8d8574; letter-spacing: 0.04em; }

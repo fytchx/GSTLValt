@@ -385,3 +385,5 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 6. Set `DEV_MENU = false` before any release.
 
 - Known test issue (found 2026-12-11, already on 6e187f3): the "vfx: casts and projectile hits" test in tests/acts.test.ts fails because frostNova:cast never fires in 400 steps. It sits after the exit-code check, so npm test still exits 0. Fix the test order and the cast condition.
+
+- 2026-12-11: DEV is gated by ?dev=1 (localStorage dstlv_dev). PWA: public/manifest.webmanifest, public/sw.js (pass-through), icon-192/512. __BUILD_ID__ and __BUILD_DATE__ are defined in vite.config.ts and shown in Settings. Bottom-only scroll uses .v2-bottom-scroll and .v2-tlist.

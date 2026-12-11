@@ -36,7 +36,7 @@ import { heroFull } from './CampfireScene';
 import { GearIcon, HeroPortrait, UiGlyph } from './OrnateUI';
 import { kit } from './screenArt';
 import { CURRENCY_ICONS } from './uiTheme';
-import { usePaged, V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Pager, V2Popover, V2SkullSlot } from './V2';
+import { V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Popover, V2SkullSlot } from './V2';
 
 export interface ArmoryActions {
   equip: (classId: ClassId, item: GearItem) => void;
@@ -103,8 +103,7 @@ export const ArmoryOverlay: React.FC<{
         : r(b) - r(a) || b.plus - a.plus,
     );
   }, [save.inventory, sort]);
-  const perPage = forge ? 12 : 18;
-  const bag = usePaged(inv, perPage);
+  const cells = Math.max(forge ? 12 : 18, Math.ceil(inv.length / 6) * 6);
 
   const current = sel ? save.inventory.find((i) => i.id === eq[sel.slot]) ?? null : null;
   const deltas = useMemo(() => {
@@ -190,10 +189,11 @@ export const ArmoryOverlay: React.FC<{
   );
 
   const bagGrid = (
+    <div className="v2-bottom-scroll">
     <V2Frame frame="frame_window_thin" className="v2-bag">
       <div className="v2-bag-grid">
-        {Array.from({ length: perPage }, (_, i) => {
-          const it = bag.slice[i];
+        {Array.from({ length: cells }, (_, i) => {
+          const it = inv[i];
           if (!it) return <V2ItemSquare key={'e' + i} />;
           return (
             <V2ItemSquare
@@ -210,8 +210,8 @@ export const ArmoryOverlay: React.FC<{
           );
         })}
       </div>
-      <V2Pager page={bag.page} pages={bag.pages} onPage={bag.setPage} />
     </V2Frame>
+    </div>
   );
 
   const deltaLine = deltas.length > 0 && (

@@ -77,6 +77,7 @@ export const MerchantTab: React.FC<Props> = ({ save, classId, buyCache, onBuyTok
         <b>Daily Quests</b>
         <span>Resets in {resetIn()}</span>
       </div>
+      <div className="v2-bottom-scroll v2-daily-list">
       {(() => {
         const day = utcDayKey();
         const sameDay = save.daily.day === day;
@@ -110,6 +111,7 @@ export const MerchantTab: React.FC<Props> = ({ save, classId, buyCache, onBuyTok
           );
         });
       })()}
+      </div>
     </div>
   );
 };

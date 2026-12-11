@@ -462,16 +462,13 @@ export const CampfireHub: React.FC<HubProps> = ({
         {tab === 'armory' && (
           <div className="v2-view sv-enter-anim" key="tab-armory">
             <V2Tabs value={armorySub} options={[['gear', 'Gear'], ['forge', 'Forge']]} onChange={setArmorySub} />
-            <div className="v2-scroll">
-              <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} onSelectClass={pickClass} actions={armory} />
-            </div>
+            <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} onSelectClass={pickClass} actions={armory} />
           </div>
         )}
 
         {tab === 'altar' && (
           <div className="v2-view sv-enter-anim" key="tab-altar">
             <V2Tabs value={altarSub} options={[['talents', 'Talents'], ['seals', 'Seals']]} onChange={setAltarSub} />
-            <div className="v2-scroll">
             {altarSub === 'talents' && (
               <TalentsV2
                 save={save}
@@ -486,15 +483,12 @@ export const CampfireHub: React.FC<HubProps> = ({
                 <AltarTab save={save} onOffer={onOfferAltar} />
               </V2Frame>
             )}
-            </div>
           </div>
         )}
 
         {tab === 'merchant' && (
           <div className="v2-view sv-enter-anim" key="tab-merchant">
-            <div className="v2-scroll">
-              <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
-            </div>
+            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
           </div>
         )}
       </main>

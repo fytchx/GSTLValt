@@ -218,6 +218,7 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           </div>
         )}
       </div>
+      <p className="ui-build-tag">Build {__BUILD_ID__} · {__BUILD_DATE__}</p>
     </UiWindow>
   );
 

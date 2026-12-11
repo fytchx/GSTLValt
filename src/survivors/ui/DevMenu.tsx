@@ -1,5 +1,6 @@
-// Developer menu. Always visible for testing; set DEV_MENU = false (or gate
-// it on `import.meta.env.DEV`) before a public release.
+// Developer menu. On in local dev builds. On the Pages test build it is hidden
+// unless this device opened the game once with ?dev=1 (remembered in
+// localStorage; ?dev=0 turns it off). Set DEV_MENU = false for a public release.
 
 import React, { useState } from 'react';
 import {
@@ -29,7 +30,19 @@ import type { SurvivorsSim } from '../engine/sim';
 import { fmtTime } from './format';
 import { CurrencyIcon, HeaderPlaque, OrnatePanel } from './OrnateUI';
 
-export const DEV_MENU = true;
+function devUnlocked(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const q = new URLSearchParams(window.location.search).get('dev');
+    if (q === '1') localStorage.setItem('dstlv_dev', '1');
+    if (q === '0') localStorage.removeItem('dstlv_dev');
+    return import.meta.env.DEV || localStorage.getItem('dstlv_dev') === '1';
+  } catch {
+    return !!import.meta.env.DEV;
+  }
+}
+
+export const DEV_MENU = devUnlocked();
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="sv-dev-block">
