@@ -134,10 +134,10 @@ def key_magenta(cell: Image.Image, flood_only: bool = False) -> Image.Image:
             if bg[y][x]:
                 continue
             found = False
-            for dy in (-2, -1, 0, 1, 2):
+            for dy in range(-4, 5):
                 ny = y + dy
                 if 0 <= ny < h:
-                    for dx in (-2, -1, 0, 1, 2):
+                    for dx in range(-4, 5):
                         nx = x + dx
                         if 0 <= nx < w and bg[ny][nx]:
                             found = True
@@ -161,8 +161,8 @@ def key_magenta(cell: Image.Image, flood_only: bool = False) -> Image.Image:
             mag_strength = min_rb - g
             rb_diff = abs(r - b)
 
-            if mag_strength > 10 and r > g + 8 and b > g + 8 and rb_diff < 80:
-                est_bg = min(1.0, mag_strength / 170.0)
+            if (mag_strength > 10 and r > g + 8 and b > g + 8 and rb_diff < 80) or (r > 180 and b > g + 25 and b > 100):
+                est_bg = min(1.0, (mag_strength / 170.0) if rb_diff < 80 else ((b - g * 0.4) / 210.0))
                 alpha_f = 1.0 - est_bg
                 if alpha_f < 0.04:
                     out.append((0, 0, 0, 0))
@@ -186,9 +186,36 @@ def key_magenta(cell: Image.Image, flood_only: bool = False) -> Image.Image:
     return rgba
 
 
+def clean_warm_magenta_sparks(rgba: Image.Image) -> Image.Image:
+    px = rgba.load()
+    w, h = rgba.size
+    out = []
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a > 0 and r > 170 and b > g + 20 and b > 95:
+                est_bg = min(1.0, (b - g * 0.35) / 215.0)
+                alpha_f = (a / 255.0) * (1.0 - est_bg)
+                if alpha_f < 0.05:
+                    out.append((0, 0, 0, 0))
+                    continue
+                inv = 1.0 - (1.0 - est_bg)
+                fr = max(0, min(255, round((r - 255.0 * est_bg) / max(0.05, inv))))
+                fg = max(0, min(255, round(g / max(0.05, inv))))
+                fb = max(0, min(round(fg * 0.45), round((b - 255.0 * est_bg) / max(0.05, inv))))
+                out.append((fr, fg, fb, max(1, min(255, round(alpha_f * 255.0)))))
+            else:
+                out.append((r, g, b, a))
+    res = Image.new('RGBA', (w, h))
+    res.putdata(out)
+    return res
+
+
 def process_hero(name: str) -> Image.Image:
     im = Image.open(SRC / f'{name}_src.png').convert('RGB')
     rgba = key_magenta(im, flood_only=False)
+    if name == 'paladin':
+        rgba = clean_warm_magenta_sparks(rgba)
     bbox = rgba.getbbox()
     if not bbox:
         raise RuntimeError(f'{name}_src.png has empty alpha bbox')
