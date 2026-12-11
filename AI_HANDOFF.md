@@ -435,3 +435,8 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 - Armory spec picker is now a vertical list of spec_btn/_on/_locked (9-slice drawn on ::before so state slices can differ) with the spec_* emblem in the socket.
 - Unused so far: node_*/link_* (Altar Tree, step 4), btn_menu/_down (title), badge_*, card_class_locked/thumb_frame_locked (no class ownership yet).
 - TODO perf: menu PNGs total ~2.5 MB (spec_btn ~250 KB each); convert to webp if load time hurts on the A15.
+
+## 2026-12-11 One-window Campfire (Hark, per Zane)
+- Hero tab is one window: top bar ~10% (--v2-top clamp 46-70px), hero zone (carousel + nameplate + XP) and loadout zone split the middle 50/50, dock ~10%. The Loadout sheet is gone: starters, manual ability, specs, records/stats and seed scroll inside .mn-camp-kit, START pinned under it. Styles in ui/menu.css (.mn-camp-*).
+- Carousel heroes are frameless; it loads /assets/heroes/<id>_camp.webp (Gemini poses, prompt sent) and falls back to <id>_full.webp on error.
+- Spec buttons back to the old 3-across size; background = icons/specart_<spec>.webp when present (Gemini), else the spec_* emblem beside the name. iconFor now also globs icons/*.webp.

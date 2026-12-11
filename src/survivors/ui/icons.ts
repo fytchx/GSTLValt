@@ -7,14 +7,14 @@
 // Small icons (stats, currencies, gear slots, menus) are 64 px symbols on a
 // transparent background.
 
-const FILES = import.meta.glob('./icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<
+const FILES = import.meta.glob('./icons/*.{png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<
   string,
   string
 >;
 
 const URLS = new Map<string, string>();
 for (const [path, url] of Object.entries(FILES)) {
-  URLS.set(path.slice(path.lastIndexOf('/') + 1, -4), url);
+  URLS.set(path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url);
 }
 
 /** Old names and ids that point at a differently named icon. */

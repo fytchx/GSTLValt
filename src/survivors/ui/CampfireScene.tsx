@@ -139,6 +139,9 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
 
 /** Hero master art (public/assets/heroes, from scripts/art/cut_masters.py). */
 export const heroFull = (id: string) => `/assets/heroes/${id}_full.webp`;
+/** Frameless Campfire pose (Gemini); falls back to the master full art until it exists. */
+export const heroCamp = (id: string) => `/assets/heroes/${id}_camp.webp`;
+const campMissing = new Set<string>();
 export const heroBust = (id: string) => `/assets/heroes/${id}_bust.webp`;
 
 /** Filters + the All Heroes grid appear once the roster is bigger than this. */
@@ -262,7 +265,21 @@ export const CampfireShowcase: React.FC<{
               onClick={() => (on ? onOpen() : onSelectClass(id))}
             >
               <span className="v2-car-card">
-                {near ? <img className={`v2-hero-art${on ? '' : ' v2-car-dim'}`} src={heroFull(id)} alt="" draggable={false} /> : <span className="v2-car-ph" />}
+                {near ? (
+                  <img
+                    className={`v2-hero-art${on ? '' : ' v2-car-dim'}`}
+                    src={campMissing.has(id) ? heroFull(id) : heroCamp(id)}
+                    onError={(e) => {
+                      if (campMissing.has(id)) return;
+                      campMissing.add(id);
+                      e.currentTarget.src = heroFull(id);
+                    }}
+                    alt=""
+                    draggable={false}
+                  />
+                ) : (
+                  <span className="v2-car-ph" />
+                )}
                 <span className="v2-car-name" style={{ color: CLASSES[id].color }}>
                   {CLASSES[id].name}
                 </span>

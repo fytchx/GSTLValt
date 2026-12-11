@@ -175,6 +175,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [armorySub, setArmorySub] = useState<ArmorySub>('gear');
   const [altarSub, setAltarSub] = useState<AltarSub>('talents');
   const [lockedIn, setLockedIn] = useState<boolean>(false);
+  const kitRef = React.useRef<HTMLDivElement>(null);
   const [showSettings, setShowSettings] = useState<boolean>(initialTab === 'settings');
   const [infoId, setInfoId] = useState<string | null>(null);
   const [quickSlot, setQuickSlot] = useState<GearSlot | null>(null);
@@ -389,22 +390,130 @@ export const CampfireHub: React.FC<HubProps> = ({
 
       <main className="v2-body">
         {(tab === 'hero' || tab === 'settings') && (
-          <div className="v2-camp sv-enter-anim" key="tab-hero">
-            <CampfireShowcase selectedClass={setup.classId} onSelectClass={pickClass} onOpen={() => setLockedIn(true)} />
-            <div className="v2-camp-panel">
-              <HeroNameplate
+          <div className="v2-camp mn-camp sv-enter-anim" key="tab-hero">
+            <div className="mn-camp-hero">
+              <CampfireShowcase selectedClass={setup.classId} onSelectClass={pickClass} onOpen={() => kitRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
+              <div className="mn-camp-plate">
+                  <HeroNameplate
                 classId={setup.classId}
                 sub={spec ? `${spec.name} · ${cls.title}` : cls.title}
                 onSelectClass={pickClass}
                 right={<span className="v2-lv">Lv {xpProg.level}</span>}
               />
-              <V2Frame frame="frame_list_row" className="v2-class-card">
                 <div className="v2-cc-xp" title={`${xpProg.current} / ${xpProg.needed} Class XP`}>
                   <i style={{ width: `${Math.round(xpProg.pct * 100)}%` }} />
                   <span>
                     Lv {xpProg.level} · {xpProg.current}/{xpProg.needed} XP
                   </span>
                 </div>
+              </div>
+            </div>
+            <V2Frame frame="frame_window_thin" className="mn-camp-kit">
+              <div className="mn-camp-scroll" ref={kitRef}>
+      <div className="v2-sheet-lbl">Starters · {maxStarters} slot{maxStarters > 1 ? 's' : ''}</div>
+      <div className="ui-starter-row">
+        {cls.starters.map((id) => {
+          const a = ABILITIES[id];
+          const unlocked = save.unlockedAbilities[setup.classId].includes(id);
+          const on = unlocked && activeStarters.includes(id);
+          const img = iconFor(id);
+          return (
+            <UiSlot
+              key={id}
+              frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
+              size={44}
+              badge={on ? 'check' : !unlocked ? 'lock' : null}
+              disabled={!unlocked}
+              title={unlocked ? `${a.name}: ${a.description}` : 'Sealed (Altar)'}
+              onClick={() => {
+                setInfoId(id);
+                toggleStarter(id);
+              }}
+            >
+              {img ? <img src={img} alt={a.name} /> : <span style={{ color: a.color }}>{a.glyph}</span>}
+            </UiSlot>
+          );
+        })}
+
+        <div className="ui-starter-summary">
+          <div className="ui-starter-cap">
+            Starter Slots: <b>{activeStarters.length}/{maxStarters}</b>
+            {maxStarters < 3 && <span className="ui-slot-unlock-hint"> · more via Vault Arsenal (Class Tree)</span>}
+          </div>
+          {(() => {
+            const id = infoId && cls.starters.includes(infoId as never) ? infoId : activeStarters[activeStarters.length - 1];
+            const a = id ? ABILITIES[id] : null;
+            return a ? (
+              <div><b style={{ color: a.color }}>{a.name}:</b> {a.description}</div>
+            ) : null;
+          })()}
+          {syn && (
+            <div className="ui-syn-line">
+              Lv5 Synergy: <b style={{ color: syn.color }}>{syn.name}</b>
+              {leftover ? ` · ${ABILITIES[leftover].name} in draft` : ''}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="v2-sheet-lbl">Manual Class Ability · pick 1 (Lv 5 / 18 / 22)</div>
+      <div className="ui-move-selector">
+        <div className="ui-move-slots">
+          {allClassMoves.map((mid) => {
+            const unlocked = unlockedMoves.includes(mid);
+            const on = mid === activeMoveId;
+            const mDef = MOVEMENT[mid as keyof typeof MOVEMENT];
+            const img = iconFor(mid);
+            return (
+              <UiSlot
+                key={mid}
+                frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
+                size={38}
+                badge={!unlocked ? 'lock' : on ? 'check' : null}
+                disabled={!unlocked}
+                title={unlocked ? `${mDef?.name ?? mid} (${mDef?.cooldown ?? 0}s)` : `Unlocks at class Lv ${unlockLevelFor(cls, mid) ?? '?'}`}
+                onClick={() => pickMove(mid)}
+              >
+                {img ? <img src={img} alt={mDef?.name ?? mid} /> : <span>{(mDef?.name ?? mid)[0]}</span>}
+              </UiSlot>
+            );
+          })}
+        </div>
+        <div className="sv-move-copy">
+          <div className="sv-move-head">
+            <b style={{ color: move.color }}>{move.name}</b>
+            <span className="sv-move-meta">{moveInfo.kind} · {move.cooldown}s</span>
+          </div>
+          <div className="sv-move-desc">{moveInfo.desc}</div>
+        </div>
+      </div>
+
+      <div className="v2-sheet-lbl">Specialization · pick 1 (Lv 10 / 15 / 20)</div>
+      <div className="sv-spec-row">
+        {cls.specs.map((sp) => {
+          const ok = unlockedSpecs.includes(sp.id);
+          const on = sp.id === setup.specId;
+          return (
+            <UiButton
+              key={sp.id}
+              variant={on ? 'gold' : 'dark'}
+              className={`ui-spec-btn mn-spec${on ? ' on' : ''}${ok ? '' : ' locked'}${iconFor('specart_' + sp.id.slice(5)) ? ' has-art' : ''}`}
+              style={iconFor('specart_' + sp.id.slice(5)) ? { backgroundImage: `url(${iconFor('specart_' + sp.id.slice(5))})` } : undefined}
+              disabled={!ok}
+              onClick={() => pickSpec(sp.id)}
+            >
+              <span className="sv-spec-name">
+                {!ok ? <UiBadge kind="lock" size={11} className="ui-inline-lock" /> : iconFor(sp.id) && !iconFor('specart_' + sp.id.slice(5)) ? <img className="mn-spec-emb" src={iconFor(sp.id)!} alt="" /> : null}
+                {sp.name}
+              </span>
+              <span className="sv-spec-asc">{ok ? sp.passiveDescription : `Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
+            </UiButton>
+          );
+        })}
+      </div>
+
+      <div className="v2-sheet-lbl">Records &amp; Stats</div>
+      <div className="mn-camp-stats">
                 <div className="v2-cc-records">
                   <span>Runs <b>{rec.runs}</b></span>
                   <span>Wins <b>{rec.wins}</b></span>
@@ -418,35 +527,20 @@ export const CampfireHub: React.FC<HubProps> = ({
                     </span>
                   ))}
                 </div>
-                <div className="v2-cc-loadout" onClick={() => setLockedIn(true)}>
-                  {Array.from({ length: 3 }, (_, i) => {
-                    const id = activeStarters[i];
-                    const a = id ? ABILITIES[id] : undefined;
-                    const img = id ? iconFor(id) : undefined;
-                    const locked = i >= maxStarters;
-                    return (
-                      <V2ItemSquare key={'st' + i} rarity={a ? 'rare' : null} title={a?.name ?? (locked ? 'Vault Arsenal (Class Tree)' : 'Empty')}>
-                        {a ? img ? <img src={img} alt="" /> : <span style={{ color: a.color }}>{a.glyph}</span> : <span className="v2-lock">{locked ? <img src={iconFor('locked') ?? ''} alt="Locked" /> : '+'}</span>}
-                      </V2ItemSquare>
-                    );
-                  })}
-                  <span className="v2-cc-sep" />
-                  <V2ItemSquare rarity="epic" title={move.name}>
-                    {iconFor(activeMoveId) ? <img src={iconFor(activeMoveId) ?? undefined} alt="" /> : <span>{move.name[0]}</span>}
-                  </V2ItemSquare>
-                  <V2ItemSquare rarity={spec ? 'legendary' : null} title={spec?.name ?? (unlockedSpecs.length ? 'No spec' : 'Spec unlocks at Lv 10')}>
-                    {spec ? <span>{spec.name[0]}</span> : <span className="v2-lock">{unlockedSpecs.length ? '–' : <img src={iconFor('locked') ?? ''} alt="Locked" />}</span>}
-                  </V2ItemSquare>
-                  <div className="v2-cc-loadout-copy">
-                    <b style={{ color: move.color }}>{move.name}</b>
-                    <br />
-                    <span className="v2-cc-next">{spec ? spec.name : nextUnlock && !nextUnlock.endsWith(move.name) ? `Next · ${nextUnlock}` : 'No spec yet'}</span>
-                  </div>
-                  <V2Button tone="dark" onClick={() => setLockedIn(true)}>
-                    Loadout
-                  </V2Button>
-                </div>
-              </V2Frame>
+      </div>
+      <div className="v2-sheet-lbl">Run Seed</div>
+      <div className="ui-seed-reroll-row">
+        <UiInput
+          wrapClassName="ui-seed-field"
+          type="text"
+          maxLength={16}
+          placeholder="Seed (e.g. LEY-94K)"
+          value={setup.seed ?? ''}
+          onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+        />
+
+      </div>
+              </div>
               <button type="button" className="v2-start" disabled={!ready} onClick={() => setShowActModal(true)}>
                 <span className="v2-start-title">START</span>
                 <span className="v2-start-sub">
@@ -455,7 +549,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                     : 'Act I · The Prison (10:00)'}
                 </span>
               </button>
-            </div>
+            </V2Frame>
           </div>
         )}
 
@@ -505,122 +599,6 @@ export const CampfireHub: React.FC<HubProps> = ({
         })}
       </nav>
 
-      <V2Sheet open={lockedIn} onClose={() => { setQuickSlot(null); setLockedIn(false); }} title={`Loadout · ${cls.name}`} className="v2-loadout">
-      <div className="v2-sheet-lbl">Manual Class Ability · pick 1 (Lv 5 / 18 / 22)</div>
-      <div className="ui-move-selector">
-        <div className="ui-move-slots">
-          {allClassMoves.map((mid) => {
-            const unlocked = unlockedMoves.includes(mid);
-            const on = mid === activeMoveId;
-            const mDef = MOVEMENT[mid as keyof typeof MOVEMENT];
-            const img = iconFor(mid);
-            return (
-              <UiSlot
-                key={mid}
-                frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
-                size={38}
-                badge={!unlocked ? 'lock' : on ? 'check' : null}
-                disabled={!unlocked}
-                title={unlocked ? `${mDef?.name ?? mid} (${mDef?.cooldown ?? 0}s)` : `Unlocks at class Lv ${unlockLevelFor(cls, mid) ?? '?'}`}
-                onClick={() => pickMove(mid)}
-              >
-                {img ? <img src={img} alt={mDef?.name ?? mid} /> : <span>{(mDef?.name ?? mid)[0]}</span>}
-              </UiSlot>
-            );
-          })}
-        </div>
-        <div className="sv-move-copy">
-          <div className="sv-move-head">
-            <b style={{ color: move.color }}>{move.name}</b>
-            <span className="sv-move-meta">{moveInfo.kind} · {move.cooldown}s</span>
-          </div>
-          <div className="sv-move-desc">{moveInfo.desc}</div>
-        </div>
-      </div>
-
-      <div className="v2-sheet-lbl">Specialization · pick 1 (Lv 10 / 15 / 20)</div>
-      <div className="sv-spec-row mn-spec-col">
-        {cls.specs.map((sp) => {
-          const ok = unlockedSpecs.includes(sp.id);
-          const on = sp.id === setup.specId;
-          return (
-            <button
-              key={sp.id}
-              type="button"
-              className={`mn-spec${on ? ' on' : ''}${ok ? '' : ' locked'}`}
-              disabled={!ok}
-              aria-pressed={on}
-              onClick={() => pickSpec(sp.id)}
-            >
-              {ok && iconFor(sp.id) && <img className="mn-spec-emblem" src={iconFor(sp.id)!} alt="" draggable={false} />}
-              <span className="mn-spec-text">
-                <span className="sv-spec-name">{sp.name}</span>
-                <span className="sv-spec-asc">{ok ? sp.passiveDescription : `Unlocks at Lv ${unlockLevelFor(cls, sp.id) ?? '?'}`}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="v2-sheet-lbl">Starters · {maxStarters} slot{maxStarters > 1 ? 's' : ''}</div>
-      <div className="ui-starter-row">
-        {cls.starters.map((id) => {
-          const a = ABILITIES[id];
-          const unlocked = save.unlockedAbilities[setup.classId].includes(id);
-          const on = unlocked && activeStarters.includes(id);
-          const img = iconFor(id);
-          return (
-            <UiSlot
-              key={id}
-              frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
-              size={44}
-              badge={on ? 'check' : !unlocked ? 'lock' : null}
-              disabled={!unlocked}
-              title={unlocked ? `${a.name}: ${a.description}` : 'Sealed (Altar)'}
-              onClick={() => {
-                setInfoId(id);
-                toggleStarter(id);
-              }}
-            >
-              {img ? <img src={img} alt={a.name} /> : <span style={{ color: a.color }}>{a.glyph}</span>}
-            </UiSlot>
-          );
-        })}
-
-        <div className="ui-starter-summary">
-          <div className="ui-starter-cap">
-            Starter Slots: <b>{activeStarters.length}/{maxStarters}</b>
-            {maxStarters < 3 && <span className="ui-slot-unlock-hint"> · more via Vault Arsenal (Class Tree)</span>}
-          </div>
-          {(() => {
-            const id = infoId && cls.starters.includes(infoId as never) ? infoId : activeStarters[activeStarters.length - 1];
-            const a = id ? ABILITIES[id] : null;
-            return a ? (
-              <div><b style={{ color: a.color }}>{a.name}:</b> {a.description}</div>
-            ) : null;
-          })()}
-          {syn && (
-            <div className="ui-syn-line">
-              Lv5 Synergy: <b style={{ color: syn.color }}>{syn.name}</b>
-              {leftover ? ` · ${ABILITIES[leftover].name} in draft` : ''}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="v2-sheet-lbl">Run Seed</div>
-      <div className="ui-seed-reroll-row">
-        <UiInput
-          wrapClassName="ui-seed-field"
-          type="text"
-          maxLength={16}
-          placeholder="Seed (e.g. LEY-94K)"
-          value={setup.seed ?? ''}
-          onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
-        />
-
-      </div>
-      </V2Sheet>
 
       <V2Sheet open={showSettings} onClose={() => setShowSettings(false)} title="Settings">
         <SettingsModal embedded />
