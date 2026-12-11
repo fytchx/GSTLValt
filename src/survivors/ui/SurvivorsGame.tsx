@@ -6,7 +6,7 @@ import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
 import { CLASSES, SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
 import { enhance, generateGear, rerollAffix, rerollEnchant, rerollValue, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
-import { canEquip, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { canEquip, claimSatchel, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, starterSlotsFor, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
@@ -120,6 +120,9 @@ export const SurvivorsGame: React.FC = () => {
         );
         s.gold += rewards.gold;
         s.leyGems += rewards.leyGems;
+        // secrets: the carried satchel is claimed only on a survived run
+        const sat = sim.claimSatchel();
+        if (sat) claimSatchel(s, sat);
         // free keystone rerolls are spent first, then bought tokens
         s.rerollTokens = Math.max(0, s.rerollTokens - Math.max(0, sim.rerollsUsed - sim.base.rerolls));
         // full inventory: salvage overflow automatically

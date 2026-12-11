@@ -69,6 +69,8 @@ export const SurvivorsHUD: React.FC<{
   const timeRef = useRef<HTMLSpanElement>(null);
   const teRef = useRef<HTMLSpanElement>(null);
   const chestRef = useRef<HTMLSpanElement>(null);
+  const satRef = useRef<HTMLSpanElement>(null);
+  const satIcRef = useRef<HTMLSpanElement>(null);
   const waveRef = useRef<HTMLSpanElement>(null);
   const killsRef = useRef<HTMLSpanElement>(null);
   const chargeFill = useRef<HTMLDivElement>(null);
@@ -225,6 +227,12 @@ export const SurvivorsHUD: React.FC<{
         if (goldRef.current) goldRef.current.textContent = `${sim.goldFound}`;
         if (teRef.current) teRef.current.textContent = `${sim.leyGemsFound}`;
         if (chestRef.current) chestRef.current.textContent = `${sim.chestsFound}`;
+        if (satRef.current) {
+          const n = sim.satchel.secrets.length;
+          satRef.current.parentElement!.style.display = n ? '' : 'none';
+          satRef.current.textContent = `${sim.satchel.ap} AP`;
+          if (satIcRef.current) paintSatchel(satIcRef.current, Math.min(2, n));
+        }
         if (waveRef.current) waveRef.current.textContent = sim.wardenSpawned ? sim.act.name : sim.wave.name;
         const chips = chipsRef.current?.children;
         if (chips) {
@@ -476,6 +484,10 @@ export const SurvivorsHUD: React.FC<{
             <UiGlyph name="nav_inventory" size={13} />
             <span ref={chestRef}>0</span>
           </span>
+          <span className="sv-hud-stat sv-satchel" title="Carried satchel: claimed only if you survive" style={{ display: 'none' }}>
+            <SatchelIcon spanRef={satIcRef} />
+            <span ref={satRef}>0</span>
+          </span>
         </div>
 
         <div className="sv-xp-wrap">
@@ -683,6 +695,7 @@ export const SurvivorsHUD: React.FC<{
           rewards={rewards}
           synergies={[...sim.synergies].map((id) => SYNERGIES.find((x) => x.id === id)?.name ?? id)}
           seedCode={sim.seedCode}
+          satchel={sim.satchel}
           onRestart={onRestart}
           onCampfire={onQuit}
         />
@@ -690,3 +703,32 @@ export const SurvivorsHUD: React.FC<{
     </div>
   );
 };
+
+/** Carried-satchel icon from the discovery2 atlas (satchel_0..2 by how full it is). */
+let satchelFrames: Record<string, { x: number; y: number; w: number; h: number }> | null = null;
+let satchelAtlas = { w: 1024, h: 1024 };
+const HUD_BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+function paintSatchel(el: HTMLSpanElement, fill: number): void {
+  const fr = satchelFrames?.[`satchel_${fill}`];
+  if (!fr || el.dataset.fill === `${fill}`) return;
+  el.dataset.fill = `${fill}`;
+  const k = 18 / Math.max(fr.w, fr.h);
+  el.style.width = `${fr.w * k}px`;
+  el.style.height = `${fr.h * k}px`;
+  el.style.backgroundImage = `url(${HUD_BASE}assets/arena/discovery2/discovery2_atlas.webp)`;
+  el.style.backgroundSize = `${satchelAtlas.w * k}px ${satchelAtlas.h * k}px`;
+  el.style.backgroundPosition = `-${fr.x * k}px -${fr.y * k}px`;
+}
+function SatchelIcon({ spanRef }: { spanRef: React.RefObject<HTMLSpanElement | null> }) {
+  useEffect(() => {
+    if (satchelFrames) return;
+    fetch(`${HUD_BASE}assets/arena/discovery2/discovery2_atlas.json`)
+      .then((r) => r.json())
+      .then((j: { w: number; h: number; frames: NonNullable<typeof satchelFrames> }) => {
+        satchelFrames = j.frames;
+        satchelAtlas = { w: j.w, h: j.h };
+      })
+      .catch(() => undefined);
+  }, []);
+  return <span ref={spanRef} className="sv-satchel-ic" />;
+}

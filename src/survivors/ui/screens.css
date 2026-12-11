@@ -550,3 +550,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+.v2-runend-satchel { text-align: center; font-size: 12px; padding: 4px 8px; margin: 2px 0; }
+.v2-runend-satchel.claimed { color: #f2c14e; text-shadow: 0 0 6px rgba(242, 193, 78, 0.5); }
+.v2-runend-satchel.lost { color: #9a8a8a; text-decoration: line-through; }

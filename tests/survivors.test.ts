@@ -6,6 +6,8 @@ import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 import { ABILITIES, CLASSES, MAX_ABILITY_LEVEL, MOVEMENT, RUN, SYNERGIES, synergyForPair } from '../src/survivors/data/index';
 import { computeRunStats } from '../src/survivors/engine/statCalc';
 import { setPieceInCell, setPiecesInRect, solidsInRect } from '../src/survivors/engine/worldLayout';
+import { SECRET_TUNING } from '../src/survivors/data/secrets';
+import { claimSatchel, migrate } from '../src/survivors/engine/persistence';
 
 function runTest(name: string, fn: () => void): void {
   fn();
@@ -498,6 +500,122 @@ runTest('solids: only set-piece props marked solid block the hero and enemies', 
   const all = solidsInRect(ox - 4000, oy - 4000, ox + 4000, oy + 4000, 77, 'prison', ox, oy);
   assert.ok(all.length < 40, `solids in an 8000u square: ${all.length}`);
   assert.ok(all.every((q) => Math.hypot(q.x - ox, q.y - oy) > 200), 'start area is clear');
+});
+
+function findPiece(seed: number, id: string) {
+  const ox = RUN.arenaW / 2;
+  const oy = RUN.arenaH / 2;
+  for (let R = 1500; R <= 6000; R += 1500) {
+    const p = setPiecesInRect(ox - R, oy - R, ox + R, oy + R, seed, 'prison', ox, oy).find((q) => q.def.id === id);
+    if (p) return p;
+  }
+  return null;
+}
+function killAll(sim: SurvivorsSim, list: { alive: boolean; hp: number }[]) {
+  const s = sim as unknown as { hurtEnemy: (e: unknown, d: number, a: boolean, b: boolean, c: boolean) => void };
+  for (const e of list) if (e.alive) s.hurtEnemy(e, 1e9, false, false, false);
+}
+
+runTest('secrets: Crimson Trail runs middle -> outer ring and its Sacrifice Ring pays the satchel', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 'TRAIL-1' });
+  sim.devGod = true;
+  sim.step(1 / 60);
+  const tr = sim.trail!;
+  assert.ok(tr.pts.length >= 3 * 15, 'a real trail');
+  const d0 = Math.hypot(tr.pts[0] - sim.originX, tr.pts[1] - sim.originY);
+  const d1 = Math.hypot(tr.rx - sim.originX, tr.ry - sim.originY);
+  assert.ok(d0 > 1000 && d0 < 1300, `starts in the middle ring (${Math.round(d0)})`);
+  assert.ok(d1 > 2000, `ends in the outer ring (${Math.round(d1)})`);
+  sim.px = tr.rx;
+  sim.py = tr.ry;
+  sim.step(1 / 60);
+  assert.equal(tr.state, 'active');
+  for (let n = 0; n < 40 && tr.state === 'active'; n++) {
+    const e = sim.spawnEnemy('thrall', tr.rx + 20, tr.ry);
+    killAll(sim, [e]);
+    sim.step(1 / 60);
+    if (sim.state === 'levelup') sim.choose(0);
+    if (sim.state === 'reliquary') sim.chooseReliquary(0);
+  }
+  assert.equal(tr.state, 'done', `kills ${tr.kills}`);
+  assert.ok(sim.secretsDone.includes('crimsonTrail'));
+  assert.equal(sim.satchel.ap, 1);
+  assert.equal(sim.claimSatchel(), null, 'not claimable unless the run is survived');
+});
+
+runTest('secrets: Whispering Grate locks you in on the spot until the chains break', () => {
+  const sim = new SurvivorsSim({ classId: 'mage', seed: 'GRATE-1' });
+  sim.devGod = true;
+  sim.step(1 / 60);
+  const g = findPiece(sim.rng.seed, 'oublietteGrate');
+  assert.ok(g, 'an Oubliette Grate exists in the layout');
+  sim.px = g!.x;
+  sim.py = g!.y;
+  for (let i = 0; i < 60 * 5 && !sim.grateLock; i++) {
+    sim.px = g!.x;
+    sim.py = g!.y;
+    sim.step(1 / 60);
+    if (sim.state === 'levelup') sim.choose(0);
+  }
+  const L = sim.grateLock!;
+  assert.ok(L, 'lockdown started');
+  assert.equal(L.foes.length, 17);
+  sim.px = g!.x + 900;
+  sim.step(1 / 60);
+  assert.ok(Math.hypot(sim.px - g!.x, sim.py - g!.y) <= SECRET_TUNING.grate.fenceRadius, 'cannot leave the fence');
+  killAll(sim, L.foes);
+  for (let i = 0; i < 5 && sim.grateLock; i++) {
+    if (sim.state === 'levelup') sim.choose(0);
+    if (sim.state === 'reliquary') sim.chooseReliquary(0);
+    sim.step(1 / 60);
+  }
+  assert.equal(sim.grateLock, null);
+  assert.ok(sim.secretsDone.includes('whisperingGrate'));
+  assert.equal(sim.satchel.ap, 2);
+});
+
+runTest('secrets: carry the candle flame to 4 Gallows braziers, Kael rises, slaying him fills the satchel', () => {
+  const sim = new SurvivorsSim({ classId: 'warrior', seed: 'PYRE-1' });
+  sim.devGod = true;
+  sim.step(1 / 60);
+  const y = findPiece(sim.rng.seed, 'gallowsYard')!;
+  assert.ok(y, 'a Gallows Yard exists');
+  const candle = y.def.parts.find((p) => p.light)!;
+  sim.px = y.x + candle.dx;
+  sim.py = y.y + candle.dy;
+  sim.step(1 / 60);
+  assert.ok(sim.kindled > 0, 'kindled at the candle');
+  for (const part of y.def.parts.filter((p) => p.name === 'prop_brazier_unlit')) {
+    sim.px = y.x + part.dx;
+    sim.py = y.y + part.dy + 25;
+    sim.step(1 / 60);
+  }
+  assert.equal(sim.braziers.filter((b) => b.lit).length, 4);
+  const kael = sim.elitesAlive.find((e) => e.eliteId === 'kael');
+  assert.ok(kael, 'Kael rose');
+  killAll(sim, [kael!]);
+  for (let i = 0; i < 5 && !sim.secretsDone.includes('penitentBrazier'); i++) {
+    if (sim.state === 'levelup') sim.choose(0);
+    if (sim.state === 'reliquary') sim.chooseReliquary(0);
+    sim.step(1 / 60);
+  }
+  assert.ok(sim.secretsDone.includes('penitentBrazier'));
+  assert.equal(sim.satchel.ap, 1);
+});
+
+runTest('secrets: satchel claims only on survival; save migrates altarPoints + secretsFound', () => {
+  const old = migrate({ version: 3, gold: 5 });
+  assert.equal(old.altarPoints, 0);
+  assert.deepEqual(old.secretsFound, []);
+  claimSatchel(old, { ap: 3, gold: 10, leyGems: 2, scrap: 4, secrets: ['crimsonTrail', 'crimsonTrail'] });
+  assert.equal(old.altarPoints, 3);
+  assert.equal(old.gold, 15);
+  assert.equal(old.leyGems, 2);
+  assert.equal(old.scrap, 4);
+  assert.deepEqual(old.secretsFound, ['crimsonTrail']);
+  const again = migrate(JSON.parse(JSON.stringify(old)));
+  assert.equal(again.altarPoints, 3);
+  assert.deepEqual(again.secretsFound, ['crimsonTrail']);
 });
 
 runTest('chunk3: reliquary chest opens 3 tactical choices and applies selection', () => {

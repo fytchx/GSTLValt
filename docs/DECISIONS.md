@@ -88,3 +88,11 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Crates spawn just off screen at jittered times, sometimes in pairs.
 - Art workflow: Gemini makes the art AND cuts and packs it (saves Hark usage). Hark reviews and wires it in.
 - Solid objects: only big upright props inside set pieces block movement (hero and enemies, not projectiles, not bosses). Scattered floor clutter is never solid, so the open floor stays open.
+
+## 2026-12-11 IDEA (parked until build steps 1-7 are done): the Unlearning
+- Zane's idea: a random event NPC (genie-like) lets you UNLEARN one active ability and pick one of 3 trades: (a) swap it for 1 of 3 random abilities, (b) a permanent run stat boost, (c) a guaranteed Epic+ gear drop.
+- Hark notes: it fits the random-event framework (sim randomHandlers, like the Dark Trader). Keep the ability's level when swapping (or a fixed refund) so late swaps aren't a trap. Put the gear drop in the carried satchel for risk/reward. Show 1 offer per run at most, after 3:00.
+
+## 2026-12-11: Act 1 secrets (step 2) tuning, first guesses
+- Crimson Trail: 1 AP + 60 Gold. Whispering Grate: 2 AP + 3 Ley Gems (scaled down from the concept's Ley Ember). Brazier of the Penitent: 1 AP + 120 Gold + 20 Scrap. Item rewards (Signet, Cinder-Core Relic) wait for the gear pass.
+- Brazier trigger: "while affected by Fire" became carrying the candle's flame (KINDLED, 18 s), so every class can do it.

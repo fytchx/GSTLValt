@@ -412,3 +412,11 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 ## POLISH LIST (after the build steps)
 - Floating flames: light-pool flames with no stand (torch/candle glow drawn without a holder prop). Give each a brazier or sconce, or drop the flame sprite and keep only the glow.
 - Chunk seam still faint on device (vertical and horizontal lines, 2026-12-11 screenshots), even after the texel-centre mask fix. Check the base-texture edges and the lighting/fog chunk edges.
+
+## 2026-12-11 Acts plan step 2 (Hark): satchel + 3 Act 1 secrets
+- data/secrets.ts (SECRETS, SECRET_TUNING, KAEL_ELITE). sim: satchel, stepSecrets, trail, grates/grateLock, braziers/kindled, claimSatchel(). Layout uses seed hashes (no RNG draws), so the golden is unchanged.
+- Crimson Trail: footprints from the middle ring (~1150u) to a Sacrifice Ring in the outer ring (~2150u). Step in, then slay 25 inside within 25 s (Blood Hound waves); a failure re-arms after 30 s.
+- Whispering Grate (Oubliette Grate set piece, blue glow): stand still on it 4 s. Fence lockdown r210 with 2 hexers + 15 thralls; break when all die (60 s safety).
+- Brazier of the Penitent (Gallows Yard): touch the lit candle to get KINDLED for 18 s, touch all 4 braziers, and Pyre-Apostate Kael (elite) rises.
+- Save: altarPoints, secretsFound (migrate defaults), claimSatchel() in persistence, claimed in SurvivorsGame only on a survived run. HUD satchel chip (discovery2 satchel_0..2). RunEnd shows the satchel as claimed or lost.
+- NEXT: step 3 (Warden phases + arena boundary; art in discovery2 wfx_* + beam/wedge/ring PNGs).

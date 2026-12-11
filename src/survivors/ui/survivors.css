@@ -2881,3 +2881,5 @@ input:focus-visible {
   0%, 100% { box-shadow: 0 0 8px rgba(255, 214, 120, 0.35), 0 3px 10px rgba(0, 0, 0, 0.8); }
   50% { box-shadow: 0 0 15px rgba(255, 214, 120, 0.72), 0 3px 10px rgba(0, 0, 0, 0.8); }
 }
+.sv-satchel { color: #f2c14e; text-shadow: 0 0 6px rgba(242, 193, 78, 0.6); }
+.sv-satchel-ic { display: inline-block; width: 18px; height: 18px; background-repeat: no-repeat; vertical-align: middle; }

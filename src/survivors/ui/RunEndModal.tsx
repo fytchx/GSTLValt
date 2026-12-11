@@ -13,12 +13,14 @@ interface Props {
   rewards: RunRewards | null;
   synergies: string[];
   seedCode?: string;
+  /** Carried satchel from secrets: claimed on a survived run, lost otherwise. */
+  satchel?: { ap: number; gold: number; leyGems: number; scrap: number; secrets: string[] };
   onRestart: () => void;
   onCampfire: () => void;
 }
 
 /** Run summary + persistent rewards (UI Pack v2, no-scroll portrait layout). */
-export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, seedCode, onRestart, onCampfire }) => {
+export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, seedCode, satchel, onRestart, onCampfire }) => {
   const [inspectItem, setInspectItem] = useState<GearItem | null>(null);
   const items = rewards?.items ?? [];
   const itemPage = usePaged(items, 6);
@@ -38,6 +40,15 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, s
           <div><span>Kills</span><b>{stats.kills.toLocaleString()}</b></div>
           <div><span>Damage</span><b>{Math.round(stats.damageDealt).toLocaleString()}</b></div>
         </div>
+
+        {satchel && satchel.secrets.length > 0 && (
+          <div className={`v2-runend-satchel${won ? ' claimed' : ' lost'}`}>
+            {won ? 'Satchel claimed' : 'Satchel lost'}: {satchel.secrets.length} secret{satchel.secrets.length > 1 ? 's' : ''}, {satchel.ap} Altar Point{satchel.ap === 1 ? '' : 's'}
+            {satchel.gold ? `, ${satchel.gold} Gold` : ''}
+            {satchel.leyGems ? `, ${satchel.leyGems} Ley Gems` : ''}
+            {satchel.scrap ? `, ${satchel.scrap} Scrap` : ''}
+          </div>
+        )}
 
         {synergies.length > 0 && (
           <div className="v2-runend-syn">Synergies: {synergies.join(' · ')}</div>

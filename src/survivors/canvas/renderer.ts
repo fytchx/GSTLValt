@@ -12,10 +12,11 @@ import { ABILITY_VFX } from '../data/vfx';
 import { ABILITIES } from '../data/abilities';
 import type { SurvivorsSim } from '../engine/sim';
 import { getAtlas, getFxAtlas, type Atlas, type FxAtlas } from './atlas';
-import { getDiscoveryArt, getFloorArt, PALE_PROPS, type DiscoveryArt, type FloorArt, type FloorRect } from './floorAssets';
+import { getDiscoveryArt, getFloorArt, getSecretsArt, PALE_PROPS, type DiscoveryArt, type FloorArt, type FloorRect } from './floorAssets';
 import { setPiecesInRect } from '../engine/worldLayout';
 import type { ActId } from '../data/acts';
 import { DISCOVERY } from '../data/discovery';
+import { SECRET_TUNING } from '../data/secrets';
 import type { Rect } from './art/atlasData';
 
 type Sprite = HTMLCanvasElement;
@@ -893,6 +894,7 @@ export class SurvivorsRenderer {
   private chunks = new Map<string, FloorChunk>();
   private chunkSeed = 7;
   private disc: DiscoveryArt = getDiscoveryArt();
+  private sec: DiscoveryArt = getSecretsArt();
   private discReady = false;
   private layoutKey = '';
   private shadow: Sprite;
@@ -1186,6 +1188,8 @@ export class SurvivorsRenderer {
       const spr = g.value >= 3 ? this.gemBig : this.gemSmall;
       ctx.drawImage(spr, g.x - spr.width / 2, g.y - spr.height / 2);
     }
+
+    this.drawSecrets(ctx, sim, left, right, top, bottom);
 
     // Interactive Arena Landmarks (Chunk 3)
     for (const lm of sim.landmarks) {
@@ -1761,6 +1765,98 @@ export class SurvivorsRenderer {
 
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+
+  /** Acts step 2: blood trail, Sacrifice Ring, grate glow + lockdown fence, lit braziers, kindled flame. */
+  private drawSecrets(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, left: number, right: number, top: number, bottom: number): void {
+    const A = this.sec;
+    if (!A.ready || !A.image) return;
+    const img = A.image;
+    const put = (name: string, x: number, y: number, w: number, rot = 0, alpha = 1): void => {
+      const f = A.frames[name];
+      if (!f) return;
+      const h = (f.h / f.w) * w;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      if (rot) ctx.rotate(rot);
+      ctx.drawImage(img, f.x, f.y, f.w, f.h, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    };
+    ctx.imageSmoothingEnabled = true;
+    const pad = 200;
+    const tr = sim.trail;
+    if (tr) {
+      const p = tr.pts;
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i];
+        const y = p[i + 1];
+        if (x < left - 40 || x > right + 40 || y < top - 40 || y > bottom + 40) continue;
+        const k = i / 3;
+        const name = k % 7 === 3 ? `trail_drag_${1 + (k % 2)}` : k % 11 === 5 ? 'trail_drip' : `trail_foot_${1 + (k % 4)}`;
+        put(name, x, y, name.startsWith('trail_drag') ? 34 : 24, p[i + 2] + Math.PI / 2, 0.8);
+      }
+      if (tr.rx > left - pad && tr.rx < right + pad && tr.ry > top - pad && tr.ry < bottom + pad) {
+        const R = SECRET_TUNING.trail.ringRadius;
+        const active = tr.state === 'active';
+        if (tr.state !== 'done') put('trail_pool', tr.rx, tr.ry + R + 20, 50, 0, 0.85);
+        put(active ? 'site_sacrifice_ring_lit' : 'site_sacrifice_ring', tr.rx, tr.ry, R * 2, 0, tr.state === 'done' ? 0.55 : 1);
+        if (active) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.25 + 0.15 * Math.sin(sim.time * 6);
+          ctx.strokeStyle = '#ff3b3b';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(tr.rx, tr.ry, R, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#ffd0d0';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${tr.kills}/${SECRET_TUNING.trail.kills}  ${Math.ceil(tr.t)}s`, tr.rx, tr.ry - R - 8);
+        }
+      }
+    }
+    if (!sim.secretsDone.includes('whisperingGrate'))
+      for (const g of sim.grates) {
+        if (g.x < left - pad || g.x > right + pad || g.y < top - pad || g.y > bottom + pad) continue;
+        put('site_grate_glow', g.x, g.y, 110, 0, 0.55 + 0.25 * Math.sin(sim.time * 2.5 + g.x));
+      }
+    const L = sim.grateLock;
+    if (L) {
+      const R = SECRET_TUNING.grate.fenceRadius;
+      const n = 14;
+      const segW = ((2 * Math.PI * R) / n) * 1.1;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        put('wfx_fence', L.x + Math.cos(a) * R, L.y + Math.sin(a) * R, segW, a + Math.PI / 2);
+      }
+    }
+    for (const b of sim.braziers) {
+      if (!b.lit || b.x < left - 60 || b.x > right + 60 || b.y < top - 80 || b.y > bottom + 80) continue;
+      put('site_brazier_lit', b.x, b.y, 32);
+      const aura = this.disc.tint('aura', '#ff9a3c');
+      if (aura) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.35 + 0.1 * Math.sin(sim.time * 9 + b.x);
+        ctx.drawImage(aura, b.x - 40, b.y - 50, 80, 60);
+        ctx.restore();
+      }
+    }
+    if (sim.kindled > 0) {
+      const aura = this.disc.tint('aura', '#ff9a3c');
+      if (aura) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(1, sim.kindled / 3) * (0.45 + 0.15 * Math.sin(sim.time * 10));
+        ctx.drawImage(aura, sim.px - 30, sim.py - 44, 60, 50);
+        ctx.restore();
+      }
+    }
+    ctx.imageSmoothingEnabled = false;
   }
 
   /** Projectile from the FX sheet. Returns false to use the old shapes. */

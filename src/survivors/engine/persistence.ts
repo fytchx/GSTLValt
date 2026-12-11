@@ -69,6 +69,10 @@ export interface SaveData {
   /** Daily quests: UTC day, progress per quest id, quests already claimed. */
   daily: { day: string; progress: Record<string, number>; claimed: string[] };
   classRecords: Record<ClassId, ClassRecord>;
+  /** Altar Points (account-wide Altar Tree, step 4). Earned from secrets, milestones, challenges. */
+  altarPoints: number;
+  /** Secrets claimed at least once (awakens their Altar Seal / lore). */
+  secretsFound: string[];
 }
 
 function emptyRecord(): ClassRecord {
@@ -102,6 +106,8 @@ export function newSave(): SaveData {
     awakenedSeals: [],
     milestones: { kragSlain: false, vexSlain: false, vaneSlain: false, mimicSlain: false, wardenSlain: false, maxRunLevel: 1 },
     classRecords: Object.fromEntries(classes.map((c) => [c, emptyRecord()])) as Record<ClassId, ClassRecord>,
+    altarPoints: 0,
+    secretsFound: [],
   };
 }
 
@@ -124,6 +130,8 @@ export function migrate(raw: unknown): SaveData {
           .map((i) => ({ ...i, requiredLevel: typeof i.requiredLevel === 'number' ? i.requiredLevel : RARITY[i.rarity].requiredLevel }))
       : [],
     nextItemId: num(r.nextItemId, 1),
+    altarPoints: num(r.altarPoints, 0),
+    secretsFound: Array.isArray(r.secretsFound) ? r.secretsFound.filter((x: unknown) => typeof x === 'string') : [],
     record: { ...base.record, ...(r.record ?? {}) },
     lastEcho: r.lastEcho && typeof r.lastEcho.label === 'string' ? r.lastEcho : undefined,
     daily:
@@ -408,4 +416,13 @@ export function claimDaily(save: SaveData, questId: string, day: string = utcDay
   save.gold += q.gold;
   save.leyGems += DAILY_QUEST_GEMS;
   return true;
+}
+
+/** Claim a survived run's carried satchel (secrets). Call only for a survived run. */
+export function claimSatchel(save: SaveData, sat: { ap: number; gold: number; leyGems: number; scrap: number; secrets: string[] }): void {
+  save.altarPoints += sat.ap;
+  save.gold += sat.gold;
+  save.leyGems += sat.leyGems;
+  save.scrap += sat.scrap;
+  for (const id of sat.secrets) if (!save.secretsFound.includes(id)) save.secretsFound.push(id);
 }

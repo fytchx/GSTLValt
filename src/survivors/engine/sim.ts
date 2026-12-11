@@ -59,7 +59,8 @@ import {
 } from '../data/index';
 import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { CRATE_DISCOVERY, DISCOVERY, LANDMARK_TIER, type DiscoveryTier } from '../data/discovery';
-import { ringAt, setPiecesInRect, solidsInRect, type Solid } from './worldLayout';
+import { ringAt, setPiecesInRect, solidsInRect, type PlacedSetPiece, type Solid } from './worldLayout';
+import { KAEL_ELITE, SECRETS, SECRET_TUNING, type SecretId } from '../data/secrets';
 import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
 import { LEY_GEM_SOURCES } from '../data/currencies';
@@ -1286,6 +1287,7 @@ export class SurvivorsSim {
       this.killKind.push((e.eliteId && this.eliteDef(e)?.sprite) || e.kind);
     }
     this.stats.kills++;
+    this.noteSecretKill(e);
     const heal = (this.spec?.passiveHooks.onKillHealPct ?? 0) + this.base.killHeal + (this.passives.vampiricTouch ?? 0) * 0.004;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
     const rimeLv = this.passives.rimeGlass ?? 0;
@@ -1979,6 +1981,7 @@ export class SurvivorsSim {
   eliteDef(e: Enemy): EliteDef | undefined {
     if (!e.elite) return undefined;
     if (e.eliteId === MIMIC_ELITE.id) return MIMIC_ELITE;
+    if (e.eliteId === KAEL_ELITE.id) return KAEL_ELITE;
     return this.act.elites[e.eliteId];
   }
 
@@ -2288,6 +2291,244 @@ export class SurvivorsSim {
   }
 
   /** Discovery Director: fill the hidden luck meter and roll for an off-screen find. */
+
+  // ------------------------------------------------------------- secrets
+  // Acts plan step 2 (data/secrets.ts). Optional detours; rewards are carried
+  // in the satchel and only claimed when the run is survived. Layout comes from
+  // seed hashes (no RNG stream draws), so seeded runs stay identical until a
+  // secret actually triggers.
+
+  /** Carried rewards (claimed by the game screen only on a survived run). */
+  satchel = { ap: 0, gold: 0, leyGems: 0, scrap: 0, secrets: [] as SecretId[] };
+  secretsDone: SecretId[] = [];
+  /** Crimson Trail: footprint path (x, y, angle triples) and the Sacrifice Ring. */
+  trail: { pts: number[]; rx: number; ry: number; state: 'idle' | 'active' | 'done'; t: number; kills: number; wave: number; cool: number } | null = null;
+  /** Whispering Grate lockdown, when running. */
+  grateLock: { x: number; y: number; foes: Enemy[]; t: number } | null = null;
+  /** Grates near the hero, and how long the hero has stood still on one. */
+  grates: { x: number; y: number }[] = [];
+  private grateStand = 0;
+  /** Gallows Yard braziers near the hero (lit = carries the Penitent's flame). */
+  braziers: { x: number; y: number; lit: boolean }[] = [];
+  private brazierKey = '';
+  /** Seconds left carrying the Penitent's flame. */
+  kindled = 0;
+  private kael: Enemy | null = null;
+  private secretCell = '';
+  private lastPx = 0;
+  private lastPy = 0;
+
+  private secretHash(a: number, b: number): number {
+    let h = (this.rng.seed ^ Math.imul(a + 0x9e37, 0x85ebca6b) ^ Math.imul(b + 0x7f4a, 0xc2b2ae35)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+    return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  }
+
+  /** Build the Crimson Trail for this run (middle ring -> outer ring). */
+  private buildTrail(): void {
+    const T = SECRET_TUNING.trail;
+    let ang = this.secretHash(1, 1) * Math.PI * 2;
+    const pts: number[] = [];
+    let x = this.originX + Math.cos(ang) * T.startDist;
+    let y = this.originY + Math.sin(ang) * T.startDist;
+    let heading = ang + (this.secretHash(2, 1) - 0.5) * 0.6;
+    let i = 0;
+    while (Math.hypot(x - this.originX, y - this.originY) < T.endDist && i < 200) {
+      pts.push(x, y, heading);
+      heading += (this.secretHash(3, i) - 0.5) * T.wander;
+      // drift back outward so the trail always ends in the outer ring
+      const out = Math.atan2(y - this.originY, x - this.originX);
+      heading += Math.sin(out - heading) * 0.15;
+      x += Math.cos(heading) * T.step;
+      y += Math.sin(heading) * T.step;
+      i++;
+    }
+    ang = heading;
+    this.trail = { pts, rx: x + Math.cos(ang) * 90, ry: y + Math.sin(ang) * 90, state: 'idle', t: 0, kills: 0, wave: 0, cool: 0 };
+  }
+
+  private refreshSecretSites(): void {
+    const key = `${Math.floor(this.px / 500)},${Math.floor(this.py / 500)}`;
+    if (key === this.secretCell) return;
+    this.secretCell = key;
+    const near: PlacedSetPiece[] = setPiecesInRect(this.px - 1200, this.py - 1200, this.px + 1200, this.py + 1200, this.rng.seed, this.act.id, this.originX, this.originY);
+    this.grates = [];
+    const braz: { x: number; y: number; lit: boolean }[] = [];
+    for (const p of near) {
+      if (p.def.id === 'oublietteGrate') this.grates.push({ x: p.x, y: p.y });
+      if (p.def.id === 'gallowsYard')
+        for (const part of p.def.parts) if (part.name === 'prop_brazier_unlit') braz.push({ x: p.x + part.dx, y: p.y + part.dy, lit: false });
+    }
+    // keep lit state for braziers that stay in range
+    const bk = braz.map((b) => `${b.x},${b.y}`).join('|');
+    if (bk !== this.brazierKey) {
+      const prev = new Map(this.braziers.map((b) => [`${b.x},${b.y}`, b.lit]));
+      for (const b of braz) b.lit = prev.get(`${b.x},${b.y}`) ?? false;
+      this.braziers = braz;
+      this.brazierKey = bk;
+    }
+  }
+
+  /** Kindle sources: the lit candle at each Gallows Yard (any set-piece light part). */
+  private nearKindleSource(): boolean {
+    const r = SECRET_TUNING.brazier.touch;
+    for (const p of setPiecesInRect(this.px - 300, this.py - 300, this.px + 300, this.py + 300, this.rng.seed, this.act.id, this.originX, this.originY)) {
+      if (p.def.id !== 'gallowsYard') continue;
+      for (const part of p.def.parts) if (part.light && Math.hypot(p.x + part.dx - this.px, p.y + part.dy - this.py) < r) return true;
+    }
+    return false;
+  }
+
+  private secretDone(id: SecretId): void {
+    if (this.secretsDone.includes(id)) return;
+    this.secretsDone.push(id);
+    const def = SECRETS[id];
+    this.satchel.ap += def.reward.ap;
+    this.satchel.gold += def.reward.gold ?? 0;
+    this.satchel.leyGems += def.reward.leyGems ?? 0;
+    this.satchel.scrap += def.reward.scrap ?? 0;
+    this.satchel.secrets.push(id);
+    this.banners.push({ text: 'SECRET FOUND', sub: `${def.name}: carried until you survive`, color: '#f2c14e' });
+    this.sfxQueue.push('boss');
+  }
+
+  /** Secret progress for the run-end screen and claiming. */
+  claimSatchel(): typeof this.satchel | null {
+    const survived = this.state === 'won' || this.wardenSlain;
+    return survived ? this.satchel : null;
+  }
+
+  private stepSecrets(dt: number): void {
+    if (this.act.id !== 'prison') return;
+    if (!this.trail) {
+      this.buildTrail();
+      this.lastPx = this.px;
+      this.lastPy = this.py;
+    }
+    this.refreshSecretSites();
+    const moved = Math.hypot(this.px - this.lastPx, this.py - this.lastPy);
+    this.lastPx = this.px;
+    this.lastPy = this.py;
+
+    // --- The Crimson Trail: the Sacrifice Ring at the end of the blood trail
+    const tr = this.trail!;
+    const T = SECRET_TUNING.trail;
+    if (tr.state === 'idle') {
+      if (tr.cool > 0) tr.cool -= dt;
+      else if (Math.hypot(this.px - tr.rx, this.py - tr.ry) < T.ringRadius * 0.45) {
+        tr.state = 'active';
+        tr.t = T.time;
+        tr.kills = 0;
+        tr.wave = 0;
+        this.banners.push({ text: SECRETS.crimsonTrail.name.toUpperCase(), sub: SECRETS.crimsonTrail.start, color: '#eb5757' });
+        this.sfxQueue.push('boss');
+      }
+    } else if (tr.state === 'active') {
+      tr.t -= dt;
+      tr.wave -= dt;
+      if (tr.wave <= 0) {
+        tr.wave = T.waveEvery;
+        for (let k = 0; k < T.houndsPerWave; k++) {
+          const a = (k / T.houndsPerWave) * Math.PI * 2 + tr.t;
+          this.spawnEnemy('stalker', tr.rx + Math.cos(a) * 300, tr.ry + Math.sin(a) * 300);
+        }
+      }
+      if (tr.kills >= T.kills) {
+        tr.state = 'done';
+        this.secretDone('crimsonTrail');
+      } else if (tr.t <= 0) {
+        tr.state = 'idle';
+        tr.cool = T.retryAfter;
+        this.banners.push({ text: 'THE RING FADES', sub: `${tr.kills}/${T.kills}: it stirs again soon`, color: '#8a8f7a' });
+      }
+    }
+
+    // --- The Whispering Grate: stand still on it, then an on-the-spot lockdown
+    const G = SECRET_TUNING.grate;
+    if (!this.secretsDone.includes('whisperingGrate')) {
+      if (this.grateLock) {
+        const L = this.grateLock;
+        const d = Math.hypot(this.px - L.x, this.py - L.y);
+        const lim = G.fenceRadius - 12;
+        if (d > lim) {
+          this.px = L.x + ((this.px - L.x) / d) * lim;
+          this.py = L.y + ((this.py - L.y) / d) * lim;
+        }
+        L.t -= dt;
+        if (L.foes.every((e) => !e.alive)) {
+          this.grateLock = null;
+          this.secretDone('whisperingGrate');
+        } else if (L.t <= 0) {
+          // safety: the chains rust through; the grate can be tried again
+          this.grateLock = null;
+          this.banners.push({ text: 'THE CHAINS GIVE WAY', sub: 'The grate falls silent... for now', color: '#8a8f7a' });
+        }
+      } else {
+        const g = this.grates.find((q) => Math.hypot(this.px - q.x, this.py - q.y) < G.standRadius);
+        if (g && moved < 0.3) this.grateStand += dt;
+        else this.grateStand = 0;
+        if (g && this.grateStand >= G.standTime) {
+          this.grateStand = 0;
+          const foes: Enemy[] = [];
+          for (let k = 0; k < G.hexers; k++) {
+            const a = (k / G.hexers) * Math.PI * 2 + 0.4;
+            foes.push(this.spawnEnemy('hexer', g.x + Math.cos(a) * 150, g.y + Math.sin(a) * 150));
+          }
+          for (let k = 0; k < G.thralls; k++) {
+            const a = (k / G.thralls) * Math.PI * 2;
+            foes.push(this.spawnEnemy('thrall', g.x + Math.cos(a) * 180, g.y + Math.sin(a) * 180));
+          }
+          this.grateLock = { x: g.x, y: g.y, foes, t: SECRET_TUNING.grate.maxTime };
+          this.banners.push({ text: SECRETS.whisperingGrate.name.toUpperCase(), sub: SECRETS.whisperingGrate.start, color: '#5fc8ff' });
+          this.sfxQueue.push('boss');
+        }
+      }
+    }
+
+    // --- Brazier of the Penitent: carry the candle's flame to all four braziers
+    if (!this.secretsDone.includes('penitentBrazier')) {
+      if (this.kael) {
+        if (!this.kael.alive) {
+          this.kael = null;
+          this.secretDone('penitentBrazier');
+        }
+      } else {
+        if (this.kindled > 0) this.kindled -= dt;
+        if (this.braziers.length && this.nearKindleSource()) {
+          if (this.kindled <= 0) this.banners.push({ text: 'KINDLED', sub: 'Carry the flame to the braziers', color: '#ff9a3c' });
+          this.kindled = SECRET_TUNING.brazier.kindleTime;
+        }
+        if (this.kindled > 0)
+          for (const b of this.braziers)
+            if (!b.lit && Math.hypot(this.px - b.x, this.py - b.y) < SECRET_TUNING.brazier.touch + 10) {
+              b.lit = true;
+              this.pushFx('nova', b.x, b.y - 10, 0, 0, 40, '#ff9a3c', 0.3);
+            }
+        // all four of one yard lit -> Kael rises at its centre
+        if (this.braziers.length >= 4) {
+          for (let i = 0; i + 3 < this.braziers.length; i += 4) {
+            const set = this.braziers.slice(i, i + 4);
+            if (set.every((b) => b.lit)) {
+              const cx = set.reduce((a, b) => a + b.x, 0) / 4;
+              const cy = set.reduce((a, b) => a + b.y, 0) / 4;
+              this.kael = this.spawnElite(KAEL_ELITE, undefined, [cx, cy + 40], true);
+              this.kindled = 0;
+              this.banners.push({ text: SECRETS.penitentBrazier.name.toUpperCase(), sub: SECRETS.penitentBrazier.start, color: '#ff7a2a' });
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Count kills inside an active Sacrifice Ring. */
+  private noteSecretKill(e: Enemy): void {
+    const tr = this.trail;
+    if (tr && tr.state === 'active' && Math.hypot(e.x - tr.rx, e.y - tr.ry) < SECRET_TUNING.trail.ringRadius) tr.kills++;
+  }
+
   /** Solid set-piece props near the hero (refreshed when the hero changes 500u cell). */
   solids: Solid[] = [];
   private solidKey = '';
@@ -2777,6 +3018,7 @@ export class SurvivorsSim {
     this.stepGems(dt);
     this.stepChests();
     this.stepDiscovery(dt);
+    this.stepSecrets(dt);
     this.stepLandmarks();
     this.stepCrates(dt);
     this.stepTrader();

@@ -196,14 +196,18 @@ export class DiscoveryArt {
   tellAura: HTMLImageElement | null = null;
   private tinted = new Map<string, HTMLCanvasElement>();
 
-  constructor() {
+  constructor(
+    private dir = 'discovery',
+    private atlasName = 'discovery_atlas',
+    private withTells = true,
+  ) {
     if (typeof Image === 'undefined' || typeof fetch === 'undefined') return;
     void this.load();
   }
 
   private url(file: string): string {
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-    return `${base}assets/arena/discovery/${file}`;
+    return `${base}assets/arena/${this.dir}/${file}`;
   }
 
   private img(file: string): Promise<HTMLImageElement> {
@@ -217,7 +221,7 @@ export class DiscoveryArt {
 
   private async load(): Promise<void> {
     try {
-      const [atlas, res] = await Promise.all([this.img('discovery_atlas.webp'), fetch(this.url('discovery_atlas.json'))]);
+      const [atlas, res] = await Promise.all([this.img(`${this.atlasName}.webp`), fetch(this.url(`${this.atlasName}.json`))]);
       const meta = (await res.json()) as FloorAtlasData;
       this.image = atlas;
       this.frames = meta.frames ?? {};
@@ -225,6 +229,7 @@ export class DiscoveryArt {
     } catch {
       this.ready = false;
     }
+    if (!this.withTells) return;
     try {
       [this.tellStreak, this.tellRing, this.tellAura] = await Promise.all([this.img('tell_streak.png'), this.img('tell_ring.png'), this.img('tell_aura.png')]);
     } catch {
@@ -257,4 +262,11 @@ let cachedDiscoveryArt: DiscoveryArt | null = null;
 export function getDiscoveryArt(): DiscoveryArt {
   if (!cachedDiscoveryArt) cachedDiscoveryArt = new DiscoveryArt();
   return cachedDiscoveryArt;
+}
+
+let cachedSecretsArt: DiscoveryArt | null = null;
+/** Step 2-3 art: blood trail, secret sites, satchel, Warden fx (art/discovery2, cut by Gemini). */
+export function getSecretsArt(): DiscoveryArt {
+  if (!cachedSecretsArt) cachedSecretsArt = new DiscoveryArt('discovery2', 'discovery2_atlas', false);
+  return cachedSecretsArt;
 }
