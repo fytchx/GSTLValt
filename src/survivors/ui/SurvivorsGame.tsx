@@ -18,6 +18,7 @@ import { TitleScreen } from './TitleScreen';
 import './survivors.css';
 import './kit.css';
 import './screens.css';
+import './hud.css';
 import './uiPack.css';
 import './uiV2.gen.css';
 import './uiV2.css';

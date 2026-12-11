@@ -1,0 +1,239 @@
+/* ==================== HUD PACK (Gemini 2026-12-11, public/assets/hud) ====================
+   9-slice numbers come from public/assets/hud/hud_manifest.json; inner windows were
+   measured from each frame's alpha hole. Everything scales off --h (frame height). */
+
+/* ---- HP bar: frame 796x160, slice 41 152 42 152, window x 88..708, y 40..119 ---- */
+.sv-hud-top .sv-hp-wrap {
+  --h: 34px;
+  position: relative;
+  width: min(320px, 86%);
+  height: var(--h);
+  margin: 4px auto 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.sv-hud-top .sv-hp-wrap::before { display: none; }
+.sv-hud-top .sv-hp-wrap::after {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  background: none;
+  box-shadow: none;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--h) * 41 / 160) calc(var(--h) * 152 / 160) calc(var(--h) * 42 / 160);
+  border-image: url(/assets/hud/bar_hp_frame.png) 41 152 42 152 stretch;
+  z-index: 3;
+  pointer-events: none;
+}
+.sv-hud-top .sv-hp {
+  position: absolute;
+  top: calc(var(--h) * 40 / 160);
+  bottom: calc(var(--h) * 40 / 160);
+  left: calc(var(--h) * 88 / 160);
+  right: calc(var(--h) * 88 / 160);
+  width: auto;
+  height: auto;
+  background: #160809;
+}
+.sv-hud-top .sv-hp-fill {
+  background: none;
+  box-shadow: none;
+  border-style: solid;
+  border-width: 0;
+  border-image: url(/assets/hud/bar_hp_fill.png) 6 14 fill / 1px 3px stretch;
+}
+.sv-hud-top .sv-hp-text {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* ---- XP bar: frame 740x120, slice 33 114 33 115, window x 63..677, y 31..88 ---- */
+.sv-hud-top .sv-xp-wrap {
+  --h: 22px;
+  position: relative;
+  width: 100%;
+  height: var(--h);
+  margin: 4px auto 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.sv-hud-top .sv-xp-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--h) * 33 / 120) calc(var(--h) * 114 / 120);
+  border-image: url(/assets/hud/bar_xp_frame.png) 33 114 33 115 stretch;
+  pointer-events: none;
+  z-index: 2;
+}
+.sv-hud-top .sv-xp {
+  position: absolute;
+  top: calc(var(--h) * 31 / 120);
+  bottom: calc(var(--h) * 31 / 120);
+  left: calc(var(--h) * 63 / 120);
+  right: calc(var(--h) * 63 / 120);
+  width: auto;
+  height: auto;
+  background: #080b12;
+}
+.sv-hud-top .sv-xp-fill {
+  background: none;
+  box-shadow: none;
+  border-style: solid;
+  border-width: 0;
+  border-image: url(/assets/hud/bar_xp_fill.png) 6 12 fill / 1px 2px stretch;
+}
+
+/* ---- Resource bar: frame 740x120, same window as XP; class colour tints the gold fill ---- */
+.sv-hud-top .sv-res {
+  --h: 20px;
+  position: relative;
+  width: min(240px, 66%);
+  height: var(--h);
+  margin: 2px auto 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.sv-hud-top .sv-res::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--h) * 33 / 120) calc(var(--h) * 115 / 120);
+  border-image: url(/assets/hud/bar_res_frame.png) 33 115 33 115 stretch;
+  pointer-events: none;
+  z-index: 2;
+}
+.sv-hud-top .sv-res-fill {
+  position: absolute;
+  top: calc(var(--h) * 31 / 120);
+  bottom: calc(var(--h) * 31 / 120);
+  left: calc(var(--h) * 63 / 120);
+  max-width: calc(100% - var(--h) * 126 / 120);
+  height: auto;
+}
+.sv-hud-top .sv-res-name {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+}
+
+/* ---- Top row: level badge, timer band, stat plates ---- */
+.sv-hud-top .sv-lv {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  width: 40px;
+  height: 46px;
+  padding-top: 2px;
+  background: url(/assets/hud/badge_level.png) center / contain no-repeat;
+  font-size: 12px;
+}
+.sv-hud-top .sv-time {
+  flex: 0 1 auto;
+  margin: 0 auto;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 11px 13px 8px;
+  border-image: url(/assets/hud/band_top.png) 41 44 27 44 fill / 11px 13px 8px stretch;
+  padding: 0 4px;
+  font-size: 19px;
+}
+.sv-hud-top .sv-hud-stat {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 9px;
+  border-image: url(/assets/hud/plate_stat.png) 25 38 fill / 6px 9px stretch;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 16px;
+}
+.sv-hud-top .sv-hud-ic {
+  width: auto;
+  height: 14px;
+}
+
+/* ---- Pause button ---- */
+.sv-hud-top .sv-pause {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: url(/assets/hud/btn_pause.png) center / contain no-repeat;
+  color: transparent;
+  font-size: 0;
+}
+.sv-hud-top .sv-pause:active {
+  background-image: url(/assets/hud/btn_pause_down.png);
+}
+
+/* ---- Joystick ---- */
+.sv-stick {
+  border: 0;
+  border-radius: 50%;
+  background: url(/assets/hud/stick_base.png) center / contain no-repeat;
+}
+.sv-stick-knob {
+  background: url(/assets/hud/stick_knob.png) center / contain no-repeat;
+}
+
+/* ---- Ability chips sit in ring slots ---- */
+.sv-chips { gap: 8px; }
+.sv-chip {
+  border-color: transparent !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  overflow: visible;
+  background: rgba(10, 10, 14, 0.85);
+}
+.sv-chip img,
+.sv-chip-cd {
+  border-radius: 50%;
+}
+.sv-chip-cd { overflow: hidden; }
+.sv-chip::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  background: url(/assets/hud/ring_slot.png) center / contain no-repeat;
+  pointer-events: none;
+  z-index: 2;
+}
+.sv-chip small {
+  z-index: 3;
+  bottom: -6px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 6px;
+}

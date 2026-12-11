@@ -420,3 +420,7 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 - Brazier of the Penitent (Gallows Yard): touch the lit candle to get KINDLED for 18 s, touch all 4 braziers, and Pyre-Apostate Kael (elite) rises.
 - Save: altarPoints, secretsFound (migrate defaults), claimSatchel() in persistence, claimed in SurvivorsGame only on a survived run. HUD satchel chip (discovery2 satchel_0..2). RunEnd shows the satchel as claimed or lost.
 - NEXT: step 3 (Warden phases + arena boundary; art in discovery2 wfx_* + beam/wedge/ring PNGs).
+
+## 2026-12-11 HUD pack wired (Hark)
+- Gemini HUD pack cherry-picked (public/assets/hud + hud_manifest.json, scripts/art/cut_hud.py; preview moved to art/hud). ui/hud.css (imported last in SurvivorsGame) overrides the run HUD: 9-slice HP/XP/resource frames with fills inset to the measured alpha windows (all scale off --h), level badge, timer band, stat plates with the pack's icons, pause button art, joystick base/knob, ability chips in ring slots.
+- Not yet used: frame_boss/boss_skull (step 3 Warden bar), ring_satchel, ring_slot_hi, frame_panel/frame_card (in-run modals), glow_* (level-up/low HP).

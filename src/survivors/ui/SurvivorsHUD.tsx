@@ -19,7 +19,6 @@ import { SettingsModal } from './SettingsModal';
 import { DEV_MENU, RunDevMenu } from './DevMenu';
 import { useSettings } from './useSettings';
 import { iconFor, isMedallionIcon } from './icons';
-import { CurrencyIcon, UiGlyph } from './OrnateUI';
 import { V2Button, V2Frame } from './V2';
 
 function fmtTime(t: number): string {
@@ -444,11 +443,11 @@ export const SurvivorsHUD: React.FC<{
           <span ref={lvRef} className="sv-lv">Lv 1</span>
           <span ref={timeRef} className="sv-time">10:00</span>
           <span className="sv-hud-stat sv-kills" title="Kills">
-            <UiGlyph name="crossed_swords" size={14} />
+            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
             <span ref={killsRef}>0</span>
           </span>
           <span className="sv-hud-stat sv-gold" title="Gold">
-            <CurrencyIcon kind="gold" size={14} />
+            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gold.png`} alt="" />
             <span ref={goldRef}>0</span>
           </span>
           <div className="sv-hud-btns">
@@ -477,11 +476,11 @@ export const SurvivorsHUD: React.FC<{
         <div className="sv-row sv-row-sub">
           <span ref={waveRef} className="sv-wave">{sim.wave.name}</span>
           <span className="sv-hud-stat sv-te" title="Talent Essence">
-            <CurrencyIcon kind="leyGems" size={13} />
+            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gem.png`} alt="" />
             <span ref={teRef}>0</span>
           </span>
           <span className="sv-hud-stat sv-chests" title="Gear Chests">
-            <UiGlyph name="nav_inventory" size={13} />
+            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_chest.png`} alt="" />
             <span ref={chestRef}>0</span>
           </span>
           <span className="sv-hud-stat sv-satchel" title="Carried satchel: claimed only if you survive" style={{ display: 'none' }}>
