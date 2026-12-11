@@ -63,3 +63,6 @@ Lore, secrets, class progression, random events, loot, and items feed each other
 ## 2026-12-09 — Progression v3 phase 3 part A (built)
 - Endless Descent unlocks after the first Warden kill. The Warden kill pays as a clear and the run continues; it ends on death. A two-affix elite every 90s, +15% enemy HP per minute past the act (ENDLESS in sim.ts).
 - Daily quests: 3 per UTC day from a pool of 9 (no two on the same metric), resetting at 00:00 UTC. Each pays its Gold + 1 Ley Gem, claimed in the Merchant.
+
+## 2026-12-11 Armory, Altar and Merchant scroll
+Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical scrolling inside the body; the sub-tabs, top bar and dock stay fixed. Campfire still fits one screen. This replaces the strict no-scroll rule for those three stations. START text is plain gold with a crisp shadow (the gradient-clip text read as doubled).

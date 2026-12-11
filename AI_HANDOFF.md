@@ -383,3 +383,5 @@ Keep the code's 5 rarities (Uncommon exists; salvage 5/12/25/50/100), not the sp
 4. Per-act floors and props (`ActDefinition.floor`).
 5. `public/assets/aistudio/` and `public/assets/gear/` are unreferenced AI Studio leftovers; delete them if nothing new needs them.
 6. Set `DEV_MENU = false` before any release.
+
+- Known test issue (found 2026-12-11, already on 6e187f3): the "vfx: casts and projectile hits" test in tests/acts.test.ts fails because frostNova:cast never fires in 400 steps. It sits after the exit-code check, so npm test still exits 0. Fix the test order and the cast condition.

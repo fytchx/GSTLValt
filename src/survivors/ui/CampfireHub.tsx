@@ -440,7 +440,7 @@ export const CampfireHub: React.FC<HubProps> = ({
                   <div className="v2-cc-loadout-copy">
                     <b style={{ color: move.color }}>{move.name}</b>
                     <br />
-                    {spec ? spec.name : nextUnlock ? `🔒 ${nextUnlock}` : 'No spec'}
+                    <span className="v2-cc-next">{spec ? spec.name : nextUnlock && !nextUnlock.endsWith(move.name) ? `Next · ${nextUnlock}` : 'No spec yet'}</span>
                   </div>
                   <V2Button tone="dark" onClick={() => setLockedIn(true)}>
                     Loadout
@@ -462,13 +462,16 @@ export const CampfireHub: React.FC<HubProps> = ({
         {tab === 'armory' && (
           <div className="v2-view sv-enter-anim" key="tab-armory">
             <V2Tabs value={armorySub} options={[['gear', 'Gear'], ['forge', 'Forge']]} onChange={setArmorySub} />
-            <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} onSelectClass={pickClass} actions={armory} />
+            <div className="v2-scroll">
+              <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} onSelectClass={pickClass} actions={armory} />
+            </div>
           </div>
         )}
 
         {tab === 'altar' && (
           <div className="v2-view sv-enter-anim" key="tab-altar">
             <V2Tabs value={altarSub} options={[['talents', 'Talents'], ['seals', 'Seals']]} onChange={setAltarSub} />
+            <div className="v2-scroll">
             {altarSub === 'talents' && (
               <TalentsV2
                 save={save}
@@ -483,12 +486,15 @@ export const CampfireHub: React.FC<HubProps> = ({
                 <AltarTab save={save} onOffer={onOfferAltar} />
               </V2Frame>
             )}
+            </div>
           </div>
         )}
 
         {tab === 'merchant' && (
           <div className="v2-view sv-enter-anim" key="tab-merchant">
-            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
+            <div className="v2-scroll">
+              <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
+            </div>
           </div>
         )}
       </main>
