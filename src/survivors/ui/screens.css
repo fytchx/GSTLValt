@@ -553,3 +553,201 @@
 .v2-runend-satchel { text-align: center; font-size: 12px; padding: 4px 8px; margin: 2px 0; }
 .v2-runend-satchel.claimed { color: #f2c14e; text-shadow: 0 0 6px rgba(242, 193, 78, 0.5); }
 .v2-runend-satchel.lost { color: #9a8a8a; text-decoration: line-through; }
+
+/* ---------- Pixel Title Screen (Chunk 2) ---------- */
+.px-title {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #07080b;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+.px-title-bg-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.px-title-bg {
+  position: absolute;
+  inset: -3%;
+  background-size: cover;
+  background-position: center 45%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  will-change: transform;
+  animation: pxTitleDrift 16s ease-in-out infinite alternate;
+}
+.px-title-still .px-title-bg {
+  animation: none;
+  inset: 0;
+}
+@keyframes pxTitleDrift {
+  0% { transform: scale(1.03) translate3d(0, 0, 0); }
+  100% { transform: scale(1.06) translate3d(0, -1.5%, 0); }
+}
+.px-title-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(95, 200, 255, 0.14) 0%, transparent 55%),
+    radial-gradient(circle at 50% 78%, rgba(255, 122, 26, 0.16) 0%, transparent 48%);
+}
+.px-title-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 6, 10, 0.55) 0%, rgba(5, 6, 10, 0.08) 28%, rgba(5, 6, 10, 0.15) 64%, rgba(5, 6, 10, 0.82) 100%);
+}
+.px-title-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.px-spark {
+  position: absolute;
+  bottom: 12%;
+  background: #5fc8ff;
+  box-shadow: 0 0 6px #5fc8ff;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: pxSparkRise 4s linear infinite;
+}
+.px-spark.ember {
+  background: #ff8c2b;
+  box-shadow: 0 0 6px #ff7a1a;
+}
+@keyframes pxSparkRise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  18% { opacity: 0.85; }
+  80% { opacity: 0.65; }
+  100% { transform: translate3d(10px, -48dvh, 0); opacity: 0; }
+}
+.px-title-dev {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  z-index: 12;
+}
+.px-title-content {
+  position: relative;
+  z-index: 4;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(440px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: clamp(16px, 4dvh, 36px) 0 clamp(14px, 3.5dvh, 28px);
+}
+.px-title-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.px-title-logo {
+  width: min(94%, 340px);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+}
+.px-title-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.px-play-btn {
+  width: min(82%, 272px);
+  aspect-ratio: 240 / 66;
+  border: 0;
+  padding: 0;
+  background: url('/assets/title-pixel/btn_play.png') center / contain no-repeat;
+  image-rendering: pixelated;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.85));
+}
+.px-play-btn:active {
+  transform: translateY(1px);
+  filter: brightness(1.18) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.9));
+}
+.px-play-label {
+  font: 700 clamp(18px, 5vw, 22px)/1 'Pixelify Sans', 'Cinzel', serif;
+  letter-spacing: 0.16em;
+  color: #f6dc96;
+  text-shadow: 0 2px 0 #1b1208, 0 0 8px rgba(255, 190, 90, 0.35);
+}
+.px-play-sub {
+  font: 700 10px/1 'Pixelify Sans', sans-serif;
+  letter-spacing: 0.04em;
+  color: #d6c59c;
+  text-shadow: 0 1px 0 #000;
+}
+.px-title-subrow {
+  display: flex;
+  gap: 10px;
+  width: min(82%, 272px);
+}
+.px-sub-btn {
+  flex: 1 1 0;
+  height: 36px;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 7px 10px;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 7px 10px stretch;
+  image-rendering: pixelated;
+  background: transparent;
+  color: #ece3cf;
+  font: 700 11px/1 'Pixelify Sans', 'Cinzel', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  cursor: pointer;
+}
+.px-sub-btn:active {
+  border-image-source: url('/assets/ui-pixel/btn_tab_on.png');
+  color: #f6dc96;
+}
+.px-sub-btn img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.px-rec-classes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.px-rec-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  font-size: 12px;
+  padding: 4px 6px;
+  background: rgba(10, 12, 16, 0.65);
+  border: 1px solid #2e3138;
+}
+.px-rec-cls {
+  font-weight: 700;
+}
