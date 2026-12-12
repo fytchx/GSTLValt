@@ -17,7 +17,7 @@ import {
   RARITY,
   SHOP,
   SLOT_NAMES,
-  TALENT_TREES,
+  SPEC_TALENT_TREES,
   type AffixId,
   type ClassId,
   type EnemyKind,
@@ -401,12 +401,15 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
                   onClick={() => {
                     update((s) => {
                       for (const id of classIds) {
-                        const picked: Record<string, number> = {};
-                        const tiers = new Set<number>();
-                        for (const n of TALENT_TREES[id]) {
-                          if (n.tier === 0 || !tiers.has(n.tier)) { picked[n.id] = n.maxRank; tiers.add(n.tier); }
+                        for (const sp of CLASSES[id].specs) {
+                          const nodes = SPEC_TALENT_TREES[sp.id] ?? [];
+                          const picks: Record<number, string> = {};
+                          for (const tier of [1, 2, 3] as const) {
+                            const first = nodes.find((n) => n.tier === tier);
+                            if (first) picks[tier] = first.id;
+                          }
+                          s.specTrees[sp.id] = { boughtTiers: [1, 2, 3], picks };
                         }
-                        s.talents[id] = picked;
                       }
                     });
                     setToast('Maxed all talents for every Legend');
@@ -546,21 +549,24 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
 
           {tab === 'Talents' &&
             classIds.map((id) => {
-              const spent = Object.values(save.talents[id] ?? {}).reduce((a, b) => a + b, 0);
+              const bought = CLASSES[id].specs.reduce((sum, sp) => sum + (save.specTrees[sp.id]?.boughtTiers.length ?? 0), 0);
               return (
-                <Section key={id} title={`${CLASSES[id].name}: ${spent} ranks`}>
+                <Section key={id} title={`${CLASSES[id].name}: ${bought} tiers`}>
                   <button
                     className="sv-btn"
                     onClick={() => {
                       update((s) => {
-                        const picked: Record<string, number> = {};
-                        const tiers = new Set<number>();
-                        for (const n of TALENT_TREES[id]) {
-                          if (n.tier === 0 || !tiers.has(n.tier)) { picked[n.id] = n.maxRank; tiers.add(n.tier); }
+                        for (const sp of CLASSES[id].specs) {
+                          const nodes = SPEC_TALENT_TREES[sp.id] ?? [];
+                          const picks: Record<number, string> = {};
+                          for (const tier of [1, 2, 3] as const) {
+                            const first = nodes.find((n) => n.tier === tier);
+                            if (first) picks[tier] = first.id;
+                          }
+                          s.specTrees[sp.id] = { boughtTiers: [1, 2, 3], picks };
                         }
-                        s.talents[id] = picked;
                       });
-                      setToast(`Maxed ${CLASSES[id].name} talents`);
+                      setToast(`Maxed ${CLASSES[id].name} spec trees`);
                     }}
                   >
                     Max all
@@ -568,8 +574,10 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
                   <button
                     className="sv-btn"
                     onClick={() => {
-                      update((s) => void (s.talents[id] = {}));
-                      setToast(`Reset ${CLASSES[id].name} talents`);
+                      update((s) => {
+                        for (const sp of CLASSES[id].specs) delete s.specTrees[sp.id];
+                      });
+                      setToast(`Reset ${CLASSES[id].name} spec trees`);
                     }}
                   >
                     Reset

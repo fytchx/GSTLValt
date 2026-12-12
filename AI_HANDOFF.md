@@ -1,30 +1,36 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: 2026-12-11 16:50 PST (Hark), handing off to Gemini.
+every batch. Last update: 2026-12-12 02:40 PST (Gemini).
 
-## >>> PICK UP HERE (2026-12-11, for Gemini) <<<
-Gemini now continues the code work as well as the art. Start every session like this:
-1. **Sync first.** `git fetch origin && git reset --hard origin/main` (or a fresh clone). Your older AI Studio copy has duplicate commits under different hashes (a13b67a, 7b263cb, 9d5a3b1, ed6eee9, e8c16d3, b787eb2). Their content is already on origin/main, so do not merge or rebase that history.
-2. Read `docs/GUARDRAILS.md`, `docs/DECISIONS.md`, `docs/AUDIT_2026-12-11.md` (the master to-do list and style anchor), then this file.
-3. Each chunk is one small commit, and `npx tsc --noEmit`, `npm test` and `npx vite build` must pass. Save-shape changes need `migrate()` plus a test. Hand the owner a git bundle of `origin/main..main` (he pulls it in Termux and pushes). Log owner decisions in DECISIONS.md and update this section.
+## >>> PICK UP HERE (2026-12-12, Active Tracker) <<<
+Start every session like this:
+1. Read `docs/GUARDRAILS.md`, `docs/DECISIONS.md`, and this section.
+2. Each batch is one small commit on `main`. Run `npx tsc --noEmit`, `npm test`, and `npx vite build`, then hand the owner an incremental git bundle (`<base>..main`) zipped in `artifacts/file_generation/ttl=63d/output/` (never use `/tmp` on Android Termux — always extract to `~`).
+3. **100% Data-Driven Rule:** Never hardcode classes, specs, slots, weights, tiers, or special cases in `sim.ts` or UI components.
 
-**Current task: new class animations, per `docs/CLASS_ANIM_SPEC.md`.**
-- Done (2026-12-11, Gemini):
-  1. **UI fixes (`public/assets/ui-pixel/`, `scripts/art/cut_ui_pixel.py`)**: Topbar 9-slice frame now hugs the single header row below `env(safe-area-inset-top)`; bottom dock is 4 separate pixel buttons with gaps and lit active state; Armory/Altar sub-tabs (`Gear`, `Forge`, `Talents`, `Seals`) are pixel tab buttons with 32x32 pixel icons.
-  2. **New pixel title screen (`public/assets/title-pixel/`, `scripts/art/cut_title_pixel.py`, `TitleScreen.tsx`)**: Layered 9:16 pixel dungeon background with subtle drift + ember/ley sparks, `DREADSPIRE: The Ley-Vaults` pixel logo, big Play button, Settings and Records modal, zero-scroll portrait fit with safe areas.
-  3. **Warrior redo (`art/masters/master_warrior.png`, `public/assets/heroes/warrior_{camp,full,bust}.webp`, `art/anim/warrior/`, `scripts/art/cut_anim.py`)**: New 2026-12-11 pixel master + campfire/full/bust + full 9-anim set (idle 4, walk 6, attack 6, cast 4, dash 4, charge 4, hit 2, death 6, slam 6), `ATLAS_REF.warrior = 64`, `hit` wired in `renderer.ts`, 4x contact sheet at `art/anim/warrior/contact_sheet.png`.
-- **Next (awaiting owner review of Warrior):** Mage redo (master + camp/full/bust + anim set), then Paladin redo.
+### Completed (Batches 1–5)
+- **Batch 1 (`ab76a1e`, `6b97e93`)**: Wired 50 `@dreadspire_ui` 128×128 icons, grounded Armory heroes, fixed Paladin Armory model (`paladin_camp.webp`).
+- **Batch 2 (`117c35c`)**: Core stats (`Armor`, `Armor DR`, `Thorns`, `Weapon Power`, `Crit Damage`, `Element Damage`, `Resist`, `Life on Kill`; retired `Defense %`), 9-slot gear (`helm`, `armor`, `gloves`, `ring1`, `relic`, `ring2`, `weapon`, `offhand`, `boots`), post-total global `statCaps`, Act armor `K`, Smart Class Drops, 6-stat slot affix pools, dual-wield `0.6x` offhand, `LootFilterConfig`, and clean `SAVE_VERSION = 5` reset.
+- **Batch 3 (`3a44336`)**: 3×3 Reliquary paperdoll with 2H offhand lock, Ring 1/2 comparison toggle, Bag Auto-Salvage filter, Scrap + Gold (`4×`) Forge overhaul (Salvage, Reroll Values, Reroll One Affix, Enhance `+1..+5`, Attune).
+- **Batch 4 (`79c50a4`) & 4b (`b478997`)**: Separated Class Spec Tree from Blood Altar (`AltarTab`), floated `ClassSelectorBar` emblems above Campfire Profile Card, added `Skill Tree` popup (`V2Popover` + `TalentsV2`), replaced old `UiSlot` textures on Manual Class Ability selector with `V2ItemSquare`.
+- **Batch 5 (current commit, per `Dreadspire class and spec content.docx`)**:
+  - Replaced placeholder trees in `src/survivors/data/talentTrees.ts` with the **authoritative 9 per-spec 3-tier trees** (72 talents total across Mage, Warrior, Paladin: 3 Tier-1, 3 Tier-2, 2 Capstone per spec).
+  - Updated `persistence.ts` (`save.specTrees`) for `3 / 6 / 10 Ley Gems` tier unlocks, **free swapping** inside bought tiers, spec-level gating (`Lv 0 / 5 / 15`), Spec Synergy dual-tree support, and 100% Ley Gem `Free Respec`.
+  - Rewrote `classes.ts` passives/bursts: Bloodrage (`+25% Haste + 25% Move Speed`), Arms (big hits +20% Heroic Strike, crit-Rend removed), Fury (every 4th melee casts Rend at 100%, +15% bleed dmg, +10% Attack Speed removed), Protection (`armorDr * 0.30` bonus dmg + Thunder Clap thorns), Sentinel (`shieldArmorPct: 0.25`, `thornsMult: 0.50`, Judgment CDR when hit).
+  - Wired generic `SpecHookSet` (`[Mod]`, `[Trig]`, `[New]`: `abilityMods`, `deathSave`, `absorbShield`, `chainedMulticast`, `killCooldownRefund`, `spreadStatusOnDeath`, `groundDebuff`, `standingStillBuff`, `nearbyStatusDr`, `resourceOnCrit`, `healOnBurstPct`, `healOnDashPct`) into `sim.ts`, `statCalc.ts`, `TalentsV2.tsx`, `CampfireHub.tsx`, `SurvivorsGame.tsx`, `DevMenu.tsx`, and tests (`survivors.test.ts`, `survivors_meta.test.ts`, `classParity.json`).
 
-Done today (on origin/main or in the owner's latest bundle): spec rework (SAVE_VERSION 4), VFX batch 1 + 2 (`vfx2.png`/`VFX_CLIPS2` override v1 clips by name), pixel fonts for numbers, audit doc.
-
-Queue after the animations, in order:
-- VFX batch 3: the 6 clips still on old v1 art (fire/flamethrower, holy/purify, projectiles/holy-lance-impact, arcane/rune-trap, telegraphs/ground-crack-warn, shadow/necro-summon-circle). Same pack_vfx2.py flow.
-- Pixel UI Kit + HUD pixel set (audit R9/R10), then wire them screen by screen.
-- Icon sets R3-R8, title screen, safe areas, level-up re-layout, Armory empty slots.
-- Altar Tree node for `altarSpecRank` (1-3), plus the Altar Tree UI (Acts plan step 4).
-- Open owner decisions: body/title font (pixel or keep), Ley Gem tree costs.
-- Known: faint floor seams.
+### What's Left (Next Batches in Order)
+1. **Deterministic Sim Lab & Difficulty Tuning (Next):**
+   - Build Sim Lab runner + CSV export + parameter sweeps targeting `Dreadspire class and spec content.docx` difficulty curve:
+     - First run (no gear, Class Lv 0): median death near `6:00` (`5:00–7:00`).
+     - Geared / new spec: skilled player reaches Warden at `10:00` and loses unless dodging mechanics (no face-tanking).
+   - Tune Mage, Warrior, and Paladin spec trees & base numbers.
+   - Fix pre-existing test failure: `tests/acts.test.ts:344` (`fireball:hit` sprite cue) + verify Fireball/spell cast SFX.
+2. **Hunter Class Prototype (After Mage/Warrior/Paladin tuning):**
+   - Medium armor, 2H Bow + optional Quiver, `210` HP, `140` speed, Focus (max 5) -> Eagle's Eye, Disengage, `poison` damage tag + element affix, pets (check `docs/TARGETING_AGITATION_SPEC.md`), traps; specs: *Beastmaster*, *Marksman*, *Trapwright*.
+3. **Rogue Class (Planned Later):**
+   - Medium armor, 1H dagger + tome, dual-wield 2nd dagger unlocked at Spec 3, shares `poison` tag & tome offense pool.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like

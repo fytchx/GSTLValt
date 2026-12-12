@@ -10,14 +10,15 @@ import {
   MAX_PLUS,
   RARITIES,
   RARITY,
-  TALENT_TREES,
+  SPEC_TALENT_TREES,
+  SPEC_TREE_TIER_COSTS,
   type GearStat,
 } from '../src/survivors/data/index';
 import { dailyQuestsFor } from '../src/survivors/data/dailyQuests';
 import { canEquipItem, descentScore, enhance, enhanceCost, generateGear, isOffhandLocked, REROLL_VALUE_COST, rerollAffix, rerollAffixCost, rerollEnchant, rerollValue, statRange, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
 import { classLevelForXp, classXpProgress, xpForNextClassLevel } from '../src/survivors/data/altar';
-import { canEquip, canRankUp, claimDaily, recordDailyProgress, syncDaily, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, activeSpecIds, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
-import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
+import { canEquip, canSelectSpecTalent, selectSpecTalent, refundSpecTree, activeSpecTalentNodes, claimDaily, recordDailyProgress, syncDaily, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, activeSpecIds, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
+import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, specHookStatBonus, specTalentBonus } from '../src/survivors/engine/statCalc';
 import { SurvivorsSim, STEP } from '../src/survivors/engine/sim';
 import { SPEC_SYNERGIES, specSynergyFor } from '../src/survivors/data/specSynergies';
 
@@ -126,21 +127,27 @@ runTest('statCalc aggregates class base + gear (with + & dual-wield) + Skill Tre
   const gb = gearBonus([g1, g1Off, g2, null]);
   assert.ok(Math.abs((gb.haste ?? 0) - (0.05 * 1.2 + 0.03)) < 1e-9);
   assert.equal(gb.weaponPower, 10 * 1.2 + 10 * 0.6, 'dual wield 1.0x + 0.6x');
-  const tb = talentBonus('warrior', { vault_tempo: 2, prot_plate: 9 /* clamped to 3 */, bloodletting: 1 });
-  assert.ok(Math.abs((tb.haste ?? 0) - 0.08) < 1e-9);
-  assert.ok(Math.abs((tb.armorPct ?? 0) - 0.18) < 1e-9);
-  assert.equal(tb.maxHp, 120);
-  assert.ok(Math.abs((tb.physicalDamage ?? 0) - 0.06) < 1e-9);
+  const slowBurn = SPEC_TALENT_TREES.spec_pyromancy.find((n) => n.id === 'slow_burn')!;
+  const ashenVigor = SPEC_TALENT_TREES.spec_pyromancy.find((n) => n.id === 'ashen_vigor')!;
+  const tb = specTalentBonus([slowBurn, ashenVigor]);
+  assert.ok(Math.abs((tb.burnDuration ?? 0) - 0.6) < 1e-9);
+  assert.ok(Math.abs((tb.killHeal ?? 0) - 0.006) < 1e-9);
   const rs = computeRunStats(CLASSES.warrior, gb, tb);
-  assert.equal(rs.maxHp, 240 + 12 + 120);
-  assert.ok(Math.abs(rs.haste - (0.06 + 0.03 + 0.08)) < 1e-9);
-  assert.equal(rs.armor, Math.round(50 * 1.23));
+  assert.equal(rs.maxHp, 240 + 12);
+  assert.ok(Math.abs(rs.haste - (0.06 + 0.03)) < 1e-9);
+  assert.equal(rs.armor, Math.round(50 * 1.05));
   assert.ok(Math.abs(rs.armorDr - rs.armor / (rs.armor + 100)) < 1e-9);
-  assert.ok(Math.abs(rs.crit - (0.08 + 0.024 + 0.03)) < 1e-9);
-  assert.ok(Math.abs(rs.tagDamage.physical - 0.06) < 1e-9);
-  const sim = new SurvivorsSim({ classId: 'warrior', bonuses: [gb, tb], rerollTokens: 2 });
-  assert.equal(sim.maxHp, 372);
+  assert.ok(Math.abs(rs.crit - (0.08 + 0.024)) < 1e-9);
+  assert.ok(Math.abs(rs.burnDurMul - 1.6) < 1e-9);
+  const sim = new SurvivorsSim({ classId: 'warrior', bonuses: [gb], specTalents: [slowBurn, ashenVigor], rerollTokens: 2 });
+  assert.equal(sim.maxHp, 252);
   assert.equal(sim.rerolls, 2);
+  // Sentinel shield armor +25% and thorns +50% from all sources
+  const shield = { id: 'sh', slot: 'offhand' as const, offhandType: 'shield' as const, rarity: 'rare' as const, name: 'Tower', plus: 0, requiredLevel: 1, baseArmor: 100, stats: [{ stat: 'thorns' as GearStat, value: 0.2 }] };
+  const sentinelHooks = specHookStatBonus(CLASSES.paladin.specs.find((sp) => sp.id === 'spec_sentinel')!.passiveHooks);
+  const prs = computeRunStats(CLASSES.paladin, gearBonus([shield]), sentinelHooks);
+  assert.equal(prs.armor, 125, 'Sentinel shield armor +25%');
+  assert.ok(Math.abs(prs.thorns - 0.3) < 1e-9, 'Sentinel thorns +50% (0.2 -> 0.3)');
 });
 
 runTest('Haste really shortens cooldowns in the sim', () => {
@@ -157,36 +164,37 @@ runTest('Haste really shortens cooldowns in the sim', () => {
   assert.ok(count(0.5) > count(0) * 1.3);
 });
 
-runTest('overhaul spec tree: Vault Core + 3-tier mutually exclusive Lv 1/10/20 cadence + free respec', () => {
+runTest('per-spec 3-tier trees: 8 options (3/3/2), 3/6/10 Ley Gems, free tier swap & respec', () => {
   const s = newSave();
   for (const cls of ['warrior', 'mage', 'paladin'] as const) {
-    assert.equal(TALENT_TREES[cls].length, 11);
-    assert.deepEqual(TALENT_TREES[cls].slice(0, 2).map((n) => n.id), ['starter_slots', 'vault_tempo']);
-    assert.equal(TALENT_TREES[cls].filter((n) => n.tier === 1).length, 3);
-    assert.equal(TALENT_TREES[cls].filter((n) => n.tier === 2).length, 3);
-    assert.equal(TALENT_TREES[cls].filter((n) => n.tier === 3).length, 3);
+    for (const sp of CLASSES[cls].specs) {
+      const nodes = SPEC_TALENT_TREES[sp.id];
+      assert.equal(nodes.length, 8, `${sp.id} has 8 options`);
+      assert.equal(nodes.filter((n) => n.tier === 1).length, 3);
+      assert.equal(nodes.filter((n) => n.tier === 2).length, 3);
+      assert.equal(nodes.filter((n) => n.tier === 3).length, 2);
+    }
   }
-  const slotNode = TALENT_TREES.warrior[0];
-  const t1a = TALENT_TREES.warrior.find((n) => n.tier === 1 && n.id === 'arms_edge')!;
-  const t1b = TALENT_TREES.warrior.find((n) => n.tier === 1 && n.id === 'prot_plate')!;
-  const t2a = TALENT_TREES.warrior.find((n) => n.tier === 2)!;
-  assert.equal(canRankUp(s, 'warrior', slotNode), false);
-  s.gold = 2000;
+  assert.deepEqual(SPEC_TREE_TIER_COSTS, { 1: 3, 2: 6, 3: 10 });
+  const t1a = SPEC_TALENT_TREES.spec_arms[0];
+  const t1b = SPEC_TALENT_TREES.spec_arms[1];
+  const furyT1 = SPEC_TALENT_TREES.spec_fury[0];
+  // Not enough Ley Gems
+  assert.equal(canSelectSpecTalent(s, 'warrior', t1a).ok, false);
   s.leyGems = 20;
-  // Tier 0 open at Lv 0; Tier 1 requires Lv 1
-  assert.ok(rankUpTalent(s, 'warrior', slotNode));
-  assert.equal(s.gold, 1850);
-  assert.equal(s.leyGems, 18);
-  assert.equal(rankUpTalent(s, 'warrior', t1a), false, 'Tier 1 locked at Lv 0');
-  s.classXp.warrior = 100; // Lv 1+
-  assert.ok(rankUpTalent(s, 'warrior', t1a), 'Tier 1 open at Lv 1');
-  assert.equal(rankUpTalent(s, 'warrior', t1b), false, 'Mutually exclusive in Tier 1');
-  assert.equal(rankUpTalent(s, 'warrior', t2a), false, 'Tier 2 locked before Lv 10');
-  // Free Campfire respec unlocks Tier 1 alternative and refunds 100%
-  refundTalents(s, 'warrior');
-  assert.equal(s.gold, 2000);
+  // Spec 1 (Arms) open at Lv 0, Spec 2 (Fury) locked until Lv 5
+  assert.ok(selectSpecTalent(s, 'warrior', t1a));
+  assert.equal(s.leyGems, 17);
+  assert.equal(selectSpecTalent(s, 'warrior', furyT1), false, 'Fury tree locked while Fury spec is locked');
+  // Swapping inside a bought tier is free
+  assert.equal(canSelectSpecTalent(s, 'warrior', t1b).freeSwap, true);
+  assert.ok(selectSpecTalent(s, 'warrior', t1b));
+  assert.equal(s.leyGems, 17);
+  assert.deepEqual(activeSpecTalentNodes(s, ['spec_arms']).map((n) => n.id), [t1b.id]);
+  // Free Respec refunds 100% of Ley Gems
+  refundSpecTree(s, 'spec_arms');
   assert.equal(s.leyGems, 20);
-  assert.ok(rankUpTalent(s, 'warrior', t1b), 'Can switch exclusive branch after free respec');
+  assert.equal(activeSpecTalentNodes(s, ['spec_arms']).length, 0);
   assert.equal(migrate({ version: 2, talents: { warrior: { might: 3, keystone: 1 } } }).leyGems, 0, 'pre-v5 resets');
 });
 
@@ -273,7 +281,7 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   const store = new MemStore();
   const s = newSave();
   s.gold = 321;
-  s.talents.mage.ley_echo = 2;
+  s.specTrees.spec_pyromancy = { boughtTiers: [1], picks: { 1: 'twin_embers' } };
   const it = generateGear('g1', seeded(9), { slot: 'ring1', rarity: 'epic' });
   s.inventory.push(it);
   s.equipped.mage.ring1 = 'g1';
@@ -281,7 +289,7 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   writeSave(s, store);
   const back = loadSave(store);
   assert.equal(back.gold, 321);
-  assert.equal(back.talents.mage.ley_echo, 2);
+  assert.equal(back.specTrees.spec_pyromancy?.picks?.[1], 'twin_embers');
   assert.equal(equippedItems(back, 'mage')[GEAR_SLOTS.indexOf('ring1')]?.id, 'g1');
   assert.equal(back.equipped.warrior.weapon, null);
   store.setItem(SAVE_KEY, '{not json');
@@ -526,10 +534,10 @@ runTest('v4 Spec Synergy: two specs give both starters, both passives, and the p
   assert.deepEqual(one.starters, ['cleave'], 'the spec sets the starter');
   assert.equal(one.specSynergy, null);
 
-  const two = new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication', 'spec_sentinel'], seed: 2 });
+  const two = new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication', 'spec_sentinel'], bonuses: [{ thorns: 0.1 }], seed: 2 });
   assert.deepEqual(two.starters, ['zealotStrike', 'judgment']);
   assert.equal(two.specSynergy?.id, 'syn_bastion');
-  assert.ok(two.base.thorns > new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication'], seed: 2 }).base.thorns, 'Sentinel passive applies');
+  assert.ok(two.base.thorns > new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication'], bonuses: [{ thorns: 0.1 }], seed: 2 }).base.thorns, 'Sentinel passive applies');
 
   // Hammer of the Bastion: Judgment casts stack Defense
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -48,7 +48,12 @@ import {
   type ClassDef,
   type ClassId,
   type ClassResourceConfig,
+  type AbilityMod,
+  type NthCastTrigger,
+  type ResourceBurstMod,
   type SpecDefinition,
+  type SpecHookSet,
+  type SpecTalentNode,
   type DamageTag,
   type EnemyKind,
   type FloorMutatorDef,
@@ -61,7 +66,7 @@ import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { CRATE_DISCOVERY, DISCOVERY, LANDMARK_TIER, type DiscoveryTier } from '../data/discovery';
 import { ringAt, setPiecesInRect, solidsInRect, type PlacedSetPiece, type Solid } from './worldLayout';
 import { KAEL_ELITE, SECRETS, SECRET_TUNING, type SecretId } from '../data/secrets';
-import { computeRunStatsForAct, type RunStats, type StatBonus } from './statCalc';
+import { computeRunStatsForAct, specHookStatBonus, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
 import { LEY_GEM_SOURCES } from '../data/currencies';
 import type { SoulEchoSnapshot } from './persistence';
@@ -92,6 +97,8 @@ export interface Enemy {
   bleedStacks: number;
   bleedDps: number; // per stack
   bleed: number;
+  brandTime: number;
+  brandBonus: number;
   dotTick: number;
   flash: number;
   attackCd: number; // Warden / Molten
@@ -195,7 +202,7 @@ function newEnemy(): Enemy {
   return {
     id: 0, kind: 'thrall', boss: false, x: 0.5, y: 0.5, kx: 0.5, ky: 0.5, hp: 0.5, maxHp: 0.5, radius: 0.5, speed: 0.5,
     contactCd: 0.5, shotCd: 0.5, chill: 0.5, freeze: 0.5, stun: 0.5, armorBreak: 0.5, burnDps: 0.5, burn: 0.5,
-    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
+    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, brandTime: 0, brandBonus: 0, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
     kitCd: 0.5, kitTele: 0.5, kitMode: 0, kitX: 0.5, kitY: 0.5,
     aiCd: 0.5, aiTele: 0.5, aiTime: 0.5, aiX: 0.5, aiY: 0.5,
     elite: false, isEcho: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
@@ -356,6 +363,7 @@ export interface SimOptions {
   specId?: string;
   /** SAVE_VERSION 4: 1 spec, or 2 with Spec Synergy. Each spec's starter spell is a starter. */
   specIds?: string[];
+  specTalents?: SpecTalentNode[];
   dashId?: string;
   /** Optional snapshot from the player's previous run for Soul-Echo encounters. */
   lastEcho?: SoulEchoSnapshot;
@@ -570,6 +578,21 @@ export class SurvivorsSim {
   /** Timeline events that already fired (tests, debugging). */
   firedEvents: ActEvent[] = [];
   private randomHandlers: Partial<Record<RandomEventKind, RandomEventHandler>> = {};
+  readonly specTalents: SpecTalentNode[] = [];
+  readonly specHooks: SpecHookSet[] = [];
+  private abilityModMap: Record<string, AbilityMod> = {};
+  private absorbShield = 0;
+  private absorbShieldCastCd = 0;
+  private deathSaveUsed = false;
+  private deathSaveDamageBonus = 0;
+  private deathSaveDamageTime = 0;
+  private doubleThornsTime = 0;
+  private stillTime = 0;
+  private burstFreezeTarget: { abilityId: string; sec: number } | null = null;
+  private extraNthCounts: number[] = [];
+  private extraCritCds: number[] = [];
+  private extraHurtCds: number[] = [];
+  private echoQueue: { delay: number; ability: OwnedAbility; scale: number; stunSec?: number; armorBreakSec?: number }[] = [];
   stats: RunSummary = { kills: 0, damageDealt: 0, time: 0, level: 1 };
 
   private cells: Enemy[][] = Array.from({ length: GRID_W * GRID_H }, () => [] as Enemy[]);
@@ -588,13 +611,39 @@ export class SurvivorsSim {
     if (this.specs.length === 2 && this.specs[0].id === this.specs[1].id) this.specs.pop();
     this.spec = this.specs[0] ?? null;
     this.specSynergy = this.specs.length === 2 ? specSynergyFor(this.specs[0].id, this.specs[1].id) ?? null : null;
+    this.specTalents = opts.specTalents ?? [];
+    this.specHooks = [
+      ...this.specs.map((sp) => sp.passiveHooks),
+      ...this.specTalents.map((t) => t.hooks),
+    ];
+    for (const hk of this.specHooks) {
+      if (!hk.abilityMods) continue;
+      for (const [abId, mod] of Object.entries(hk.abilityMods)) {
+        const cur = this.abilityModMap[abId] ?? (this.abilityModMap[abId] = {});
+        if (mod.damageMul) cur.damageMul = (cur.damageMul ?? 0) + mod.damageMul;
+        if (mod.cooldownMul) cur.cooldownMul = (cur.cooldownMul ?? 0) + mod.cooldownMul;
+        if (mod.countAdd) cur.countAdd = (cur.countAdd ?? 0) + mod.countAdd;
+        if (mod.radiusMul) cur.radiusMul = (cur.radiusMul ?? 0) + mod.radiusMul;
+        if (mod.rangeMul) cur.rangeMul = (cur.rangeMul ?? 0) + mod.rangeMul;
+        if (mod.arcMul) cur.arcMul = (cur.arcMul ?? 0) + mod.arcMul;
+        if (mod.durationMul) cur.durationMul = (cur.durationMul ?? 0) + mod.durationMul;
+        if (mod.zapRadiusMul) cur.zapRadiusMul = (cur.zapRadiusMul ?? 0) + mod.zapRadiusMul;
+        if (mod.pierceAdd) cur.pierceAdd = (cur.pierceAdd ?? 0) + mod.pierceAdd;
+        if (mod.fullCircle) cur.fullCircle = true;
+        if (mod.applyBleed) cur.applyBleed = true;
+        if (mod.stunSec) cur.stunSec = Math.max(cur.stunSec ?? 0, mod.stunSec);
+        if (mod.echoDelay && mod.echoScale) { cur.echoDelay = mod.echoDelay; cur.echoScale = mod.echoScale; }
+        if (mod.repeatDelay && mod.repeatScale) { cur.repeatDelay = mod.repeatDelay; cur.repeatScale = mod.repeatScale; }
+        if (mod.reverseWave) cur.reverseWave = true;
+      }
+    }
     this.move = MOVEMENT[(opts.dashId as keyof typeof MOVEMENT) ?? this.spec?.dashId ?? this.cls.dash.id] ?? MOVEMENT[this.cls.dash.id];
     this.endless = !!opts.endless;
     this.base = computeRunStatsForAct(
       this.cls,
       ACTS[opts.actId ?? 'prison']?.index ?? 1,
       ...(opts.bonuses ?? []),
-      ...this.specs.map((sp) => sp.passiveHooks.statBonuses ?? {}),
+      ...this.specHooks.map((hk) => specHookStatBonus(hk)),
       this.specSynergy?.statBonuses ?? {},
     );
     this.mutator = opts.seed !== undefined
@@ -695,6 +744,19 @@ export class SurvivorsSim {
     if (d.id === 'arcaneOrb' && this.synergies.has('voidSingularity')) damage *= 1.25;
     if (d.id === 'chainFrost' && this.synergies.has('permafrostArc')) count += 2;
     if (d.id === 'spireBolt' && this.synergies.has('solarJudgment')) pierce += 3;
+    const mod = this.abilityModMap[d.id];
+    if (mod) {
+      if (mod.damageMul) damage *= Math.max(0.1, 1 + mod.damageMul);
+      if (mod.cooldownMul) cooldown *= Math.max(0.25, 1 + mod.cooldownMul);
+      if (mod.countAdd) count += mod.countAdd;
+      if (mod.radiusMul) radius *= Math.max(0.2, 1 + mod.radiusMul);
+      if (mod.zapRadiusMul && d.kind === 'orb') radius *= Math.max(0.2, 1 + mod.zapRadiusMul);
+      if (mod.rangeMul) range *= Math.max(0.2, 1 + mod.rangeMul);
+      if (mod.arcMul) arc *= Math.max(0.2, 1 + mod.arcMul);
+      if (mod.fullCircle) arc = Math.PI * 2;
+      if (mod.durationMul) duration *= Math.max(0.2, 1 + mod.durationMul);
+      if (mod.pierceAdd) pierce += mod.pierceAdd;
+    }
     a.damage = damage;
     a.cooldown = cooldown;
     a.range = range;
@@ -1117,7 +1179,7 @@ export class SurvivorsSim {
     e.maxHp = def.hp * scale * (def.boss ? 1 : this.mutator?.enemyHpMul ?? 1); e.hp = e.maxHp; e.radius = def.radius; e.speed = def.speed * (this.mutator?.enemySpeedMul ?? 1);
     e.contactCd = 0; e.shotCd = (def.shotCooldown ?? 0) * (0.5 + this.rand());
     e.chill = 0; e.freeze = 0; e.stun = 0; e.armorBreak = 0;
-    e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.dotTick = 0.5;
+    e.burnDps = 0; e.burn = 0; e.bleedStacks = 0; e.bleedDps = 0; e.bleed = 0; e.brandTime = 0; e.brandBonus = 0; e.dotTick = 0.5;
     e.flash = 0; e.attackCd = 3; e.telegraph = 0; e.tx = 0; e.ty = 0;
     e.kitCd = 2.2; e.kitTele = 0; e.kitMode = 0; e.kitX = 0; e.kitY = 0;
     e.aiCd = kind === 'stalker' ? 1.2 + this.rng.spawnRng() * 0.8 : 0;
@@ -1243,11 +1305,19 @@ export class SurvivorsSim {
     const vowLv = this.passives.ironVow ?? 0;
     if (vowLv > 0 && this.hp < this.maxHp * 0.6) amount *= 1 + 0.15 * vowLv;
     if (e.armorBreak > 0) amount *= 1.25;
-    for (const sp of this.specs) {
-      const ph = sp.passiveHooks;
-      if (ph.armorToDamageRatio) amount *= 1 + (this.base.armor / 100) * ph.armorToDamageRatio;
-      if (ph.execute && e.hp < e.maxHp * ph.execute.belowPct) amount *= 1 + ph.execute.bonus;
-      if (ph.statusDamage && e[ph.statusDamage.status] > 0) amount *= 1 + ph.statusDamage.bonus;
+    if (e.brandTime > 0 && e.brandBonus > 0) amount *= 1 + e.brandBonus;
+    if (this.deathSaveDamageTime > 0 && this.deathSaveDamageBonus > 0) amount *= 1 + this.deathSaveDamageBonus;
+    let execBelowOverride = 0;
+    for (const hk of this.specHooks) {
+      if (hk.executeOverride?.belowPct) execBelowOverride = Math.max(execBelowOverride, hk.executeOverride.belowPct);
+    }
+    for (const hk of this.specHooks) {
+      if (hk.armorToDamageRatio) amount *= 1 + this.base.armorDr * hk.armorToDamageRatio;
+      if (hk.execute) {
+        const thr = execBelowOverride > 0 ? execBelowOverride : hk.execute.belowPct;
+        if (e.hp < e.maxHp * thr) amount *= 1 + hk.execute.bonus;
+      }
+      if (hk.statusDamage && this.hasStatus(e, hk.statusDamage.status)) amount *= 1 + hk.statusDamage.bonus;
     }
     amount *= 1 + this.burstStat('damage');
     if (this.frenzyTime > 0) amount *= 1.3;
@@ -1269,12 +1339,29 @@ export class SurvivorsSim {
       this.critProcCd = 0.7;
       this.castProxy('judgment', 0.55);
     }
-    if (crit && !this.inProc && this.critProcCd <= 0) {
-      for (const sp of this.specs) {
-        const ph = sp.passiveHooks;
-        if (!ph.onCritAbilityId || this.critProcCd > 0) continue;
-        this.critProcCd = ph.onCritIcd ?? 0.5;
-        this.castProxy(ph.onCritAbilityId, ph.onCritScale ?? 1);
+    if (crit && !this.inProc) {
+      let critScaleOverride: number | undefined;
+      for (const hk of this.specHooks) {
+        if (hk.onCritOverride?.scale !== undefined) critScaleOverride = hk.onCritOverride.scale;
+        if (hk.resourceOnCrit) this.addResourceDirect(hk.resourceOnCrit);
+      }
+      if (this.critProcCd <= 0) {
+        for (const hk of this.specHooks) {
+          if (!hk.onCritAbilityId || this.critProcCd > 0) continue;
+          this.critProcCd = hk.onCritIcd ?? 0.5;
+          this.castProxy(hk.onCritAbilityId, critScaleOverride ?? hk.onCritScale ?? 1);
+        }
+      }
+      let ci = 0;
+      for (const hk of this.specHooks) {
+        if (!hk.extraOnCrits) continue;
+        for (const oc of hk.extraOnCrits) {
+          const idx = ci++;
+          if ((this.extraCritCds[idx] ?? 0) <= 0) {
+            this.extraCritCds[idx] = oc.icd;
+            this.castProxy(oc.abilityId, oc.scale);
+          }
+        }
       }
     }
     if (this.specSynergy && !this.inSynergy && e.alive) {
@@ -1295,7 +1382,9 @@ export class SurvivorsSim {
   }
 
   private chillEnemy(e: Enemy, sec: number): void {
-    e.chill = Math.max(e.chill, this.potency(sec) * e.slowMul * this.base.chillMul);
+    let durMul = 1;
+    for (const hk of this.specHooks) if (hk.chillDurationMul) durMul += hk.chillDurationMul;
+    e.chill = Math.max(e.chill, this.potency(sec * durMul) * e.slowMul * this.base.chillMul);
   }
 
   private stunEnemy(e: Enemy, sec: number): void {
@@ -1317,9 +1406,15 @@ export class SurvivorsSim {
   }
 
   private bleedEnemy(e: Enemy, dps: number, sec: number): void {
-    e.bleedStacks = Math.min(5, e.bleedStacks + 1);
+    let maxStacks = 5;
+    let durMul = 1;
+    for (const hk of this.specHooks) {
+      if (hk.bleedMaxStacksAdd) maxStacks += hk.bleedMaxStacksAdd;
+      if (hk.bleedDurationMul) durMul += hk.bleedDurationMul;
+    }
+    e.bleedStacks = Math.min(maxStacks, e.bleedStacks + 1);
     e.bleedDps = dps;
-    e.bleed = this.potency(sec);
+    e.bleed = this.potency(sec * durMul);
   }
 
   private killEnemy(e: Enemy): void {
@@ -1332,8 +1427,31 @@ export class SurvivorsSim {
     this.stats.kills++;
     this.noteSecretKill(e);
     if (this.specSynergy && !this.inSynergy) this.synTrigger('kill', e);
-    const heal = this.specs.reduce((t, sp) => t + (sp.passiveHooks.onKillHealPct ?? 0), 0) + this.base.killHeal + (this.passives.vampiricTouch ?? 0) * 0.004;
+    let killHealOverride = 0;
+    for (const hk of this.specHooks) {
+      if (hk.onKillHealPctOverride) killHealOverride = Math.max(killHealOverride, hk.onKillHealPctOverride);
+    }
+    const specKillHeal = killHealOverride > 0
+      ? killHealOverride
+      : this.specHooks.reduce((t, hk) => t + (hk.onKillHealPct ?? 0), 0);
+    const heal = specKillHeal + this.base.killHeal + (this.passives.vampiricTouch ?? 0) * 0.004;
     if (heal && this.hp > 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * heal * this.base.healMul);
+    for (const hk of this.specHooks) {
+      const kcr = hk.killCooldownRefund;
+      if (kcr && e.maxHp > 0 && (e.hp + 1) <= e.maxHp * kcr.belowPct) {
+        const own = this.abilities.find((x) => x.def.id === kcr.abilityId);
+        if (own && own.cd > 0) own.cd *= Math.max(0, 1 - kcr.refundFraction);
+      }
+      const sp = hk.spreadStatusOnDeath;
+      if (sp && sp.status === 'bleed' && e.bleedStacks > 0 && !this.inCorpseBurst) {
+        for (const o of this.queryCopy(e.x, e.y, sp.radius)) {
+          if (o === e || !o.alive) continue;
+          o.bleedStacks = Math.min(8, Math.max(o.bleedStacks, e.bleedStacks));
+          o.bleedDps = Math.max(o.bleedDps, e.bleedDps);
+          o.bleed = Math.max(o.bleed, e.bleed);
+        }
+      }
+    }
     const rimeLv = this.passives.rimeGlass ?? 0;
     if (rimeLv > 0 && (e.chill > 0 || e.freeze > 0) && !e.boss && !this.inCorpseBurst) {
       this.inCorpseBurst = true;
@@ -1406,18 +1524,57 @@ export class SurvivorsSim {
       return;
     }
     if (this.enrageTime > 0) dmg *= 1.25;
-    if (this.base.thorns > 0 && attacker && attacker.alive && !this.inProc) {
+    const effectiveThorns = Math.min(2.0, this.base.thorns * (this.doubleThornsTime > 0 ? 2 : 1));
+    if (effectiveThorns > 0 && attacker && attacker.alive && !this.inProc) {
       this.inProc = true;
-      this.hurtEnemy(attacker, dmg * this.base.thorns, false, false, false);
+      this.hurtEnemy(attacker, dmg * effectiveThorns, false, false, false);
       this.inProc = false;
     }
     const vowDef = (this.passives.ironVow ?? 0) > 0 && this.hp < this.maxHp * 0.6 ? 0.04 * (this.passives.ironVow ?? 0) : 0;
-    this.hp -= dmg * (1 - Math.min(0.9, this.base.armorDr + (this.mutator?.defenseBonus ?? 0) + this.burstStat('armorPct') * 0.25 + vowDef));
+    let finalDmg = dmg * (1 - Math.min(0.9, this.base.armorDr + (this.mutator?.defenseBonus ?? 0) + this.burstStat('armorPct') * 0.25 + vowDef));
+    for (const hk of this.specHooks) {
+      const ns = hk.nearbyStatusDr;
+      if (ns) {
+        const near = this.queryCopy(this.px, this.py, ns.radius);
+        let cnt = 0;
+        for (const ne of near) if (this.hasStatus(ne, ns.status)) cnt++;
+        if (cnt >= ns.count) finalDmg *= 1 - ns.dr;
+      }
+      const ss = hk.standingStillBuff;
+      if (ss && this.stillTime >= ss.delay) finalDmg *= 1 - ss.dr;
+    }
+    if (this.absorbShield > 0) {
+      const absorbed = Math.min(this.absorbShield, finalDmg);
+      this.absorbShield -= absorbed;
+      finalDmg -= absorbed;
+    }
+    this.hp -= finalDmg;
     this.hurtFlash = 0.18;
     this.sfxQueue.push('hurt');
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
       this.ironCd = 3;
       this.blasts.push(this.px, this.py, -20); // negative = mini Thunder Clap
+    }
+    if (this.hp <= 0 && !this.deathSaveUsed) {
+      for (const hk of this.specHooks) {
+        const ds = hk.deathSave;
+        if (!ds) continue;
+        this.deathSaveUsed = true;
+        this.hp = Math.max(1, this.maxHp * ds.healPct);
+        this.invuln = Math.max(this.invuln, 1.0);
+        if (ds.burnSec) {
+          for (const en of this.enemies) {
+            if (en.alive) this.burnEnemy(en, Math.max(12, this.maxHp * 0.08), ds.burnSec);
+          }
+          this.pushFx('nova', this.px, this.py, 0, 0, 260, '#ff6a2e', 0.5);
+        }
+        if (ds.damageBonus && ds.damageDur) {
+          this.deathSaveDamageBonus = ds.damageBonus;
+          this.deathSaveDamageTime = ds.damageDur;
+          this.pushFx('shout', this.px, this.py, 0, 0, 120, '#ffd27a', 0.45);
+        }
+        break;
+      }
     }
     if (this.hp <= 0) {
       this.hp = 0;
@@ -1437,19 +1594,51 @@ export class SurvivorsSim {
           this.inProc = false;
         }
       }
-      for (const sp of this.specs) {
-        const oh = sp.passiveHooks.onHurt;
+      let hurtScaleOverride: number | undefined;
+      let hurtIcdOverride: number | undefined;
+      for (const hk of this.specHooks) {
+        if (hk.onHurtOverride?.scale !== undefined) hurtScaleOverride = hk.onHurtOverride.scale;
+        if (hk.onHurtOverride?.icd !== undefined) hurtIcdOverride = hk.onHurtOverride.icd;
+      }
+      let hi = 0;
+      for (const hk of this.specHooks) {
+        const oh = hk.onHurt;
         if (oh && this.hurtProcCd <= 0 && !this.inProc) {
-          this.hurtProcCd = oh.icd;
+          this.hurtProcCd = hurtIcdOverride ?? oh.icd;
           this.sfxQueue.push('clang');
           this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 52 });
-          this.castProxy(oh.abilityId, oh.scale);
+          this.castProxy(oh.abilityId, hurtScaleOverride ?? oh.scale);
         }
-        const cdr = sp.passiveHooks.onHurtCdr;
+        const cdr = hk.onHurtCdr;
         if (cdr && this.specHurtCd <= 0) {
           this.specHurtCd = cdr.icd;
-          const own = this.abilities.find((x) => x.def.id === cdr.abilityId);
-          if (own) own.cd = Math.max(0, own.cd - cdr.seconds);
+          if (cdr.abilityId === '_dash') this.dashCd = Math.max(0, this.dashCd - cdr.seconds);
+          else {
+            const own = this.abilities.find((x) => x.def.id === cdr.abilityId);
+            if (own) own.cd = Math.max(0, own.cd - cdr.seconds);
+          }
+        }
+        if (hk.extraOnHurts) {
+          for (const eoh of hk.extraOnHurts) {
+            const idx = hi++;
+            if ((this.extraHurtCds[idx] ?? 0) <= 0 && !this.inProc) {
+              this.extraHurtCds[idx] = eoh.icd;
+              this.castProxy(eoh.abilityId, eoh.scale);
+            }
+          }
+        }
+        if (hk.extraOnHurtCdrs) {
+          for (const ecdr of hk.extraOnHurtCdrs) {
+            const idx = hi++;
+            if ((this.extraHurtCds[idx] ?? 0) <= 0) {
+              this.extraHurtCds[idx] = ecdr.icd;
+              if (ecdr.abilityId === '_dash') this.dashCd = Math.max(0, this.dashCd - ecdr.seconds);
+              else {
+                const own = this.abilities.find((x) => x.def.id === ecdr.abilityId);
+                if (own) own.cd = Math.max(0, own.cd - ecdr.seconds);
+              }
+            }
+          }
         }
       }
       if (this.specSynergy) this.synTrigger('hurt');
@@ -1458,19 +1647,35 @@ export class SurvivorsSim {
 
   // ------------------------------------------------------------- class resource
 
+  /** Directly add resource points (e.g. Zeal Surge on crit). */
+  private addResourceDirect(amount: number): void {
+    const r = this.cls.resource;
+    if (!r || this.state !== 'playing' || amount <= 0) return;
+    this.resource = Math.min(r.max, this.resource + amount);
+    if (this.resource >= r.max) this.fireBurst(r);
+  }
+
   /** Feed the class resource. `src` is the primary cast for 'cast' events. */
   gainResource(on: 'cast' | 'hurt' | 'block', src?: AbilityDef): void {
     const r = this.cls.resource;
     if (!r || this.state !== 'playing') return;
+    let everyDelta = 0;
+    let onCastAmtOverride: number | undefined;
+    for (const hk of this.specHooks) {
+      if (hk.resourceGainMod?.everyDelta) everyDelta += hk.resourceGainMod.everyDelta;
+      if (hk.resourceGainMod?.onCastAmountOverride !== undefined) onCastAmtOverride = hk.resourceGainMod.onCastAmountOverride;
+    }
     r.gains.forEach((g, i) => {
       if (g.on !== on) return;
       if (g.tag && !(src && src.tags.includes(g.tag))) return;
       if (g.speedType && src?.speedType !== g.speedType) return;
-      if (g.every && g.every > 1) {
+      const every = g.every ? Math.max(1, g.every + everyDelta) : undefined;
+      if (every && every > 1) {
         this.resourceTicks[i] = (this.resourceTicks[i] ?? 0) + 1;
-        if (this.resourceTicks[i] % g.every !== 0) return;
+        if (this.resourceTicks[i] % every !== 0) return;
       }
-      this.resource = Math.min(r.max, this.resource + g.amount);
+      const amt = on === 'cast' && onCastAmtOverride !== undefined ? onCastAmtOverride : g.amount;
+      this.resource = Math.min(r.max, this.resource + amt);
     });
     if (this.resource >= r.max) this.fireBurst(r);
   }
@@ -1484,7 +1689,17 @@ export class SurvivorsSim {
     this.resource = 0;
     this.resourceCaps++;
     this.burstTime = r.burst.duration;
-    this.pendingNextCast = r.burst.nextCast ?? null;
+    this.pendingNextCast = r.burst.nextCast ? { ...r.burst.nextCast } : null;
+    for (const hk of this.specHooks) {
+      if (hk.healOnBurstPct && this.hp > 0) {
+        this.hp = Math.min(this.maxHp, this.hp + this.maxHp * hk.healOnBurstPct * this.base.healMul);
+      }
+      const sb = hk.absorbShieldOnBurst;
+      if (sb) {
+        this.absorbShield = Math.max(this.absorbShield, this.maxHp * sb.pctMaxHp);
+        if (sb.doubleThornsSec) this.doubleThornsTime = Math.max(this.doubleThornsTime, sb.doubleThornsSec);
+      }
+    }
     this.pushFx('synergy', this.px, this.py, 0, 0, 90, this.cls.resourceColor, 0.5);
     this.sfxQueue.push('power');
   }
@@ -1494,10 +1709,59 @@ export class SurvivorsSim {
     const n = this.pendingNextCast;
     if (!n) return;
     this.pendingNextCast = null;
-    for (let i = 0; i < (n.extraCasts ?? 0); i++) this.cast(a);
-    if (n.bonusAbilityId && ABILITIES[n.bonusAbilityId]) this.castProxy(n.bonusAbilityId, n.bonusScale ?? 1);
+    let extraCasts = n.extraCasts ?? 0;
+    let cooldownRefund = n.cooldownRefund;
+    let bonusCount = 1;
+    let collapse: ResourceBurstMod['collapseExtraCastsToSingle'];
+    let freezeTarget: ResourceBurstMod['abilityFreezeSec'];
+    let multiHit: ResourceBurstMod['abilityMultiHit'];
+    let bonusProj: ResourceBurstMod['bonusProjectiles'];
+    for (const hk of this.specHooks) {
+      const bm = hk.resourceBurstMod;
+      if (!bm) continue;
+      if (bm.extraCastsOverride !== undefined) extraCasts = bm.extraCastsOverride;
+      if (bm.cooldownRefundOverride !== undefined) cooldownRefund = bm.cooldownRefundOverride;
+      if (bm.bonusCount) bonusCount = bm.bonusCount;
+      if (bm.collapseExtraCastsToSingle) collapse = bm.collapseExtraCastsToSingle;
+      if (bm.abilityFreezeSec) freezeTarget = bm.abilityFreezeSec;
+      if (bm.abilityMultiHit) multiHit = bm.abilityMultiHit;
+      if (bm.bonusProjectiles) bonusProj = bm.bonusProjectiles;
+    }
+    if (freezeTarget && a.def.id === freezeTarget.abilityId) {
+      this.burstFreezeTarget = freezeTarget;
+    }
+    if (collapse && a.def.id === collapse.abilityId) {
+      const d0 = a.damage;
+      const r0 = a.radius;
+      a.damage = d0 * collapse.damageMul;
+      a.radius = r0 * collapse.radiusMul;
+      this.cast(a);
+      a.damage = d0;
+      a.radius = r0;
+    } else if (multiHit && a.def.id === multiHit.abilityId) {
+      const d0 = a.damage;
+      a.damage = d0 * (1 + multiHit.damageBonus);
+      for (let i = 0; i < multiHit.hits; i++) this.cast(a);
+      a.damage = d0;
+      for (const e of this.queryCopy(this.px, this.py, a.range + 40)) {
+        e.armorBreak = Math.max(e.armorBreak, multiHit.armorBreakSec);
+      }
+    } else {
+      for (let i = 0; i < extraCasts; i++) this.cast(a);
+    }
+    this.burstFreezeTarget = null;
+    if (n.bonusAbilityId && ABILITIES[n.bonusAbilityId]) {
+      for (let i = 0; i < bonusCount; i++) {
+        this.castProxy(n.bonusAbilityId, n.bonusScale ?? 1);
+      }
+    }
+    if (bonusProj && ABILITIES[bonusProj.abilityId]) {
+      for (let i = 0; i < bonusProj.count; i++) {
+        this.castProxy(bonusProj.abilityId, bonusProj.scale);
+      }
+    }
     if (n.resetCooldown) a.cd = 0;
-    else if (n.cooldownRefund) a.cd *= 1 - n.cooldownRefund;
+    else if (cooldownRefund) a.cd *= 1 - cooldownRefund;
   }
 
   /** Cast an ability the hero may not own, at Lv1 and `scale` damage/size. */
@@ -1518,17 +1782,26 @@ export class SurvivorsSim {
     if (this.specSynergy && !this.inSynergy) this.synTrigger('cast', undefined, id);
   }
 
-  /** Burn/bleed tick multiplier from specs and Spec Synergy. */
+  /** Burn/bleed tick multiplier from specs, spec trees, and Spec Synergy. */
   private get dotMul(): number {
-    let m = 1;
-    for (const sp of this.specs) m *= sp.passiveHooks.dotTickRateMult ?? 1;
+    let overrideMult = 0;
+    for (const hk of this.specHooks) {
+      if (hk.dotTickRateMultOverride) overrideMult = Math.max(overrideMult, hk.dotTickRateMultOverride);
+    }
+    let m = overrideMult > 0 ? overrideMult : 1;
+    if (overrideMult <= 0) {
+      for (const hk of this.specHooks) m *= hk.dotTickRateMult ?? 1;
+    }
+    if (this.burstTime > 0) {
+      for (const hk of this.specHooks) if (hk.resourceBurstMod?.burstDotTickMult) m *= hk.resourceBurstMod.burstDotTickMult;
+    }
     const ds = this.specSynergy?.dotDefenseScale;
     if (ds) m *= 1 + (this.base.armor / 100) * ds;
     return m;
   }
 
-  private hasStatus(e: Enemy, st: SynStatus): boolean {
-    return st === 'chill' ? e.chill > 0 || e.freeze > 0 : st === 'burn' ? e.burn > 0 : e.bleed > 0;
+  private hasStatus(e: Enemy, st: SynStatus | 'stun'): boolean {
+    return st === 'chill' ? e.chill > 0 || e.freeze > 0 : st === 'burn' ? e.burn > 0 : st === 'stun' ? e.stun > 0 : e.bleed > 0;
   }
 
   /** Spec Synergy: run every rule listening for `on` (data/specSynergies.ts). */
@@ -1631,9 +1904,16 @@ export class SurvivorsSim {
             const burnScale = this.synergies.has('hallowedPyre') ? 1.4 : 1;
             this.burnEnemy(e, a.damage * 0.45 * burnScale, a.duration || 3);
           } else {
-            if (frost && a.rankBonus) this.freezeEnemy(e, 0.8);
-            else this.chillEnemy(e, a.duration);
+            const mod = this.abilityModMap[d.id];
+            if (this.burstFreezeTarget && this.burstFreezeTarget.abilityId === d.id) {
+              this.freezeEnemy(e, this.burstFreezeTarget.sec);
+            } else if (frost && a.rankBonus) {
+              this.freezeEnemy(e, 0.8);
+            } else {
+              this.chillEnemy(e, a.duration);
+            }
             if (!frost && a.rankBonus) this.stunEnemy(e, 0.3);
+            if (mod?.stunSec) this.stunEnemy(e, mod.stunSec);
           }
           this.hurtEnemy(e, a.damage);
         }
@@ -1724,16 +2004,25 @@ export class SurvivorsSim {
         // Cleave: knockback; Seismic Shatter detonates slowed foes.
         const seismic = this.synergies.has('seismicShatter');
         const toShatter: Array<[number, number]> = [];
-        this.hitCone(a.range, ang, a.arc, a.damage, (e) => {
-          if (e.kbMul > 0) {
-            e.kx += Math.cos(ang) * 160 * e.kbMul;
-            e.ky += Math.sin(ang) * 160 * e.kbMul;
-          }
+        const cMod = this.abilityModMap[d.id];
+        const fireCone = (coneAng: number) => {
+          this.hitCone(a.range, coneAng, a.arc, a.damage, (e) => {
+            if (e.kbMul > 0) {
+              e.kx += Math.cos(coneAng) * 160 * e.kbMul;
+              e.ky += Math.sin(coneAng) * 160 * e.kbMul;
+            }
+            if (cMod?.applyBleed) this.bleedEnemy(e, Math.max(4, a.damage * 0.4), a.duration || 3);
           if (this.synergies.has('ironTempest') && (e.stun > 0 || Math.hypot(e.kx, e.ky) > 10)) {
             this.hurtEnemy(e, a.damage * 0.25, true, false, false);
           }
           if (seismic && e.chill > 0 && toShatter.length < 6) toShatter.push([e.x, e.y]);
         });
+        };
+        fireCone(ang);
+        if (cMod?.reverseWave) {
+          fireCone(ang + Math.PI);
+          this.pushFx('arc', this.px, this.py, ang + Math.PI, a.arc, a.range, d.color, 0.22);
+        }
         for (const [sx, sy] of toShatter) {
           const ring = this.queryCopy(sx, sy, 64);
           for (const e of ring) this.hurtEnemy(e, a.damage * 0.7, true);
@@ -1844,6 +2133,16 @@ export class SurvivorsSim {
       dy /= len;
     }
     const m = this.move;
+    let dashDurMul = 1;
+    for (const hk of this.specHooks) {
+      if (hk.dashMod?.durationMul) dashDurMul += hk.dashMod.durationMul;
+      if (hk.healOnDashPct && this.hp > 0) {
+        this.hp = Math.min(this.maxHp, this.hp + this.maxHp * hk.healOnDashPct * this.base.healMul);
+      }
+      if (hk.dashArriveAbility) {
+        this.castProxy(hk.dashArriveAbility.abilityId, hk.dashArriveAbility.scale ?? 1);
+      }
+    }
     this.dashCd = m.cooldown * this.base.dashCdMul;
     if (this.enhancers.has('dawnbreaker')) this.dawnBurst();
     this.sfxQueue.push('dash');
@@ -1887,7 +2186,7 @@ export class SurvivorsSim {
 
     if (m.id === 'sentinelBarrier') {
       this.barrier = 1;
-      this.barrierTime = m.duration;
+      this.barrierTime = m.duration * dashDurMul;
       this.rebuildGrid();
       const pulseDmg = (18 + this.base.armor * 0.35) * (1 + this.base.thorns);
       for (const e of this.queryCopy(this.px, this.py, 84)) {
@@ -1945,7 +2244,7 @@ export class SurvivorsSim {
     }
 
     if (m.id === 'protectionBulwark') {
-      this.shieldWallTime = m.duration;
+      this.shieldWallTime = m.duration * dashDurMul;
       this.sfxQueue.push('clang');
       this.rebuildGrid();
       const hits = this.queryCopy(this.px, this.py, m.width);
@@ -3054,6 +3353,24 @@ export class SurvivorsSim {
     }
     this.castFlash = Math.max(0, this.castFlash - dt);
     this.sprintTime = Math.max(0, this.sprintTime - dt);
+    this.absorbShieldCastCd = Math.max(0, this.absorbShieldCastCd - dt);
+    this.doubleThornsTime = Math.max(0, this.doubleThornsTime - dt);
+    this.deathSaveDamageTime = Math.max(0, this.deathSaveDamageTime - dt);
+    for (let i = 0; i < this.extraCritCds.length; i++) if (this.extraCritCds[i] > 0) this.extraCritCds[i] = Math.max(0, this.extraCritCds[i] - dt);
+    for (let i = 0; i < this.extraHurtCds.length; i++) if (this.extraHurtCds[i] > 0) this.extraHurtCds[i] = Math.max(0, this.extraHurtCds[i] - dt);
+    if (this.echoQueue.length) {
+      for (let i = this.echoQueue.length - 1; i >= 0; i--) {
+        const eq = this.echoQueue[i];
+        eq.delay -= dt;
+        if (eq.delay <= 0) {
+          this.echoQueue.splice(i, 1);
+          const d0 = eq.ability.damage;
+          eq.ability.damage = d0 * eq.scale;
+          this.cast(eq.ability);
+          eq.ability.damage = d0;
+        }
+      }
+    }
     if (this.barrierTime > 0) {
       this.barrierTime -= dt;
       if (this.barrierTime <= 0) this.barrier = 0;
@@ -3099,6 +3416,8 @@ export class SurvivorsSim {
     }
     this.pvx = dt > 0 ? (this.px - prevPx) / dt : 0;
     this.pvy = dt > 0 ? (this.py - prevPy) / dt : 0;
+    if (Math.abs(this.pvx) < 1 && Math.abs(this.pvy) < 1 && this.dashTime <= 0) this.stillTime += dt;
+    else this.stillTime = 0;
 
     this.stepSpawning(dt);
     this.rebuildGrid();
@@ -3125,9 +3444,20 @@ export class SurvivorsSim {
     const hasteMul = 1 + this.haste;
     const atkMul = 1 + this.attackSpeed;
     for (const a of this.abilities) {
-      a.cd -= dt * (a.def.speedType === 'attack' ? atkMul : hasteMul);
+      let abSpeedBonus = 0;
+      for (const hk of this.specHooks) {
+        const ss = hk.standingStillBuff;
+        if (ss && this.stillTime >= ss.delay && a.def.id === ss.abilityId) abSpeedBonus += ss.hasteBonus;
+      }
+      a.cd -= dt * ((a.def.speedType === 'attack' ? atkMul : hasteMul) + abSpeedBonus);
       if (a.cd <= 0) {
-        if (this.cast(a)) {
+        const mod = this.abilityModMap[a.def.id];
+        const primaryScale = mod?.echoDelay && mod.echoScale ? mod.echoScale : 1;
+        const dOrig = a.damage;
+        if (primaryScale !== 1) a.damage = dOrig * primaryScale;
+        const casted = this.cast(a);
+        if (primaryScale !== 1) a.damage = dOrig;
+        if (casted) {
           a.cd = a.cooldown;
           if (a.def.kind !== 'trail') {
             this.castFlash = 0.18;
@@ -3135,20 +3465,60 @@ export class SurvivorsSim {
           }
           const snd = CAST_SFX[a.def.kind];
           if (snd) this.sfxQueue.push(snd);
+          if (mod?.echoDelay && mod.echoScale) {
+            this.echoQueue.push({ delay: mod.echoDelay, ability: a, scale: mod.echoScale });
+          }
+          if (mod?.repeatDelay && mod.repeatScale) {
+            this.echoQueue.push({ delay: mod.repeatDelay, ability: a, scale: mod.repeatScale });
+          }
           this.applyNextCast(a);
           this.gainResource('cast', a.def);
           if (this.specSynergy) this.synTrigger('cast', undefined, a.def.id);
-          for (const sp of this.specs) {
-            const nth = sp.passiveHooks.everyNthCast;
-            if (nth && (!nth.tag || a.def.tags.includes(nth.tag)) && ++this.nthCastCount % nth.n === 0) {
+          let extraIdx = 0;
+          for (const hk of this.specHooks) {
+            const asc = hk.absorbShieldOnCast;
+            if (asc && a.def.id === asc.abilityId && this.absorbShieldCastCd <= 0) {
+              this.absorbShieldCastCd = asc.cooldown;
+              this.absorbShield = Math.max(this.absorbShield, this.maxHp * asc.pctMaxHp);
+            }
+            const runNth = (nth: NthCastTrigger, counterVal: number) => {
+              if (counterVal % nth.n !== 0) return;
               this.castProxy(nth.abilityId, nth.scale);
+              if (nth.armorBreakSec || nth.stunSec) {
+                for (const en of this.queryCopy(this.px, this.py, 150)) {
+                  if (nth.armorBreakSec) en.armorBreak = Math.max(en.armorBreak, nth.armorBreakSec);
+                  if (nth.stunSec) this.stunEnemy(en, nth.stunSec);
+                }
+              }
               if (this.specSynergy) this.synTrigger('nthCast');
+            };
+            const nth = hk.everyNthCast;
+            if (nth && (!nth.tag || a.def.tags.includes(nth.tag)) && (!nth.speedType || a.def.speedType === nth.speedType) && (!nth.abilityMatch || a.def.id === nth.abilityMatch)) {
+              runNth(nth, ++this.nthCastCount);
+            }
+            if (hk.extraEveryNthCasts) {
+              for (const enth of hk.extraEveryNthCasts) {
+                const idx = extraIdx++;
+                const matches = (!enth.tag || a.def.tags.includes(enth.tag))
+                  && (!enth.speedType || a.def.speedType === enth.speedType)
+                  && (!enth.abilityMatch || a.def.id === enth.abilityMatch);
+                if (matches) {
+                  this.extraNthCounts[idx] = (this.extraNthCounts[idx] ?? 0) + 1;
+                  runNth(enth, this.extraNthCounts[idx]);
+                }
+              }
             }
           }
-          // Multi-Cast: chance to fire a bonus cast immediately
+          // Multi-Cast: chance to fire a bonus cast immediately (with optional chained Multi-Cast)
           if (a.def.kind !== 'trail' && this.multicast > 0 && this.rand() < this.multicast) {
             this.cast(a);
             if (this.specSynergy) this.synTrigger('multicast');
+            let chainOpt: { factor: number; maxExtra: number } | undefined;
+            for (const hk of this.specHooks) if (hk.chainedMulticast) chainOpt = hk.chainedMulticast;
+            if (chainOpt && this.rand() < this.multicast * chainOpt.factor) {
+              this.cast(a);
+              if (this.specSynergy) this.synTrigger('multicast');
+            }
           }
           // Ley-Conduit: every 4th cast fires again at 70%
           if (this.enhancers.has('leyConduit') && a.def.kind !== 'trail' && ++this.castCount % 4 === 0) {
@@ -3193,6 +3563,7 @@ export class SurvivorsSim {
       e.contactCd = Math.max(0, e.contactCd - dt);
       if (e.chill > 0) e.chill -= dt;
       if (e.armorBreak > 0) e.armorBreak -= dt;
+      if (e.brandTime > 0) e.brandTime -= dt;
 
       // damage over time, ticked twice a second
       if (e.burn > 0 || e.bleed > 0) {
@@ -3746,6 +4117,15 @@ export class SurvivorsSim {
           const d = Math.sqrt(dx * dx + dy * dy) || 1;
           e.x += (dx / d) * 28;
           e.y += (dy / d) * 28;
+        }
+        if (z.kind === 'hallowed') {
+          for (const hk of this.specHooks) {
+            const gd = hk.groundDebuff;
+            if (gd && gd.abilityId === 'hallowedGround') {
+              e.brandTime = Math.max(e.brandTime, gd.dur);
+              e.brandBonus = Math.max(e.brandBonus, gd.damageTakenBonus);
+            }
+          }
         }
         this.hurtEnemy(e, z.dps * 0.4, false, false, false);
       }

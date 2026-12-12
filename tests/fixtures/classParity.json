@@ -7,7 +7,7 @@
     "px": 768,
     "py": 768,
     "kills": 94,
-    "damageDealt": 5116,
+    "damageDealt": 4940,
     "abilities": [
       "heroicStrike:1",
       "cleave:1",
@@ -20,12 +20,12 @@
   "warrior/7": {
     "state": "playing",
     "time": 90,
-    "hp": 257.164,
+    "hp": 270,
     "maxHp": 270,
     "px": 768,
     "py": 768,
-    "kills": 94,
-    "damageDealt": 6120,
+    "kills": 93,
+    "damageDealt": 5939,
     "abilities": [
       "heroicStrike:1",
       "cleave:1",
@@ -33,17 +33,17 @@
       "thunderClap:1"
     ],
     "synergies": [],
-    "enemies": 7
+    "enemies": 8
   },
   "warrior/42": {
     "state": "playing",
     "time": 90,
-    "hp": 263.102,
+    "hp": 262.849,
     "maxHp": 265,
     "px": 768,
     "py": 768,
     "kills": 85,
-    "damageDealt": 5105,
+    "damageDealt": 5137,
     "abilities": [
       "heroicStrike:1",
       "cleave:1",

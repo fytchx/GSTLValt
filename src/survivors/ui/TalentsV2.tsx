@@ -1,117 +1,146 @@
-// Class Spec Tree (UI v2, 100% data-driven): derives tiers dynamically from
-// TALENT_TREES[classId] and SPEC_TREE_TIER_LEVELS, enforces mutual exclusivity
-// per tier (tier > 0), and supports Free Campfire Respec.
+// Per-Spec 3-Tier Skill Tree (UI v2, 100% data-driven):
+// - Derives specs from CLASSES[classId].specs and tiers from SPEC_TALENT_TREES[specId].
+// - Costs 3 / 6 / 10 Ley Gems per tier per spec; swapping inside a bought tier is free.
+// - Tiers follow the spec's own unlock (Class Lv 0 / 5 / 15 or Blood Altar).
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CLASSES,
-  SPEC_TREE_TIER_LEVELS,
-  TALENT_TREES,
-  exclusiveConflict,
-  nextRankCost,
+  SPEC_TALENT_TREES,
+  SPEC_TREE_TIER_COSTS,
+  SPEC_TREE_TIER_LABELS,
   type ClassId,
-  type TalentNode,
-  type TalentTier,
+  type SpecTalentNode,
+  type SpecTreeTier,
 } from '../data/index';
-import { canRankUp, classLevel, type SaveData } from '../engine/persistence';
+import {
+  activeSpecTierPick,
+  canSelectSpecTalent,
+  isSpecTierBought,
+  isSpecUnlocked,
+  type SaveData,
+} from '../engine/persistence';
 import { iconFor } from './icons';
-import { ClassSelectorBar } from './ClassSelectorBar';
 import { CURRENCY_ICONS } from './uiTheme';
 import { V2Button, V2Frame, V2ItemSquare } from './V2';
 
 export const TalentsV2: React.FC<{
   save: SaveData;
   classId: ClassId;
-  onRank: (node: TalentNode) => void;
-  onReset: () => void;
-  onSelectClass?: (classId: ClassId) => void;
+  activeSpecIds?: string[];
+  onSelect: (node: SpecTalentNode) => void;
+  onResetSpec: (specId: string) => void;
   embedded?: boolean;
-}> = ({ save, classId, onRank, onReset, onSelectClass, embedded = false }) => {
+}> = ({ save, classId, activeSpecIds = [], onSelect, onResetSpec }) => {
+  const cls = CLASSES[classId];
+  const specs = cls.specs;
+  const defaultSpecId = activeSpecIds[0] ?? specs[0]?.id ?? '';
+  const [selSpecId, setSelSpecId] = useState<string>(defaultSpecId);
   const [confirmReset, setConfirmReset] = useState(false);
-  const nodes = TALENT_TREES[classId] ?? [];
+
+  const nodes = SPEC_TALENT_TREES[selSpecId] ?? [];
   const [selNodeId, setSelNodeId] = useState<string | null>(nodes[0]?.id ?? null);
 
   useEffect(() => {
+    const nextSpec = activeSpecIds[0] ?? CLASSES[classId].specs[0]?.id ?? '';
+    setSelSpecId(nextSpec);
     setConfirmReset(false);
-    setSelNodeId((TALENT_TREES[classId] ?? [])[0]?.id ?? null);
-  }, [classId]);
+    setSelNodeId((SPEC_TALENT_TREES[nextSpec] ?? [])[0]?.id ?? null);
+  }, [classId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ranks = save.talents[classId] ?? {};
-  const lv = classLevel(save, classId);
-  const totalSpent = Object.values(ranks).reduce((a, b) => a + b, 0);
-  const nodeIcon = (n: TalentNode) => iconFor(`tal_${classId}_${n.id}`) ?? iconFor(n.icon);
+  useEffect(() => {
+    setConfirmReset(false);
+    setSelNodeId((SPEC_TALENT_TREES[selSpecId] ?? [])[0]?.id ?? null);
+  }, [selSpecId]);
 
   const tiers = useMemo(
-    () => Array.from(new Set(nodes.map((n) => n.tier))).sort((a, b) => a - b) as TalentTier[],
+    () => Array.from(new Set(nodes.map((n) => n.tier))).sort((a, b) => a - b) as SpecTreeTier[],
     [nodes],
   );
 
   const selNode = nodes.find((n) => n.id === selNodeId) ?? nodes[0] ?? null;
+  const specEntry = save.specTrees?.[selSpecId];
+  const spentGems = (specEntry?.boughtTiers ?? []).reduce(
+    (sum, t) => sum + (SPEC_TREE_TIER_COSTS[t as SpecTreeTier] ?? 0),
+    0,
+  );
+  const specUnlocked = isSpecUnlocked(save, classId, selSpecId);
+  const nodeIcon = (n: SpecTalentNode) => iconFor(`tal_${classId}_${n.id}`) ?? iconFor(n.icon);
 
-  const tierTitle = (tier: TalentTier) => {
-    const reqLv = SPEC_TREE_TIER_LEVELS[tier] ?? 0;
-    const tierNodes = nodes.filter((n) => n.tier === tier);
-    if (tier === 0) return 'Vault Core · All Classes';
-    const open = lv >= reqLv;
-    const pickLabel = tierNodes.length > 1 ? 'Pick 1' : 'Core';
-    return `Tier ${tier} · Lv ${reqLv} · ${pickLabel}${open ? '' : ` (Locked · Lv ${reqLv})`}`;
-  };
+  return (
+    <div className="v2-tree-embedded">
+      <div className="v2-tree-specs" style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+        {specs.map((sp) => {
+          const unlocked = isSpecUnlocked(save, classId, sp.id);
+          const isActive = activeSpecIds.includes(sp.id);
+          const isSel = selSpecId === sp.id;
+          return (
+            <button
+              key={sp.id}
+              type="button"
+              onClick={() => setSelSpecId(sp.id)}
+              className={`v2-tab${isSel ? ' on' : ''}`}
+              style={{
+                flex: 1,
+                padding: '6px 4px',
+                fontSize: 11,
+                opacity: unlocked ? 1 : 0.6,
+                border: isSel ? '1px solid #d4af37' : '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 6,
+                background: isSel ? 'rgba(212,175,55,0.16)' : 'rgba(12,14,22,0.7)',
+                color: isSel ? '#ffe28a' : '#cfd5e6',
+                cursor: 'pointer',
+              }}
+            >
+              <div>{sp.name}{!unlocked ? ' 🔒' : ''}</div>
+              {isActive && <div style={{ fontSize: 9, color: '#7dff9e', letterSpacing: 0.4 }}>ACTIVE</div>}
+            </button>
+          );
+        })}
+      </div>
 
-  const Cost: React.FC<{ n: TalentNode }> = ({ n }) => {
-    const c = nextRankCost(n, ranks[n.id] ?? 0);
-    if (!c) return <span className="v2-gold">Mastered</span>;
-    return (
-      <span className="v2-tcost" style={{ marginLeft: 0 }}>
-        <img src={CURRENCY_ICONS.gold.src} alt="" className="ui-px" /> {c.gold}
-        <img src={CURRENCY_ICONS.leyGems.src} alt="" className="ui-px" /> {c.leyGems}
-      </span>
-    );
-  };
-
-  const treeContent = (
-    <>
       <div className="v2-tlist v2-tree-tiers">
         {tiers.map((tier) => {
           const tierNodes = nodes.filter((n) => n.tier === tier);
           if (!tierNodes.length) return null;
-          const reqLv = SPEC_TREE_TIER_LEVELS[tier] ?? 0;
-          const levelMet = lv >= reqLv;
+          const bought = isSpecTierBought(save, selSpecId, tier);
+          const activePick = activeSpecTierPick(save, selSpecId, tier);
+          const cost = SPEC_TREE_TIER_COSTS[tier];
+          const label = SPEC_TREE_TIER_LABELS[tier];
           return (
             <React.Fragment key={tier}>
-              <div className="v2-tsec">{tierTitle(tier)}</div>
+              <div className="v2-tsec" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>{label} · Pick 1</span>
+                <span className={bought ? 'v2-gold' : 'v2-muted'} style={{ fontSize: 10 }}>
+                  {!specUnlocked ? 'Spec Locked' : bought ? 'Bought · Free Swap' : `${cost} Ley Gems`}
+                </span>
+              </div>
               <div
                 className="v2-tree-grid"
                 style={{ gridTemplateColumns: `repeat(${Math.min(3, tierNodes.length)}, minmax(0, 1fr))` }}
               >
                 {tierNodes.map((n) => {
-                  const r = ranks[n.id] ?? 0;
-                  const maxed = r >= n.maxRank;
-                  const conflict = exclusiveConflict(ranks, nodes, n);
-                  const locked = !levelMet || !!conflict;
+                  const picked = bought && activePick === n.id;
                   const selected = selNode?.id === n.id;
+                  const locked = !specUnlocked;
                   const icon = nodeIcon(n);
                   return (
                     <button
                       key={n.id}
                       type="button"
-                      className={`v2-tree-node${selected ? ' sel' : ''}${r > 0 ? ' active' : ''}${locked && r === 0 ? ' locked' : ''}`}
+                      className={`v2-tree-node${selected ? ' sel' : ''}${picked ? ' active' : ''}${locked ? ' locked' : ''}`}
                       onClick={() => setSelNodeId(n.id)}
                     >
                       <V2ItemSquare
-                        rarity={maxed ? 'legendary' : r > 0 ? 'rare' : null}
+                        rarity={picked ? 'legendary' : bought ? 'rare' : null}
                         selected={selected}
-                        check={maxed}
-                        badge={locked && r === 0 ? '🔒' : undefined}
+                        check={picked}
+                        badge={locked ? '🔒' : undefined}
                       >
                         {icon ? <img src={icon} alt="" /> : <span>{n.name[0]}</span>}
                       </V2ItemSquare>
                       <span className="v2-tree-node-name">{n.name}</span>
-                      {n.specLabel && <span className="v2-tspec">{n.specLabel}</span>}
-                      <span className="v2-pips">
-                        {Array.from({ length: n.maxRank }, (_, k) => (
-                          <i key={k} className={k < r ? 'on' : ''} />
-                        ))}
-                      </span>
+                      <span className="v2-tspec">[{n.tag}]</span>
                     </button>
                   );
                 })}
@@ -122,38 +151,35 @@ export const TalentsV2: React.FC<{
       </div>
 
       {selNode && (() => {
-        const r = ranks[selNode.id] ?? 0;
-        const maxed = r >= selNode.maxRank;
-        const reqLv = SPEC_TREE_TIER_LEVELS[selNode.tier] ?? 0;
-        const levelMet = lv >= reqLv;
-        const conflict = exclusiveConflict(ranks, nodes, selNode);
-        const can = canRankUp(save, classId, selNode);
+        const bought = isSpecTierBought(save, selSpecId, selNode.tier);
+        const picked = bought && activeSpecTierPick(save, selSpecId, selNode.tier) === selNode.id;
+        const check = canSelectSpecTalent(save, classId, selNode);
         return (
           <V2Frame frame="frame_list_row" className="v2-tree-detail">
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="v2-trow-name">
                 {selNode.name}
                 <span className="v2-muted" style={{ fontSize: 10, marginLeft: 6 }}>
-                  {r}/{selNode.maxRank}
+                  [{selNode.tag}] · {SPEC_TREE_TIER_LABELS[selNode.tier]}
                 </span>
               </div>
               <div className="v2-trow-text">
-                {conflict
-                  ? `Locked (${conflict.name} chosen — Free Respec to switch)`
-                  : !levelMet
-                    ? `Unlocks at Class Lv ${reqLv} · ${selNode.text}`
-                    : selNode.text}
+                {check.lockedReason ? `${check.lockedReason} · ${selNode.text}` : selNode.text}
               </div>
             </div>
-            {maxed ? (
-              <span className="v2-gold" style={{ fontSize: 11, minWidth: 74, textAlign: 'center' }}>Mastered</span>
-            ) : conflict ? (
+            {picked ? (
+              <span className="v2-gold" style={{ fontSize: 11, minWidth: 74, textAlign: 'center' }}>Active</span>
+            ) : check.lockedReason ? (
               <span className="v2-muted" style={{ fontSize: 10, minWidth: 74, textAlign: 'center' }}>Locked</span>
-            ) : !levelMet ? (
-              <span className="v2-muted" style={{ fontSize: 10, minWidth: 74, textAlign: 'center' }}>Lv {reqLv}</span>
+            ) : check.freeSwap ? (
+              <V2Button tone="gold" onClick={() => onSelect(selNode)}>
+                Swap (Free)
+              </V2Button>
             ) : (
-              <V2Button tone={can ? 'gold' : 'dark'} disabled={!can} onClick={() => onRank(selNode)}>
-                <Cost n={selNode} />
+              <V2Button tone={check.ok ? 'gold' : 'dark'} disabled={!check.ok} onClick={() => onSelect(selNode)}>
+                <span className="v2-tcost" style={{ marginLeft: 0 }}>
+                  <img src={CURRENCY_ICONS.leyGems.src} alt="" className="ui-px" /> {check.cost}
+                </span>
               </V2Button>
             )}
           </V2Frame>
@@ -162,8 +188,8 @@ export const TalentsV2: React.FC<{
 
       <div className="v2-tfoot">
         {!confirmReset ? (
-          <V2Button tone="dark" size="wide" style={{ flex: 1 }} disabled={totalSpent === 0} onClick={() => setConfirmReset(true)}>
-            Free Respec ({totalSpent})
+          <V2Button tone="dark" size="wide" style={{ flex: 1 }} disabled={spentGems === 0} onClick={() => setConfirmReset(true)}>
+            Free Respec ({spentGems} Gems)
           </V2Button>
         ) : (
           <>
@@ -172,7 +198,7 @@ export const TalentsV2: React.FC<{
               size="wide"
               style={{ flex: 1 }}
               onClick={() => {
-                onReset();
+                onResetSpec(selSpecId);
                 setConfirmReset(false);
               }}
             >
@@ -184,36 +210,6 @@ export const TalentsV2: React.FC<{
           </>
         )}
       </div>
-    </>
-  );
-
-  if (embedded) {
-    return <div className="v2-tree-embedded">{treeContent}</div>;
-  }
-
-  return (
-    <div className="v2-altar">
-      <V2Frame frame="frame_window_thin" className="mn-selector-panel">
-        <ClassSelectorBar
-          save={save}
-          selectedClassId={classId}
-          onSelectClass={(id) => {
-            setConfirmReset(false);
-            onSelectClass?.(id);
-          }}
-          compact
-        />
-        <div className="mn-selector-meta">
-          <b style={{ color: CLASSES[classId].color }}>{CLASSES[classId].name}</b>
-          <span className="mn-selector-sub">Lv {lv} · {totalSpent} ranks · Free Respec</span>
-          <span className="v2-gold mn-selector-right">
-            <img src={CURRENCY_ICONS.leyGems.src} alt="" width={12} height={12} className="ui-px" /> {save.leyGems}
-          </span>
-        </div>
-      </V2Frame>
-      <V2Frame frame="frame_window_thin" className="v2-window">
-        {treeContent}
-      </V2Frame>
     </div>
   );
 };

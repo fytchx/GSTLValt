@@ -4,11 +4,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
-import { CLASSES, GEAR_SLOTS, SHOP, TALENT_TREES, type ClassId, type GearSlot, type TalentNode } from '../data/index';
+import { CLASSES, GEAR_SLOTS, SHOP, type ClassId, type GearSlot, type SpecTalentNode } from '../data/index';
 import { attuneLegendary, enhance, generateGear, isOffhandLocked, rerollAffix, rerollAllValues, rollRarity, runRewards, salvageValue, type GearItem, type LootFilterConfig, type RunRewards } from '../engine/lootAndCraft';
-import { canEquip, claimSatchel, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, activeSpecIds, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
+import { canEquip, claimSatchel, claimDaily, recordDailyProgress, selectSpecTalent, refundSpecTree, activeSpecIds, activeSpecTalentNodes, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
-import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
+import { activeEnhancers, gearBonus } from '../engine/statCalc';
 import type { ArmoryActions } from './ArmoryOverlay';
 import { CampfireHub, type HubTab, type RunPick, type RunSetup } from './CampfireHub';
 import { DEV_MENU, HubDevMenu } from './DevMenu';
@@ -48,7 +48,8 @@ export function buildRunSetup(save: SaveData, rawPick: RunPick): RunSetup {
   const items = equippedItems(save, pick.classId).filter((i) => !i || canEquip(save, pick.classId, i));
   return {
     ...pick,
-    bonuses: [gearBonus(items), talentBonus(pick.classId, save.talents[pick.classId])],
+    bonuses: [gearBonus(items)],
+    specTalents: activeSpecTalentNodes(save, pick.specIds ?? []),
     enhancers: activeEnhancers(items, pick.classId),
     rerollTokens: save.rerollTokens,
     unlockedAbilities: [...save.unlockedAbilities[pick.classId], ...save.unlockedShared],
@@ -332,14 +333,14 @@ export const SurvivorsGame: React.FC = () => {
     },
   };
 
-  const rankUp = (classId: ClassId, node: TalentNode) =>
+  const rankUp = (classId: ClassId, node: SpecTalentNode) =>
     update((s) => {
-      rankUpTalent(s, classId, node);
+      selectSpecTalent(s, classId, node);
     });
 
-  const refund = (classId: ClassId) =>
+  const refund = (specId: string) =>
     update((s) => {
-      refundTalents(s, classId);
+      refundSpecTree(s, specId);
     });
 
   if (loadingRun) {

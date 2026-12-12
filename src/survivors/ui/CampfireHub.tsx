@@ -12,12 +12,12 @@ import {
   type ClassId,
   type GearSlot,
   type GearStat,
-  type TalentNode,
+  type SpecTalentNode,
 } from '../data/index';
 import { unlockLevelFor } from '../data/classes';
 import { classXpProgress } from '../data/altar';
 import type { GearItem } from '../engine/lootAndCraft';
-import { activeSpecIds, canEquip, equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
+import { activeSpecIds, activeSpecTalentNodes, canEquip, equippedItems, type SaveData, type SoulEchoSnapshot } from '../engine/persistence';
 import { specSynergyFor } from '../data/specSynergies';
 import {
   activeEnhancers,
@@ -26,7 +26,8 @@ import {
   enhancedValue,
   estimateItemPower,
   gearBonus,
-  talentBonus,
+  specHookStatBonus,
+  specTalentBonus,
   type StatBonus,
 } from '../engine/statCalc';
 import { AltarTab } from './AltarTab';
@@ -77,6 +78,7 @@ export interface RunSetup extends RunPick {
   enhancers: string[];
   rerollTokens: number;
   unlockedAbilities?: string[];
+  specTalents?: SpecTalentNode[];
   /** Equipped weapon's name: picks the weapon sprite drawn in the hero's hand. */
   weaponName?: string;
   /** Optional snapshot from the last run for Soul-Echo encounters. */
@@ -157,8 +159,8 @@ interface HubProps {
   onBackTitle: () => void;
   onStart: (s: RunPick) => void;
   armory: ArmoryActions;
-  onRankTalent: (classId: ClassId, node: TalentNode) => void;
-  onRefundTalents: (classId: ClassId) => void;
+  onRankTalent: (classId: ClassId, node: SpecTalentNode) => void;
+  onRefundTalents: (specId: string) => void;
   onOfferAltar: (sealId: string) => void;
   onBuyToken: () => void;
   onClaimDaily: (questId: string) => void;
@@ -253,9 +255,13 @@ export const CampfireHub: React.FC<HubProps> = ({
 
   const effective = useMemo(() => {
     const items = equippedItems(save, setup.classId).map((i) => (i && canEquip(save, setup.classId, i) ? i : null));
-    const specBonuses = activeSpecs.map((sid) => cls.specs.find((sp) => sp.id === sid)?.passiveHooks.statBonuses ?? {});
+    const specBonuses = activeSpecs.map((sid) => {
+      const sp = cls.specs.find((x) => x.id === sid);
+      return sp ? specHookStatBonus(sp.passiveHooks) : {};
+    });
+    const treeBonus = specTalentBonus(activeSpecTalentNodes(save, activeSpecs));
     const synBonus = activeSpecs.length === 2 ? specSynergyFor(activeSpecs[0], activeSpecs[1])?.statBonuses ?? {} : {};
-    const stats = computeRunStats(cls, gearBonus(items), talentBonus(setup.classId, save.talents[setup.classId]), ...specBonuses, synBonus);
+    const stats = computeRunStats(cls, gearBonus(items), treeBonus, ...specBonuses, synBonus);
     const enhancers = activeEnhancers(items, setup.classId);
     return { stats, enhancers, items };
   }, [save, setup.classId, activeSpecs.join(','), cls]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -703,8 +709,9 @@ export const CampfireHub: React.FC<HubProps> = ({
           embedded
           save={save}
           classId={setup.classId}
-          onRank={(n) => onRankTalent(setup.classId, n)}
-          onReset={() => onRefundTalents(setup.classId)}
+          activeSpecIds={activeSpecs}
+          onSelect={(n) => onRankTalent(setup.classId, n)}
+          onResetSpec={(specId) => onRefundTalents(specId)}
         />
       </V2Popover>
 

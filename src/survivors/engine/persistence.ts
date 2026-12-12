@@ -7,7 +7,7 @@ import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
 import { dailyQuestsFor, DAILY_QUEST_GEMS, utcDayKey, type DailyQuestDef } from '../data/dailyQuests';
-import { LEGACY_TALENT_COST, SPEC_TREE_TIER_LEVELS, TALENT_TREES, exclusiveConflict, nextRankCost, type TalentNode } from '../data/talentTrees';
+import { LEGACY_TALENT_COST, SPEC_TALENT_TREES, SPEC_TREE_TIER_COSTS, TALENT_TREES, findSpecTalentNode, type SpecTalentNode, type SpecTreeTier } from '../data/talentTrees';
 import { canEquipItem, type GearItem, type LootFilterConfig } from './lootAndCraft';
 import type { Equipped } from './statCalc';
 
@@ -54,6 +54,8 @@ export interface SaveData {
   inventory: GearItem[];
   equipped: Record<ClassId, Equipped>;
   talents: Record<ClassId, Record<string, number>>;
+  /** Per-spec 3-tier tree state (keyed by specId). */
+  specTrees: Record<string, { boughtTiers: number[]; picks: Record<number, string> }>;
   nextItemId: number;
   record: { runs: number; wins: number; bestTime: number };
   /** Chunk 8: hidden class mastery XP, unlocked kits, and Blood Altar progress. */
@@ -99,6 +101,7 @@ export function newSave(): SaveData {
     inventory: [],
     equipped: Object.fromEntries(classes.map((c) => [c, emptyEquipped()])) as Record<ClassId, Equipped>,
     talents: Object.fromEntries(classes.map((c) => [c, {}])) as Record<ClassId, Record<string, number>>,
+    specTrees: {},
     nextItemId: 1,
     record: { runs: 0, wins: 0, bestTime: 0 },
     classXp: Object.fromEntries(classes.map((c) => [c, 0])) as Record<ClassId, number>,
@@ -162,12 +165,10 @@ export function migrate(raw: unknown): SaveData {
     }
     const t = r.talents?.[c];
     if (t && typeof t === 'object') {
-      // v1/v2 trees are gone: refund their Talent Essence as Ley Gems, keep v3 ids
-      const valid = new Set(TALENT_TREES[c].map((n) => n.id));
       for (const [id, rank] of Object.entries(t)) {
-        if (typeof rank !== 'number' || rank <= 0) continue;
-        if (valid.has(id) && (r.version ?? 0) >= 3) s.talents[c][id] = Math.min(rank, TALENT_TREES[c].find((n) => n.id === id)!.maxRank);
-        else if (LEGACY_TALENT_COST[id]) s.leyGems += LEGACY_TALENT_COST[id] * rank;
+        if (typeof rank === 'number' && rank > 0 && LEGACY_TALENT_COST[id]) {
+          s.leyGems += LEGACY_TALENT_COST[id] * rank;
+        }
       }
     }
     s.classXp[c] = num(r.classXp?.[c], 0);
@@ -209,6 +210,27 @@ export function migrate(raw: unknown): SaveData {
       wardenSlain: !!r.milestones.wardenSlain,
       maxRunLevel: Math.max(1, num(r.milestones.maxRunLevel, 1)),
     };
+  }
+  if (r.specTrees && typeof r.specTrees === 'object') {
+    for (const [specId, st] of Object.entries(r.specTrees)) {
+      const tree = SPEC_TALENT_TREES[specId];
+      if (!tree || !st || typeof st !== 'object') continue;
+      const boughtTiers = Array.isArray(st.boughtTiers)
+        ? Array.from(new Set(st.boughtTiers.filter((x): x is number => x === 1 || x === 2 || x === 3)))
+        : [];
+      const picks: Record<number, string> = {};
+      if (st.picks && typeof st.picks === 'object') {
+        for (const tier of [1, 2, 3] as SpecTreeTier[]) {
+          const nid = (st.picks as Record<string, unknown>)[String(tier)];
+          if (typeof nid === 'string' && tree.some((n) => n.id === nid && n.tier === tier)) {
+            picks[tier] = nid;
+          }
+        }
+      }
+      if (boughtTiers.length || Object.keys(picks).length) {
+        s.specTrees[specId] = { boughtTiers, picks };
+      }
+    }
   }
   syncProgressionUnlocks(s);
   return s;
@@ -369,43 +391,98 @@ export function itemId(save: SaveData): string {
   return `g${save.nextItemId++}`;
 }
 
-// ---- Skill Tree rules
+// ---- Per-Spec Skill Tree rules (3 / 6 / 10 Ley Gems per tier, free swap inside bought tier)
 
-/** Can this node take another rank right now (Gold + Ley Gems)? */
-export function canRankUp(save: SaveData, classId: ClassId, node: TalentNode): boolean {
-  if (classLevel(save, classId) < SPEC_TREE_TIER_LEVELS[node.tier]) return false;
-  const ranks = save.talents[classId] ?? {};
-  if (exclusiveConflict(ranks, TALENT_TREES[classId], node)) return false;
-  const c = nextRankCost(node, ranks[node.id] ?? 0);
-  return !!c && save.gold >= c.gold && save.leyGems >= c.leyGems;
+export function isSpecUnlocked(save: SaveData, classId: ClassId, specId: string): boolean {
+  return (save.unlockedSpecs[classId] ?? []).includes(specId);
 }
 
-/** Buy one rank. Returns false when it can't. */
-export function rankUpTalent(save: SaveData, classId: ClassId, node: TalentNode): boolean {
-  if (classLevel(save, classId) < SPEC_TREE_TIER_LEVELS[node.tier]) return false;
-  const ranks = save.talents[classId] ?? (save.talents[classId] = {});
-  if (exclusiveConflict(ranks, TALENT_TREES[classId], node)) return false;
-  const r = ranks[node.id] ?? 0;
-  const c = nextRankCost(node, r);
-  if (!c || save.gold < c.gold || save.leyGems < c.leyGems) return false;
-  save.gold -= c.gold;
-  save.leyGems -= c.leyGems;
-  save.talents[classId][node.id] = r + 1;
-  syncProgressionUnlocks(save);
+export function isSpecTierBought(save: SaveData, specId: string, tier: SpecTreeTier): boolean {
+  return (save.specTrees[specId]?.boughtTiers ?? []).includes(tier);
+}
+
+export function activeSpecTierPick(save: SaveData, specId: string, tier: SpecTreeTier): string | null {
+  return save.specTrees[specId]?.picks?.[tier] ?? null;
+}
+
+export function canSelectSpecTalent(
+  save: SaveData,
+  classId: ClassId,
+  node: SpecTalentNode,
+): { ok: boolean; cost: number; freeSwap: boolean; lockedReason?: string } {
+  if (!isSpecUnlocked(save, classId, node.specId)) {
+    const cls = CLASSES[classId];
+    const spIdx = cls.specs.findIndex((s) => s.id === node.specId);
+    const reqLv = CLASS_UNLOCK_MILESTONES.find((m) => m.kind === 'spec' && m.index === spIdx)?.level ?? 0;
+    return { ok: false, cost: SPEC_TREE_TIER_COSTS[node.tier], freeSwap: false, lockedReason: `Unlocks with ${cls.specs[spIdx]?.name ?? 'Spec'} (Class Lv ${reqLv})` };
+  }
+  const bought = isSpecTierBought(save, node.specId, node.tier);
+  if (bought) {
+    return { ok: true, cost: 0, freeSwap: true };
+  }
+  const cost = SPEC_TREE_TIER_COSTS[node.tier];
+  return { ok: save.leyGems >= cost, cost, freeSwap: false };
+}
+
+/** Unlock tier (3/6/10 Ley Gems) or freely swap pick inside an already-bought tier. */
+export function selectSpecTalent(save: SaveData, classId: ClassId, node: SpecTalentNode): boolean {
+  const check = canSelectSpecTalent(save, classId, node);
+  if (!check.ok) return false;
+  const entry = save.specTrees[node.specId] ?? (save.specTrees[node.specId] = { boughtTiers: [], picks: {} });
+  if (!check.freeSwap) {
+    save.leyGems -= check.cost;
+    if (!entry.boughtTiers.includes(node.tier)) entry.boughtTiers.push(node.tier);
+  }
+  entry.picks[node.tier] = node.id;
   return true;
 }
 
-/** Full refund of a class tree (everything spent comes back). */
-export function refundTalents(save: SaveData, classId: ClassId): void {
-  for (const n of TALENT_TREES[classId]) {
-    const r = Math.min(n.maxRank, save.talents[classId]?.[n.id] ?? 0);
-    for (let i = 0; i < r; i++) {
-      save.gold += n.costs[i].gold;
-      save.leyGems += n.costs[i].leyGems;
+/** Refund all bought tiers for a single spec (100% Ley Gems back). */
+export function refundSpecTree(save: SaveData, specId: string): void {
+  const entry = save.specTrees[specId];
+  if (!entry) return;
+  for (const t of entry.boughtTiers) {
+    const cost = SPEC_TREE_TIER_COSTS[t as SpecTreeTier];
+    if (cost) save.leyGems += cost;
+  }
+  delete save.specTrees[specId];
+}
+
+/** Refund all spec trees for a class (100% Ley Gems back). */
+export function refundClassSpecTrees(save: SaveData, classId: ClassId): void {
+  for (const sp of CLASSES[classId].specs) {
+    refundSpecTree(save, sp.id);
+  }
+}
+
+/** Collect all active SpecTalentNode picks for the given active spec IDs (supports Spec Synergy). */
+export function activeSpecTalentNodes(save: SaveData, specIds: readonly string[]): SpecTalentNode[] {
+  const out: SpecTalentNode[] = [];
+  for (const specId of specIds) {
+    const entry = save.specTrees[specId];
+    if (!entry) continue;
+    for (const tier of [1, 2, 3] as SpecTreeTier[]) {
+      if (!entry.boughtTiers.includes(tier)) continue;
+      const pickId = entry.picks[tier];
+      if (!pickId) continue;
+      const node = findSpecTalentNode(pickId, specId);
+      if (node) out.push(node);
     }
   }
-  save.talents[classId] = {};
-  syncProgressionUnlocks(save);
+  return out;
+}
+
+/** @deprecated Kept for backwards compatibility with legacy callers; use selectSpecTalent. */
+export function canRankUp(_save: SaveData, _classId: ClassId, _node: SpecTalentNode): boolean {
+  return false;
+}
+/** @deprecated Kept for backwards compatibility with legacy callers; use selectSpecTalent. */
+export function rankUpTalent(_save: SaveData, _classId: ClassId, _node: SpecTalentNode): boolean {
+  return false;
+}
+/** @deprecated Kept for backwards compatibility with legacy callers; use refundClassSpecTrees. */
+export function refundTalents(save: SaveData, classId: ClassId): void {
+  refundClassSpecTrees(save, classId);
 }
 
 // ---- Daily quests

@@ -2,10 +2,10 @@
 // Every scalable stat passes through a single post-total clamping step in computeRunStats().
 
 import { actArmorK, BALANCE_CONFIG } from '../data/balanceConfig';
-import type { ClassDef, ClassId } from '../data/classes';
+import type { ClassDef, ClassId, SpecHookSet } from '../data/classes';
 import { RUN } from '../data/enemies';
 import { ENHANCERS, ENHANCE_STEP, type GearSlot } from '../data/gear';
-import { TALENT_TREES } from '../data/talentTrees';
+import type { SpecTalentNode } from '../data/talentTrees';
 import type { GearItem } from './lootAndCraft';
 
 /** Additive bonuses. Percent stats are fractions (0.1 = +10%). */
@@ -18,8 +18,11 @@ export interface StatBonus {
   critDamage: number;
   armor: number; // flat Armor
   armorPct: number; // % Armor multiplier
+  shieldArmor: number; // internal: equipped shield baseArmor
+  shieldArmorPct: number; // bonus % applied to shield baseArmor
   weaponPower: number; // flat Weapon Power
   thorns: number; // % incoming raw hit damage reflected before mitigation
+  thornsMult: number; // % multiplier to thorns from all sources (0.5 = +50%)
   resist: number;
   elementDamage: number;
   maxHp: number; // flat
@@ -67,8 +70,11 @@ export function emptyBonus(): StatBonus {
     critDamage: 0,
     armor: 0,
     armorPct: 0,
+    shieldArmor: 0,
+    shieldArmorPct: 0,
     weaponPower: 0,
     thorns: 0,
+    thornsMult: 0,
     resist: 0,
     elementDamage: 0,
     maxHp: 0,
@@ -152,7 +158,8 @@ export function computeRunStatsForAct(cls: ClassDef, actIndex: number, ...bonuse
   for (const x of bonuses) b = addBonus(b, x);
 
   const caps = BALANCE_CONFIG.statCaps;
-  const armor = Math.max(0, Math.round(b.armor * (1 + b.armorPct)));
+  const rawArmor = b.armor + b.shieldArmor * b.shieldArmorPct;
+  const armor = Math.max(0, Math.round(rawArmor * (1 + b.armorPct)));
   const k = actArmorK(actIndex);
   const armorDr = Math.min(caps.armorDr, armor > 0 ? armor / (armor + k) : 0);
 
@@ -162,7 +169,7 @@ export function computeRunStatsForAct(cls: ClassDef, actIndex: number, ...bonuse
   const critDamage = Math.min(caps.critDamage, Math.max(0, b.critDamage));
   const aoeBonus = Math.min(caps.aoeRange, Math.max(0, b.aoeRange + b.aoeRadius));
   const moveBonus = Math.min(caps.moveSpeed, Math.max(-0.5, b.moveSpeed));
-  const thorns = Math.min(caps.thorns, Math.max(0, b.thorns));
+  const thorns = Math.min(caps.thorns, Math.max(0, b.thorns * (1 + b.thornsMult)));
   const resist = Math.min(caps.resist, Math.max(0, b.resist));
   const bonusProjectiles = Math.min(caps.bonusProjectiles, Math.max(0, Math.floor(b.bonusProjectiles)));
 
@@ -209,7 +216,9 @@ export function gearBonus(items: (GearItem | null | undefined)[]): Partial<StatB
   for (const it of items) {
     if (!it) continue;
     if (it.baseArmor) {
-      out.armor = (out.armor ?? 0) + enhancedValue(it.baseArmor, it.plus);
+      const arm = enhancedValue(it.baseArmor, it.plus);
+      out.armor = (out.armor ?? 0) + arm;
+      if (it.offhandType === 'shield') out.shieldArmor = (out.shieldArmor ?? 0) + arm;
     }
     if (it.baseWeaponPower) {
       const dwMul =
@@ -237,25 +246,26 @@ export function activeEnhancers(items: (GearItem | null | undefined)[], classId:
   return out;
 }
 
-/** Skill Tree ranks -> bonus. */
-export function talentBonus(classId: ClassId, ranks: Record<string, number>): Partial<StatBonus> {
+/** Extract StatBonus contributions from generic SpecHookSet entries (passives or spec tree picks). */
+export function specHookStatBonus(hooks: SpecHookSet): Partial<StatBonus> {
+  const out: Partial<StatBonus> = hooks.statBonuses ? { ...hooks.statBonuses } : {};
+  if (hooks.shieldArmorPct) out.shieldArmorPct = (out.shieldArmorPct ?? 0) + hooks.shieldArmorPct;
+  if (hooks.thornsMult) out.thornsMult = (out.thornsMult ?? 0) + hooks.thornsMult;
+  return out;
+}
+
+/** Aggregate stat bonuses from active per-spec tree picks. */
+export function specTalentBonus(nodes: readonly SpecTalentNode[]): Partial<StatBonus> {
   let b = emptyBonus();
-  const usedTiers = new Set<number>();
-  for (const node of TALENT_TREES[classId]) {
-    const r = Math.min(node.maxRank, ranks[node.id] ?? 0);
-    if (r <= 0) continue;
-    if (node.tier > 0) {
-      if (usedTiers.has(node.tier)) continue;
-      usedTiers.add(node.tier);
-    }
-    const scaled: Partial<StatBonus> = {};
-    for (const k of Object.keys(node.perRank) as (keyof StatBonus)[]) {
-      const v = node.perRank[k];
-      if (typeof v === 'number') scaled[k] = v * r;
-    }
-    b = addBonus(b, scaled);
+  for (const node of nodes) {
+    b = addBonus(b, specHookStatBonus(node.hooks));
   }
   return b;
+}
+
+/** @deprecated Legacy signature kept for compatibility; returns empty bonus. */
+export function talentBonus(_classId: ClassId, _ranks: Record<string, number>): Partial<StatBonus> {
+  return emptyBonus();
 }
 
 export type Equipped = Record<GearSlot, string | null>;

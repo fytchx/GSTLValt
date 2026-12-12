@@ -298,10 +298,10 @@ runTest('class resources fill from their gains and fire their burst', () => {
   // Warrior: Fury from being hurt, Bloodrage boosts attack speed for 4s
   const w = new SurvivorsSim({ classId: 'warrior', seed: 5 });
   w.hp = w.maxHp = 1e9;
-  const as0 = w.attackSpeed;
+  const h0 = w.haste;
   for (let i = 0; i < 9; i++) w.gainResource('hurt');
   assert.equal(w.resourceCaps, 1);
-  assert.ok(w.burstTime > 3.9 && w.attackSpeed > as0, 'Bloodrage active');
+  assert.ok(w.burstTime > 3.9 && w.haste > h0, 'Bloodrage active');
   // Mage: only every 3rd spell cast pays 1 charge; 4 charges = surge
   const m = new SurvivorsSim({ classId: 'mage', seed: 5 });
   const fb = ABILITIES.fireball;

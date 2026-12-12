@@ -74,6 +74,110 @@ export interface ClassResourceConfig {
 }
 
 
+/** Generic per-ability modifier applied by spec passives and spec tree picks. */
+export interface AbilityMod {
+  damageMul?: number;
+  cooldownMul?: number;
+  countAdd?: number;
+  radiusMul?: number;
+  rangeMul?: number;
+  arcMul?: number;
+  durationMul?: number;
+  zapRadiusMul?: number;
+  pierceAdd?: number;
+  fullCircle?: boolean;
+  applyBleed?: boolean;
+  stunSec?: number;
+  echoDelay?: number;
+  echoScale?: number;
+  repeatDelay?: number;
+  repeatScale?: number;
+  reverseWave?: boolean;
+}
+
+export interface NthCastTrigger {
+  n: number;
+  tag?: DamageTag;
+  speedType?: 'attack' | 'spell';
+  abilityMatch?: string;
+  abilityId: string;
+  scale: number;
+  armorBreakSec?: number;
+  armorBreakBonus?: number;
+  stunSec?: number;
+}
+
+export interface ResourceBurstMod {
+  /** Collapse extra casts into one giant cast (Meteor Surge). */
+  collapseExtraCastsToSingle?: { abilityId: string; damageMul: number; radiusMul: number };
+  /** Override extraCasts count (Arcane Torrent: 4 = 5 total). */
+  extraCastsOverride?: number;
+  /** Override cooldownRefund (Arcane Torrent: 0). */
+  cooldownRefundOverride?: number;
+  /** Freeze enemies hit by `abilityId` during burst (Absolute Zero). */
+  abilityFreezeSec?: { abilityId: string; sec: number };
+  /** Make next cast of `abilityId` hit multiple times + break armor (Mortal Strike). */
+  abilityMultiHit?: { abilityId: string; hits: number; damageBonus: number; armorBreakSec: number; armorBreakBonus: number };
+  /** Fire extra proxy casts on burst (Wrath of the Spire: 5 Judgments at 50%). */
+  bonusProjectiles?: { abilityId: string; count: number; scale: number };
+  /** Multiply bonusAbilityId drop count (Pyre of the Faithful: 3 Hallowed Grounds). */
+  bonusCount?: number;
+  /** Multiply DoT tick rate while burst is active (Crimson Tide). */
+  burstDotTickMult?: number;
+}
+
+/** Generic spec/talent hooks: the engine never inspects spec or talent ids. */
+export interface SpecHookSet {
+  statBonuses?: StatBonuses;
+  abilityMods?: Record<string, AbilityMod>;
+  onCritAbilityId?: string;
+  onCritScale?: number;
+  onCritIcd?: number;
+  onCritOverride?: { scale?: number; icd?: number };
+  onKillHealPct?: number;
+  onKillHealPctOverride?: number;
+  dotTickRateMult?: number;
+  dotTickRateMultOverride?: number;
+  blockCdrSeconds?: number;
+  /** Fraction of armorDr added as bonus damage (0.30 * 0.60 DR = +18%). */
+  armorToDamageRatio?: number;
+  /** Bonus % applied to equipped shield's baseArmor. */
+  shieldArmorPct?: number;
+  /** Multiplier bonus to total thorns from all sources (0.5 = +50%). */
+  thornsMult?: number;
+  execute?: { belowPct: number; bonus: number };
+  executeOverride?: { belowPct?: number; bonus?: number };
+  statusDamage?: { status: 'chill' | 'burn' | 'bleed' | 'stun'; bonus: number };
+  everyNthCast?: NthCastTrigger;
+  extraEveryNthCasts?: NthCastTrigger[];
+  extraOnCrits?: { abilityId: string; scale: number; icd: number }[];
+  onHurt?: { abilityId: string; scale: number; icd: number };
+  onHurtOverride?: { scale?: number; icd?: number };
+  extraOnHurts?: { abilityId: string; scale: number; icd: number }[];
+  onHurtCdr?: { abilityId: string; seconds: number; icd: number };
+  extraOnHurtCdrs?: { abilityId: string; seconds: number; icd: number }[];
+  chillDurationMul?: number;
+  bleedMaxStacksAdd?: number;
+  bleedDurationMul?: number;
+  resourceGainMod?: { everyDelta?: number; onCastAmountOverride?: number };
+  resourceBurstMod?: ResourceBurstMod;
+  dashMod?: { durationMul?: number };
+  dashArriveAbility?: { abilityId: string; scale?: number };
+  /** [New] mechanics */
+  deathSave?: { healPct: number; burnSec?: number; damageBonus?: number; damageDur?: number };
+  absorbShieldOnCast?: { abilityId: string; pctMaxHp: number; cooldown: number };
+  absorbShieldOnBurst?: { pctMaxHp: number; doubleThornsSec?: number };
+  healOnBurstPct?: number;
+  healOnDashPct?: number;
+  nearbyStatusDr?: { status: 'chill' | 'burn' | 'bleed' | 'stun'; count: number; radius: number; dr: number };
+  chainedMulticast?: { factor: number; maxExtra: number };
+  killCooldownRefund?: { abilityId: string; belowPct: number; refundFraction: number };
+  spreadStatusOnDeath?: { status: 'bleed'; radius: number };
+  resourceOnCrit?: number;
+  groundDebuff?: { abilityId: string; damageTakenBonus: number; dur: number };
+  standingStillBuff?: { delay: number; dr: number; abilityId: string; hasteBonus: number };
+}
+
 /** Specialization (chunk 4). Ids live in their own namespace (`spec_*`). */
 export interface SpecDefinition {
   id: string;
@@ -82,32 +186,7 @@ export interface SpecDefinition {
   dashId: MovementKind;
   passiveDescription: string;
   /** Every hook is generic and optional; the engine never reads a spec id. */
-  passiveHooks: {
-    /** Permanent run stats (added like gear). */
-    statBonuses?: StatBonuses;
-    /** On a crit, cast this ability at `onCritScale` (max once per `onCritIcd` s). */
-    onCritAbilityId?: string;
-    onCritScale?: number;
-    onCritIcd?: number;
-    /** Heal this fraction of max HP per kill. */
-    onKillHealPct?: number;
-    /** Burn and bleed damage multiplier ("ticks faster"). */
-    dotTickRateMult?: number;
-    /** Not wired yet: no block mechanic. */
-    blockCdrSeconds?: number;
-    /** Each 100 Armor adds `ratio` to damage (0.3 = +30% damage per 100 Armor). */
-    armorToDamageRatio?: number;
-    /** Enemies under `belowPct` HP take `bonus` extra damage. */
-    execute?: { belowPct: number; bonus: number };
-    /** Enemies with this status take `bonus` extra damage. */
-    statusDamage?: { status: 'chill' | 'burn' | 'bleed' | 'stun'; bonus: number };
-    /** Every Nth primary cast (with `tag` if set) also casts `abilityId`. */
-    everyNthCast?: { n: number; tag?: DamageTag; abilityId: string; scale: number };
-    /** When hurt, cast this ability (thorns), max once per `icd` s. */
-    onHurt?: { abilityId: string; scale: number; icd: number };
-    /** When hurt, cut this owned ability's cooldown by `seconds` (max once per `icd` s). */
-    onHurtCdr?: { abilityId: string; seconds: number; icd: number };
-  };
+  passiveHooks: SpecHookSet;
 }
 
 export interface DashDefinition {
@@ -195,9 +274,9 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       ],
       burst: {
         name: 'Bloodrage',
-        description: '+25% Attack Speed and Move Speed for 4s; your next ability resets its cooldown.',
+        description: '+25% Haste and +25% Move Speed for 4s; your next ability resets its cooldown.',
         duration: 4,
-        statBonuses: { attackSpeed: 0.25, moveSpeed: 0.25 },
+        statBonuses: { haste: 0.25, moveSpeed: 0.25 },
         nextCast: { resetCooldown: true },
       },
     },
@@ -206,17 +285,17 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     specs: [
       {
         id: 'spec_arms', name: 'Arms', startingAbilityId: 'heroicStrike', dashId: 'armsCharge',
-        passiveDescription: 'Crits apply Rend. Enemies below 30% HP take +35% damage.',
-        passiveHooks: { execute: { belowPct: 0.3, bonus: 0.35 }, onCritAbilityId: 'rend', onCritScale: 0.6, onCritIcd: 0.6 }
+        passiveDescription: 'Enemies below 30% HP take +35% damage, and Heroic Strike hits 20% harder.',
+        passiveHooks: { execute: { belowPct: 0.3, bonus: 0.35 }, abilityMods: { heroicStrike: { damageMul: 0.2 } } }
       },
       {
         id: 'spec_fury', name: 'Fury', startingAbilityId: 'cleave', dashId: 'furyEnrage',
-        passiveDescription: '+10% Attack Speed. Every 4th melee cast hurls a free Throwing Axe.',
-        passiveHooks: { statBonuses: { attackSpeed: 0.1 }, everyNthCast: { n: 4, tag: 'melee', abilityId: 'throwingAxe', scale: 1 } }
+        passiveDescription: 'Every 4th melee cast also casts Rend at 100%, and bleeding enemies take +15% damage.',
+        passiveHooks: { everyNthCast: { n: 4, tag: 'melee', abilityId: 'rend', scale: 1 }, statusDamage: { status: 'bleed', bonus: 0.15 } }
       },
       {
         id: 'spec_protection', name: 'Protection', startingAbilityId: 'thunderClap', dashId: 'protectionBulwark',
-        passiveDescription: '30% of your Armor becomes damage. Getting hit sends out a thorns shockwave.',
+        passiveDescription: '30% of your Armor reduction becomes bonus damage. Getting hit sends out a Thunder Clap at 60% (1.2s limit).',
         passiveHooks: { armorToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } }
       },
     ],
@@ -314,8 +393,8 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       },
       {
         id: 'spec_sentinel', name: 'Sentinel', startingAbilityId: 'judgment', dashId: 'sentinelBarrier',
-        passiveDescription: '+25% Armor, +20% Thorns, and 20% of Armor becomes damage. Getting hit cuts Judgment\'s cooldown by 0.25s.',
-        passiveHooks: { statBonuses: { armorPct: 0.25, thorns: 0.2 }, armorToDamageRatio: 0.2, blockCdrSeconds: 0.25, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
+        passiveDescription: 'Shield armor +25%, thorns +50% from all sources, and getting hit cuts Judgment\'s cooldown by 0.25s.',
+        passiveHooks: { shieldArmorPct: 0.25, thornsMult: 0.5, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
       },
       {
         id: 'spec_inquisition', name: 'Inquisition', startingAbilityId: 'purgingFlame', dashId: 'inquisitionBlind',
