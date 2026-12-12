@@ -285,6 +285,7 @@ runTest('chunk 7: elite lesson kits (Krag slam, Vex line-dash, Vane pyre volley)
 
 runTest('chunk 7: Warden rotates Slam+Shockwave, Chain-Pull, and Barrage+Summons', () => {
   const sim = new SurvivorsSim({ seed: 43 });
+  sim.hp = sim.maxHp = 1e9;
   sim.abilities.length = 0;
   const w = sim.spawnEnemy('warden', sim.px + 150, sim.py);
   sim.warden = w;
@@ -343,9 +344,10 @@ if (failed) {
 
 runTest('vfx: casts and projectile hits queue sprite cues tagged with their ability', () => {
   const sim = new SurvivorsSim({ classId: 'mage', starters: ['fireball', 'frostNova'], seed: 3 });
-  for (let i = 0; i < 12; i++) sim.spawnEnemy('thrall', sim.px + 40 + i * 6, sim.py + (i % 3) * 8);
+  for (let i = 0; i < 12; i++) sim.spawnEnemy('thrall', sim.px + 40 + i * 6, sim.py + (i % 3) * 8).hp = 200;
   const seen = new Set<string>();
   for (let i = 0; i < 400; i++) {
+    if (sim.state === 'levelup') sim.choose(0);
     sim.step();
     for (const ev of sim.vfxEvents) seen.add(ev.src + ':' + ev.phase);
     sim.vfxEvents.length = 0;

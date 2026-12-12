@@ -28,7 +28,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'hexer', name: 'Ash Hexer', hp: 26, speed: 60, radius: 12, contactDamage: 4, xp: 3, color: '#a676e0',
     keepMin: 170, keepMax: 250, shotCooldown: 2.8, shotDamage: 10,
   },
-  warden: { kind: 'warden', name: 'The Warden', hp: 3400, speed: 46, radius: 34, contactDamage: 20, xp: 0, color: '#eb5757', boss: true },
+  warden: { kind: 'warden', name: 'The Warden', hp: 82000, speed: 58, radius: 34, contactDamage: 88, xp: 0, color: '#eb5757', boss: true },
 };
 
 export const RUN = {
@@ -38,8 +38,8 @@ export const RUN = {
   wall: 48,
   maxEnemies: 260,
   baseMagnet: 115,
-  hpScalePerMinute: 0.24,
-  dmgScalePerMinute: 0.12,
+  hpScalePerMinute: 0.28,
+  dmgScalePerMinute: 0.16,
   contactCooldown: 1.0,
   regenPerSecond: 0.65,
   baseCrit: 0.08,

@@ -58,13 +58,13 @@ export const BALANCE_CONFIG = {
   },
   /** Glass-cannon compensation: squishier armor families receive higher damage multipliers. */
   classScalars: {
-    warrior: { hpMul: 1.0, damageMul: 1.0, cooldownMul: 1.0 },
-    mage: { hpMul: 1.0, damageMul: 1.25, cooldownMul: 1.0 },
-    paladin: { hpMul: 1.0, damageMul: 1.0, cooldownMul: 1.0 },
+    warrior: { hpMul: 1.0, damageMul: 1.30, cooldownMul: 0.85 },
+    mage: { hpMul: 1.0, damageMul: 0.78, cooldownMul: 1.10 },
+    paladin: { hpMul: 1.0, damageMul: 1.08, cooldownMul: 0.96 },
   } as Record<ClassId, ClassBalanceScalar>,
   enemyCurve: {
-    hpScalePerMinute: 0.24,
-    dmgScalePerMinute: 0.12,
+    hpScalePerMinute: 0.28,
+    dmgScalePerMinute: 0.16,
     spawnBase: 0.6,
     spawnLinear: 0.45,
     spawnQuad: 0.04,

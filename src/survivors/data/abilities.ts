@@ -71,7 +71,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // ------------------------------------------------------------- Warrior
   heroicStrike: {
     id: 'heroicStrike', pool: 'class', classId: 'warrior', tags: ['physical', 'melee'], speedType: 'attack', name: 'Heroic Strike', kind: 'strike', color: '#ffd147', glyph: 'HS',
-    cooldown: 0.85, damage: 32, range: 84, arc: 0.55, radius: 40,
+    cooldown: 0.85, damage: 32, range: 92, arc: 0.65, radius: 52,
     description: 'Heavy smash on the nearest foe with a small splash.',
     levelText: ['+30% damage', 'Strikes 15% faster', '+30% damage, longer reach', 'Strikes 20% faster'],
   },

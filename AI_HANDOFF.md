@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every batch. Last update: 2026-12-12 02:40 PST (Gemini).
+every batch. Last update: 2026-12-12 03:09 PST (Gemini).
 
 ## >>> PICK UP HERE (2026-12-12, Active Tracker) <<<
 Start every session like this:
@@ -14,20 +14,15 @@ Start every session like this:
 - **Batch 2 (`117c35c`)**: Core stats (`Armor`, `Armor DR`, `Thorns`, `Weapon Power`, `Crit Damage`, `Element Damage`, `Resist`, `Life on Kill`; retired `Defense %`), 9-slot gear (`helm`, `armor`, `gloves`, `ring1`, `relic`, `ring2`, `weapon`, `offhand`, `boots`), post-total global `statCaps`, Act armor `K`, Smart Class Drops, 6-stat slot affix pools, dual-wield `0.6x` offhand, `LootFilterConfig`, and clean `SAVE_VERSION = 5` reset.
 - **Batch 3 (`3a44336`)**: 3×3 Reliquary paperdoll with 2H offhand lock, Ring 1/2 comparison toggle, Bag Auto-Salvage filter, Scrap + Gold (`4×`) Forge overhaul (Salvage, Reroll Values, Reroll One Affix, Enhance `+1..+5`, Attune).
 - **Batch 4 (`79c50a4`) & 4b (`b478997`)**: Separated Class Spec Tree from Blood Altar (`AltarTab`), floated `ClassSelectorBar` emblems above Campfire Profile Card, added `Skill Tree` popup (`V2Popover` + `TalentsV2`), replaced old `UiSlot` textures on Manual Class Ability selector with `V2ItemSquare`.
-- **Batch 5 (current commit, per `Dreadspire class and spec content.docx`)**:
-  - Replaced placeholder trees in `src/survivors/data/talentTrees.ts` with the **authoritative 9 per-spec 3-tier trees** (72 talents total across Mage, Warrior, Paladin: 3 Tier-1, 3 Tier-2, 2 Capstone per spec).
-  - Updated `persistence.ts` (`save.specTrees`) for `3 / 6 / 10 Ley Gems` tier unlocks, **free swapping** inside bought tiers, spec-level gating (`Lv 0 / 5 / 15`), Spec Synergy dual-tree support, and 100% Ley Gem `Free Respec`.
-  - Rewrote `classes.ts` passives/bursts: Bloodrage (`+25% Haste + 25% Move Speed`), Arms (big hits +20% Heroic Strike, crit-Rend removed), Fury (every 4th melee casts Rend at 100%, +15% bleed dmg, +10% Attack Speed removed), Protection (`armorDr * 0.30` bonus dmg + Thunder Clap thorns), Sentinel (`shieldArmorPct: 0.25`, `thornsMult: 0.50`, Judgment CDR when hit).
-  - Wired generic `SpecHookSet` (`[Mod]`, `[Trig]`, `[New]`: `abilityMods`, `deathSave`, `absorbShield`, `chainedMulticast`, `killCooldownRefund`, `spreadStatusOnDeath`, `groundDebuff`, `standingStillBuff`, `nearbyStatusDr`, `resourceOnCrit`, `healOnBurstPct`, `healOnDashPct`) into `sim.ts`, `statCalc.ts`, `TalentsV2.tsx`, `CampfireHub.tsx`, `SurvivorsGame.tsx`, `DevMenu.tsx`, and tests (`survivors.test.ts`, `survivors_meta.test.ts`, `classParity.json`).
+- **Batch 5 (`5d827ea`) & 5b (`24a35d0`)**: Replaced `talentTrees.ts` with authoritative 9 per-spec 3-tier trees (72 nodes), wired `SpecHookSet` + `specTrees` persistence (`3/6/10 Ley Gems`, free tier swaps & respec), rewrote `classes.ts` passives/bursts, floated Campfire class emblems in front of hero models, and fixed elemental icon aliases.
+- **Batch 6 (current commit — Sim Lab & Act I / Warden Tuning)**:
+  - Fixed `tests/acts.test.ts` (`fireball:hit` VFX cue test + Warden rotation test) and `sim.ts` (`spawnElite` `RUN.maxEnemies` cap eviction + `stalker` lunge test HP).
+  - Upgraded `scripts/balance-sim.ts` into a full Sim Lab: fixed `StatBonus` keys (`damage`, `armor`, `pull`, `weaponPower`) & `cls.dash.id`, added `smart` (XP/chest collection + hostile shot & Warden/elite telegraph dodging) and `facetank` bots, `--geared=<rarity>`, `--tree`, median survival reporting, and `--csv=<path>` export.
+  - Tuned `balanceConfig.ts` (`classScalars` & `enemyCurve`), `abilities.ts` (`heroicStrike` splash), `enemies.ts` (`warden` HP `82,000`, `contactDamage: 88`), and `acts.ts` (`WARDEN_PATTERNS` slam/ring/pull/volley damage) + regenerated `tests/fixtures/classParity.json`.
+  - Verified sweeps: Lv 0 un-geared `smart` median `4:18` Warrior / `5:15` Mage / `6:19` Paladin; Lv 10 Rare + Spec Tree reaches Warden `100%` (~95–120s boss fight), while `facetank` fails on Mage & Paladin (`0%` Win) and drops to `50%` on Warrior.
 
 ### What's Left (Next Batches in Order)
-1. **Deterministic Sim Lab & Difficulty Tuning (Next):**
-   - Build Sim Lab runner + CSV export + parameter sweeps targeting `Dreadspire class and spec content.docx` difficulty curve:
-     - First run (no gear, Class Lv 0): median death near `6:00` (`5:00–7:00`).
-     - Geared / new spec: skilled player reaches Warden at `10:00` and loses unless dodging mechanics (no face-tanking).
-   - Tune Mage, Warrior, and Paladin spec trees & base numbers.
-   - Fix pre-existing test failure: `tests/acts.test.ts:344` (`fireball:hit` sprite cue) + verify Fireball/spell cast SFX.
-2. **Hunter Class Prototype (After Mage/Warrior/Paladin tuning):**
+1. **Hunter Class Prototype (Next):**
    - Medium armor, 2H Bow + optional Quiver, `210` HP, `140` speed, Focus (max 5) -> Eagle's Eye, Disengage, `poison` damage tag + element affix, pets (check `docs/TARGETING_AGITATION_SPEC.md`), traps; specs: *Beastmaster*, *Marksman*, *Trapwright*.
 3. **Rogue Class (Planned Later):**
    - Medium armor, 1H dagger + tome, dual-wield 2nd dagger unlocked at Spec 3, shares `poison` tag & tome offense pool.

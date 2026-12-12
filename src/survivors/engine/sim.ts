@@ -2395,6 +2395,10 @@ export class SurvivorsSim {
 
   /** Spawn a named Champion with one random affix from the act's pool. */
   spawnElite(def: EliteDef, affix?: AffixId, at?: [number, number], silentBanner = false): Enemy {
+    if (this.enemies.length >= RUN.maxEnemies) {
+      const idx = this.enemies.findIndex((x) => !x.boss && !x.elite && !x.isEcho);
+      if (idx >= 0) { this.enemies[idx].alive = false; this.enemies.splice(idx, 1); }
+    }
     const pool = this.act.affixPool;
     const af = AFFIXES[affix ?? pool[(this.rng.eventRng() * pool.length) | 0]];
     const [x, y] = at ?? this.spawnPoint();

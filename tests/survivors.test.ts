@@ -409,6 +409,7 @@ runTest('chunk2: stalker telegraphs 0.45s claw-line before lunging', () => {
   const sim = new SurvivorsSim({ classId: 'warrior', seed: 'STK-200' });
   sim.devGod = true;
   const st = sim.spawnEnemy('stalker', sim.px + 120, sim.py);
+  st.hp = st.maxHp = 500;
   st.aiCd = 0;
   sim.step(1 / 60);
   assert.ok(st.aiTele > 0.4, 'stalker entered 0.45s telegraph');
