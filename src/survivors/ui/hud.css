@@ -1,39 +1,29 @@
-/* ==================== DREADSPIRE COCKPIT HUD (@dreadspire_ui) ==================== */
+/* ==================== DREADSPIRE GOTHIC COCKPIT HUD (@dreadspire_ui) ==================== */
 
 .sv-hud-top {
   top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
   left: 6px !important;
   right: 6px !important;
   padding: 5px 8px 6px !important;
-  background: linear-gradient(180deg, rgba(14, 19, 28, 0.94) 0%, rgba(7, 10, 16, 0.90) 100%) !important;
-  border: 1px solid #354457 !important;
-  border-image: none !important;
-  border-radius: 5px;
-  box-shadow:
-    inset 0 1px 0 rgba(140, 220, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
-    0 6px 18px rgba(0, 0, 0, 0.72) !important;
+  background-color: #090d13 !important;
+  background-image:
+    linear-gradient(180deg, rgba(11, 15, 22, 0.56) 0%, rgba(7, 9, 14, 0.74) 100%),
+    url('/assets/ui-pixel/panel_tex.webp?v=5') !important;
+  background-size: 100% 100%, 200px 200px !important;
+  background-repeat: no-repeat, repeat !important;
+  background-clip: padding-box !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 9px !important;
+  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 56 56 56 stretch !important;
+  border-radius: 4px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.78) !important;
   pointer-events: none;
 }
 
-/* Subtle cyan corner ticks on the cockpit visor */
 .sv-hud-top::before,
 .sv-hud-top::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  width: 6px;
-  height: 6px;
-  border-top: 1.5px solid #5fc8ff;
-  pointer-events: none;
-}
-.sv-hud-top::before {
-  left: 2px;
-  border-left: 1.5px solid #5fc8ff;
-}
-.sv-hud-top::after {
-  right: 2px;
-  border-right: 1.5px solid #5fc8ff;
+  display: none !important;
 }
 
 /* ---- Row 1: Telemetry Strip (Wave | Timer | Micro-Stats + Pause) ---- */
@@ -53,24 +43,24 @@
   font: 700 10.5px/1 'Cinzel', serif !important;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #9ec8e6 !important;
+  color: #cbb996 !important;
   text-shadow: 0 1px 2px #000;
 }
 
 .sv-hud-top .sv-time {
   flex: 0 0 auto;
   margin: 0 !important;
-  padding: 2px 9px !important;
-  border: 1px solid #3d526b !important;
+  padding: 2px 10px !important;
+  border: 1px solid #3c485a !important;
   border-image: none !important;
-  border-radius: 3px;
-  background: rgba(6, 9, 14, 0.92);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #121720 0%, #080b10 100%);
   font: 700 15px/1.15 'Cinzel', serif !important;
   font-variant-numeric: tabular-nums !important;
   letter-spacing: 0.06em;
-  color: #edf6ff !important;
-  text-shadow: 0 0 8px rgba(95, 200, 255, 0.45), 0 1px 2px #000;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  color: #efe7d6 !important;
+  text-shadow: 0 0 8px rgba(95, 200, 255, 0.38), 0 1px 2px #000;
+  box-shadow: inset 0 1px 0 rgba(180, 210, 240, 0.14), inset 0 -1px 2px rgba(0, 0, 0, 0.9);
 }
 
 .sv-cockpit-telemetry {
@@ -88,13 +78,13 @@
   align-items: center;
   gap: 3px;
   padding: 2px 5px !important;
-  border: 1px solid #2b3747 !important;
+  border: 1px solid #2e3847 !important;
   border-image: none !important;
-  border-radius: 3px;
-  background: rgba(8, 12, 18, 0.85);
+  border-radius: 2px;
+  background: rgba(9, 12, 18, 0.88);
   font: 700 10.5px/1.1 system-ui, sans-serif !important;
   font-variant-numeric: tabular-nums;
-  color: #dce6f2;
+  color: #e2dcd0;
   text-shadow: 0 1px 1px #000;
 }
 
@@ -108,15 +98,15 @@
   flex: 0 0 auto;
   width: 26px !important;
   height: 24px !important;
-  border: 1px solid #3f5269 !important;
-  border-radius: 3px !important;
-  background: linear-gradient(180deg, #1b2432, #0d121a) !important;
+  border: 1px solid #445266 !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, #1c2430, #0d1118) !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(140, 220, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(180, 215, 250, 0.16);
 }
 .sv-hud-top .sv-pause:active {
   border-color: #6ad8ff !important;
@@ -132,10 +122,10 @@
   width: 2.5px;
   height: 10px;
   border-radius: 1px;
-  background: #cbe9ff;
+  background: #d9e6f2;
 }
 
-/* ---- Row 2: Vital Instrument Cluster (Level Core + Stacked Bars) ---- */
+/* ---- Row 2: Vital Instrument Cluster (Gothic Level Crest + Stacked Bars) ---- */
 .sv-cockpit-vitals {
   display: flex;
   align-items: stretch;
@@ -150,12 +140,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #151e2b 0%, #0a0f16 100%);
-  border: 1px solid #486482;
-  border-radius: 4px;
+  background: linear-gradient(180deg, #171e2a 0%, #0b0f15 100%);
+  border: 1.5px solid #435368;
+  border-radius: 3px;
   box-shadow:
-    inset 0 1px 0 rgba(140, 230, 255, 0.25),
-    0 0 10px rgba(95, 200, 255, 0.18);
+    inset 0 1px 0 rgba(160, 220, 255, 0.2),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(95, 200, 255, 0.16);
 }
 
 .sv-hud-top .sv-lv {
@@ -166,8 +157,8 @@
   background: none !important;
   font: 700 11.5px/1 'Cinzel', serif !important;
   letter-spacing: 0.04em;
-  color: #9ce6ff !important;
-  text-shadow: 0 0 6px rgba(95, 200, 255, 0.55), 0 1px 2px #000;
+  color: #f1dfba !important;
+  text-shadow: 0 0 6px rgba(95, 200, 255, 0.35), 0 1px 2px #000;
   white-space: nowrap;
 }
 
@@ -179,16 +170,18 @@
   gap: 3px;
 }
 
-/* ---- HP Gauge ---- */
+/* ---- HP Gauge (Explicit height so base CSS never squishes it) ---- */
 .sv-hud-top .sv-hp-wrap {
-  position: relative;
+  flex: 0 0 auto !important;
+  position: relative !important;
   width: 100% !important;
-  height: 15px !important;
+  min-height: 17px !important;
+  height: 17px !important;
   margin: 0 !important;
-  background: #0a0507 !important;
-  border: 1px solid #483238 !important;
-  border-radius: 2.5px !important;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  background: #0b0507 !important;
+  border: 1.5px solid #3c4654 !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.92), inset 0 -1px 0 rgba(255, 255, 255, 0.05) !important;
   overflow: hidden !important;
 }
 .sv-hud-top .sv-hp-wrap::before,
@@ -197,44 +190,48 @@
 }
 .sv-hud-top .sv-hp {
   position: relative !important;
-  inset: 0 !important;
+  inset: auto !important;
   width: 100% !important;
   height: 100% !important;
   background: transparent !important;
 }
 .sv-hud-top .sv-hp-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  height: 100%;
-  background: linear-gradient(90deg, #7c1419 0%, #c9262c 68%, #f05252 100%) !important;
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  height: 100% !important;
+  background: linear-gradient(180deg, #b8252b 0%, #8f161b 52%, #680e12 100%) !important;
   border: 0 !important;
   border-image: none !important;
-  box-shadow: inset 0 1px 0 rgba(255, 195, 195, 0.28), 0 0 8px rgba(215, 42, 48, 0.5) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 190, 190, 0.32), 0 0 8px rgba(190, 32, 38, 0.45) !important;
   transition: width 0.08s linear;
 }
 .sv-hud-top .sv-hp-text {
   position: absolute !important;
   inset: 0 !important;
   z-index: 3 !important;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: 700 10px/1 system-ui, sans-serif !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font: 700 10.5px/1 'Cinzel', serif !important;
   font-variant-numeric: tabular-nums;
-  color: #fff6f6;
-  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.9);
+  color: #fff6f2;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.95);
 }
 
-/* ---- XP Gauge (Clear Glowing Cyan Ley-Energy) ---- */
+/* ---- XP Gauge (Explicit height, glowing cyan Ley-crystal fill) ---- */
 .sv-hud-top .sv-xp-wrap {
-  position: relative;
+  flex: 0 0 auto !important;
+  position: relative !important;
   width: 100% !important;
-  height: 12px !important;
+  min-height: 14px !important;
+  height: 14px !important;
   margin: 0 !important;
-  background: #060a11 !important;
-  border: 1px solid #354a62 !important;
-  border-radius: 2.5px !important;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(72, 198, 255, 0.14) !important;
+  background: #060910 !important;
+  border: 1.5px solid #354559 !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 6px rgba(72, 198, 255, 0.14) !important;
   overflow: hidden !important;
 }
 .sv-hud-top .sv-xp-wrap::after {
@@ -242,44 +239,48 @@
 }
 .sv-hud-top .sv-xp {
   position: relative !important;
-  inset: 0 !important;
+  inset: auto !important;
   width: 100% !important;
   height: 100% !important;
   background: transparent !important;
 }
 .sv-hud-top .sv-xp-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  height: 100%;
-  background: linear-gradient(90deg, #1b72b8 0%, #45c3ff 72%, #9df2ff 100%) !important;
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  height: 100% !important;
+  background: linear-gradient(180deg, #5fd0ff 0%, #2a93d5 55%, #165e99 100%) !important;
   border: 0 !important;
   border-image: none !important;
-  box-shadow: 0 0 8px rgba(72, 198, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 0 8px rgba(72, 198, 255, 0.8), inset 0 1px 0 rgba(235, 250, 255, 0.4) !important;
   transition: width 0.08s linear;
 }
 .sv-hud-top .sv-xp-text {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: 700 8.5px/1 system-ui, sans-serif;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font: 700 9px/1 system-ui, sans-serif !important;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
-  color: #eaf7ff;
-  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.95);
+  color: #eef8ff;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.98);
   pointer-events: none;
 }
 
 /* ---- Class Resource Gauge ---- */
 .sv-hud-top .sv-res {
+  flex: 0 0 auto !important;
   position: relative !important;
   width: 100% !important;
-  height: 10px !important;
+  min-height: 11px !important;
+  height: 11px !important;
   margin: 0 !important;
   background: #080b10 !important;
-  border: 1px solid #303c4d !important;
+  border: 1px solid #35404f !important;
   border-radius: 2px !important;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9) !important;
   overflow: hidden !important;
@@ -298,9 +299,9 @@
   position: absolute !important;
   inset: 0 !important;
   z-index: 3 !important;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   font: 700 8px/1 'Cinzel', serif !important;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -308,18 +309,20 @@
   text-shadow: 0 1px 2px #000;
 }
 
-/* ---- Bottom Cockpit Controls: Obsidian-Iron & Cyan Ley Bezels ---- */
+/* ---- Bottom Cockpit Controls: Forged Obsidian-Iron & Ley-Crystal Sockets ---- */
 .sv-charge {
-  border: 2px solid #3d4f66 !important;
-  background: radial-gradient(circle at 50% 40%, #161f2c 0%, #090d14 100%) !important;
+  border: 2px solid #455469 !important;
+  background: radial-gradient(circle at 50% 40%, #17202d 0%, #090c12 100%) !important;
   box-shadow:
-    inset 0 1px 0 rgba(140, 220, 255, 0.2),
-    0 4px 14px rgba(0, 0, 0, 0.75) !important;
+    inset 0 0 0 2px #1c2430,
+    inset 0 1px 0 rgba(160, 220, 255, 0.2),
+    0 4px 14px rgba(0, 0, 0, 0.8) !important;
 }
 .sv-charge.sv-charge-ready {
-  border-color: #5fc8ff !important;
+  border-color: #62ccff !important;
   box-shadow:
-    0 0 14px rgba(95, 200, 255, 0.45),
+    inset 0 0 0 2px #1a2d40,
+    0 0 14px rgba(95, 200, 255, 0.48),
     inset 0 0 10px rgba(95, 200, 255, 0.18) !important;
 }
 .sv-charge-gothic-ring {
@@ -330,12 +333,12 @@
   gap: 8px;
 }
 .sv-chip {
-  border: 1.5px solid #3d4f66 !important;
+  border: 2px solid #435266 !important;
   border-radius: 50% !important;
-  background: radial-gradient(circle at 50% 40%, #151d29 0%, #080b10 100%) !important;
+  background: radial-gradient(circle at 50% 40%, #161e2b 0%, #080b10 100%) !important;
   box-shadow:
-    inset 0 1px 0 rgba(140, 220, 255, 0.16),
-    0 3px 10px rgba(0, 0, 0, 0.68) !important;
+    inset 0 0 0 1.5px #1a222d,
+    0 3px 10px rgba(0, 0, 0, 0.72) !important;
   overflow: visible;
 }
 .sv-chip::after {
@@ -357,9 +360,9 @@
   padding: 1px 5px;
   border-radius: 999px;
   background: #0a0f17;
-  border: 1px solid #3c4f66;
-  color: #bce6ff;
-  font: 700 8.5px/1.1 system-ui, sans-serif;
+  border: 1px solid #435469;
+  color: #e6dcc8;
+  font: 700 8.5px/1.1 'Cinzel', serif;
 }
 
 /* ---- Obsidian-Iron Virtual Joystick ---- */

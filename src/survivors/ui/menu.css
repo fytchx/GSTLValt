@@ -385,14 +385,18 @@
   font-size: 11px;
 }
 
-/* ---- Etched Obsidian-Slate Panel Texture (Batch E) ---- */
+/* ---- Rough Etched Obsidian-Slate Panel Texture (All Panels) ---- */
 .mn-camp-kit,
 .mn-selector-panel,
-.ui-act-modal-card {
+.v2-window,
+.v2-bag,
+.ui-act-modal-card,
+.v2-pop,
+.v2-sheet {
   background-image:
-    linear-gradient(180deg, rgba(10, 14, 21, 0.72) 0%, rgba(7, 9, 14, 0.88) 100%),
-    url('/assets/ui-pixel/panel_tex.webp?v=3') !important;
-  background-size: 100% 100%, 220px 220px !important;
+    linear-gradient(180deg, rgba(10, 14, 21, 0.36) 0%, rgba(7, 9, 14, 0.58) 100%),
+    url('/assets/ui-pixel/panel_tex.webp?v=5') !important;
+  background-size: 100% 100%, 200px 200px !important;
   background-repeat: no-repeat, repeat !important;
   background-clip: padding-box !important;
 }
