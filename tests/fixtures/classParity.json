@@ -2,7 +2,7 @@
   "warrior/1": {
     "state": "playing",
     "time": 90,
-    "hp": 254.683,
+    "hp": 253.063,
     "maxHp": 255,
     "px": 768,
     "py": 768,
@@ -20,7 +20,7 @@
   "warrior/7": {
     "state": "playing",
     "time": 90,
-    "hp": 260.584,
+    "hp": 257.164,
     "maxHp": 270,
     "px": 768,
     "py": 768,
@@ -38,7 +38,7 @@
   "warrior/42": {
     "state": "playing",
     "time": 90,
-    "hp": 263.822,
+    "hp": 263.102,
     "maxHp": 265,
     "px": 768,
     "py": 768,
@@ -56,16 +56,15 @@
   "mage/1": {
     "state": "playing",
     "time": 90,
-    "hp": 155.959,
+    "hp": 148.37,
     "maxHp": 180,
     "px": 768,
     "py": 768,
     "kills": 93,
-    "damageDealt": 4425,
+    "damageDealt": 4574,
     "abilities": [
       "fireball:1",
-      "frostNova:2",
-      "arcaneOrb:1"
+      "frostNova:2"
     ],
     "synergies": [],
     "enemies": 8
@@ -73,12 +72,29 @@
   "mage/7": {
     "state": "playing",
     "time": 90,
-    "hp": 145.879,
+    "hp": 140.952,
     "maxHp": 180,
     "px": 768,
     "py": 768,
-    "kills": 94,
-    "damageDealt": 4727,
+    "kills": 93,
+    "damageDealt": 4715,
+    "abilities": [
+      "fireball:1",
+      "frostNova:1",
+      "iceLance:1"
+    ],
+    "synergies": [],
+    "enemies": 8
+  },
+  "mage/42": {
+    "state": "playing",
+    "time": 90,
+    "hp": 177.049,
+    "maxHp": 220,
+    "px": 768,
+    "py": 768,
+    "kills": 85,
+    "damageDealt": 4199,
     "abilities": [
       "fireball:1",
       "frostNova:1",
@@ -87,27 +103,10 @@
     "synergies": [],
     "enemies": 7
   },
-  "mage/42": {
-    "state": "playing",
-    "time": 90,
-    "hp": 177.449,
-    "maxHp": 220,
-    "px": 768,
-    "py": 768,
-    "kills": 84,
-    "damageDealt": 4149,
-    "abilities": [
-      "fireball:1",
-      "frostNova:1",
-      "iceLance:1"
-    ],
-    "synergies": [],
-    "enemies": 8
-  },
   "paladin/1": {
     "state": "playing",
     "time": 90,
-    "hp": 252.172,
+    "hp": 244.572,
     "maxHp": 275,
     "px": 768,
     "py": 768,
@@ -124,7 +123,7 @@
   "paladin/7": {
     "state": "playing",
     "time": 90,
-    "hp": 269.755,
+    "hp": 262.955,
     "maxHp": 290,
     "px": 768,
     "py": 768,
@@ -142,7 +141,7 @@
   "paladin/42": {
     "state": "playing",
     "time": 90,
-    "hp": 269.038,
+    "hp": 260.313,
     "maxHp": 285,
     "px": 768,
     "py": 768,

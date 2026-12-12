@@ -56,21 +56,32 @@ runTest('2-of-3 starter selection: chosen pair owned, third goes to the draft po
   assert.deepEqual(one.starters, ['heroicStrike']);
 });
 
-runTest('stats: Warrior 240 HP / 18% def, Mage 180 HP / 8% def; defense reduces damage', () => {
-  const w = new SurvivorsSim({ classId: 'warrior' });
+runTest('stats: Warrior 240 HP, Mage 180 HP; Armor DR = Armor / (Armor + K)', () => {
+  const w = new SurvivorsSim({ classId: 'warrior', bonuses: [{ armor: 100 }] });
   const m = new SurvivorsSim({ classId: 'mage' });
   assert.equal(w.maxHp, 240);
   assert.equal(m.maxHp, 180);
+  assert.ok(Math.abs(w.base.armorDr - 0.5) < 1e-9, `expected 50% DR at 100 Armor, got ${w.base.armorDr}`);
   w.spawnEnemy('thrall', w.px + 5, w.py);
   w.step();
-  assert.ok(Math.abs(w.maxHp - w.hp - 5 * 0.82) < 0.2, `took ${w.maxHp - w.hp}`);
+  assert.ok(Math.abs(w.maxHp - w.hp - 5 * 0.5) < 0.2, `took ${w.maxHp - w.hp}`);
 });
 
-runTest('statCalc aggregates class base + bonuses', () => {
-  const s = computeRunStats(CLASSES.warrior, { haste: 0.1, maxHp: 30 }, { haste: 0.05, defense: 0.9 });
+runTest('statCalc aggregates class base + post-total global caps', () => {
+  const s = computeRunStats(
+    CLASSES.warrior,
+    { haste: 0.5, maxHp: 30, armor: 1000 },
+    { haste: 0.3, critChance: 0.9, critDamage: 1.5, multicast: 1.5, aoeRange: 0.9, moveSpeed: 0.8, thorns: 1.5, bonusProjectiles: 5 },
+  );
   assert.equal(s.maxHp, 270);
-  assert.ok(Math.abs(s.haste - 0.15) < 1e-9);
-  assert.equal(s.defense, 0.75, 'defense capped');
+  assert.equal(s.haste, 0.6, 'haste capped at 60%');
+  assert.equal(s.armorDr, 0.75, 'armorDr capped at 75%');
+  assert.equal(s.crit, 0.75, 'crit capped at 75%');
+  assert.equal(s.critDamage, 1.0, 'critDamage capped at +100%');
+  assert.equal(s.multicast, 1.0, 'multicast capped at 100%');
+  assert.equal(s.aoeMul, 1.5, 'aoeMul capped at +50%');
+  assert.equal(s.thorns, 1.0, 'thorns capped at 100%');
+  assert.equal(s.bonusProjectiles, 3, 'bonusProjectiles capped at +3');
 });
 
 for (const classId of ['warrior', 'mage'] as const) {
@@ -604,16 +615,18 @@ runTest('secrets: carry the candle flame to 4 Gallows braziers, Kael rises, slay
 });
 
 runTest('secrets: satchel claims only on survival; save migrates altarPoints + secretsFound', () => {
-  const old = migrate({ version: 3, gold: 5 });
-  assert.equal(old.altarPoints, 0);
-  assert.deepEqual(old.secretsFound, []);
-  claimSatchel(old, { ap: 3, gold: 10, leyGems: 2, scrap: 4, secrets: ['crimsonTrail', 'crimsonTrail'] });
-  assert.equal(old.altarPoints, 3);
-  assert.equal(old.gold, 15);
-  assert.equal(old.leyGems, 2);
-  assert.equal(old.scrap, 4);
-  assert.deepEqual(old.secretsFound, ['crimsonTrail']);
-  const again = migrate(JSON.parse(JSON.stringify(old)));
+  const legacy = migrate({ version: 3, gold: 5 });
+  assert.equal(legacy.gold, 0, 'pre-v5 save resets cleanly');
+  const cur = migrate({ version: 5, gold: 5 });
+  assert.equal(cur.altarPoints, 0);
+  assert.deepEqual(cur.secretsFound, []);
+  claimSatchel(cur, { ap: 3, gold: 10, leyGems: 2, scrap: 4, secrets: ['crimsonTrail', 'crimsonTrail'] });
+  assert.equal(cur.altarPoints, 3);
+  assert.equal(cur.gold, 15);
+  assert.equal(cur.leyGems, 2);
+  assert.equal(cur.scrap, 4);
+  assert.deepEqual(cur.secretsFound, ['crimsonTrail']);
+  const again = migrate(JSON.parse(JSON.stringify(cur)));
   assert.equal(again.altarPoints, 3);
   assert.deepEqual(again.secretsFound, ['crimsonTrail']);
 });

@@ -29,7 +29,7 @@ export type SynergyAction =
   /** Cut every owned ability's cooldown by `seconds`. */
   | { kind: 'cdr'; seconds: number };
 
-export type SynBuffStat = 'attackSpeed' | 'defense' | 'crit' | 'damage' | 'multicast';
+export type SynBuffStat = 'attackSpeed' | 'armorPct' | 'crit' | 'damage' | 'multicast' | 'thorns';
 
 export interface SynergyRule {
   /** hit / crit / kill: an enemy was damaged / crit / killed. hurt: the hero took a hit.
@@ -75,7 +75,7 @@ export const SPEC_SYNERGIES: SpecSynergyDef[] = [
     description: 'Thorns shockwaves Rend foes; killing a bleeding foe hardens you with an Iron Ward.',
     rules: [
       { on: 'hurt', icd: 0.8, do: [{ kind: 'nova', at: 'hero', radius: 110, damage: 10, defenseScale: 1.5, apply: 'bleed', color: '#b8a27a' }] },
-      { on: 'kill', needsAny: ['bleed'], icd: 1.5, do: [{ kind: 'buff', key: 'ironWard', stat: 'defense', amount: 0.08, duration: 4, maxStacks: 1 }] },
+      { on: 'kill', needsAny: ['bleed'], icd: 1.5, do: [{ kind: 'buff', key: 'ironWard', stat: 'armorPct', amount: 0.08, duration: 4, maxStacks: 1 }] },
     ],
   },
   {
@@ -120,11 +120,11 @@ export const SPEC_SYNERGIES: SpecSynergyDef[] = [
       {
         on: 'cast', abilityId: 'judgment', icd: 0.2,
         do: [
-          { kind: 'buff', key: 'bastionDef', stat: 'defense', amount: 0.03, duration: 5, maxStacks: 6 },
+          { kind: 'buff', key: 'bastionDef', stat: 'armorPct', amount: 0.03, duration: 5, maxStacks: 6 },
           { kind: 'buff', key: 'bastionCrit', stat: 'crit', amount: 0.015, duration: 5, maxStacks: 6 },
         ],
       },
-      { on: 'crit', icd: 0.7, do: [{ kind: 'buff', key: 'bastionDef', stat: 'defense', amount: 0.03, duration: 5, maxStacks: 6 }] },
+      { on: 'crit', icd: 0.7, do: [{ kind: 'buff', key: 'bastionDef', stat: 'armorPct', amount: 0.03, duration: 5, maxStacks: 6 }] },
     ],
   },
   {

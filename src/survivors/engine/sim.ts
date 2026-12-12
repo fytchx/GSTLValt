@@ -61,7 +61,7 @@ import { CRATE_RULES, POWER_UPS, type PowerUpId } from '../data/crates';
 import { CRATE_DISCOVERY, DISCOVERY, LANDMARK_TIER, type DiscoveryTier } from '../data/discovery';
 import { ringAt, setPiecesInRect, solidsInRect, type PlacedSetPiece, type Solid } from './worldLayout';
 import { KAEL_ELITE, SECRETS, SECRET_TUNING, type SecretId } from '../data/secrets';
-import { computeRunStats, type RunStats, type StatBonus } from './statCalc';
+import { computeRunStatsForAct, type RunStats, type StatBonus } from './statCalc';
 import { createRunRng, type RunRngStreams } from './rng';
 import { LEY_GEM_SOURCES } from '../data/currencies';
 import type { SoulEchoSnapshot } from './persistence';
@@ -590,8 +590,9 @@ export class SurvivorsSim {
     this.specSynergy = this.specs.length === 2 ? specSynergyFor(this.specs[0].id, this.specs[1].id) ?? null : null;
     this.move = MOVEMENT[(opts.dashId as keyof typeof MOVEMENT) ?? this.spec?.dashId ?? this.cls.dash.id] ?? MOVEMENT[this.cls.dash.id];
     this.endless = !!opts.endless;
-    this.base = computeRunStats(
+    this.base = computeRunStatsForAct(
       this.cls,
+      ACTS[opts.actId ?? 'prison']?.index ?? 1,
       ...(opts.bonuses ?? []),
       ...this.specs.map((sp) => sp.passiveHooks.statBonuses ?? {}),
       this.specSynergy?.statBonuses ?? {},
@@ -721,7 +722,7 @@ export class SurvivorsSim {
       else if (key === 'damage') v += 0.25;
       else if (key === 'moveSpeed') v += 0.2;
     }
-    if (this.shieldWallTime > 0 && key === 'defense') v += 0.5;
+    if (this.shieldWallTime > 0 && key === 'armorPct') v += 0.5;
     if (this.synBuffs.size) for (const b of this.synBuffs.values()) if (b.stat === key) v += b.amount * b.stacks;
     return v;
   }
@@ -1234,9 +1235,9 @@ export class SurvivorsSim {
     if (!e.alive) return;
     const cc = this.critChance;
     const crit = forceCrit || this.rand() < cc;
-    let amount = dmg * this.damageMul * this.base.damageMul * (this.shoutBuff > 0 ? 1.15 : 1);
+    let amount = dmg * this.damageMul * this.base.damageMul * (1 + this.base.weaponPower * 0.015) * (1 + this.base.elementDamage * 0.5) * (this.shoutBuff > 0 ? 1.15 : 1);
     if (this.synergies.has('martyrsVow')) amount *= this.hp < this.maxHp * 0.5 ? 1.35 : 1.15;
-    if (crit) amount *= RUN.critMultiplier + Math.max(0, cc - 0.5);
+    if (crit) amount *= RUN.critMultiplier + this.base.critDamage;
     const echoMastery = (this.passives.echoingStrikes ?? 0) * 0.06;
     if (synergy) amount *= (1 + this.base.mastery + echoMastery) * this.base.synergyMul;
     const vowLv = this.passives.ironVow ?? 0;
@@ -1244,7 +1245,7 @@ export class SurvivorsSim {
     if (e.armorBreak > 0) amount *= 1.25;
     for (const sp of this.specs) {
       const ph = sp.passiveHooks;
-      if (ph.defenseToDamageRatio) amount *= 1 + this.base.defense * ph.defenseToDamageRatio;
+      if (ph.armorToDamageRatio) amount *= 1 + (this.base.armor / 100) * ph.armorToDamageRatio;
       if (ph.execute && e.hp < e.maxHp * ph.execute.belowPct) amount *= 1 + ph.execute.bonus;
       if (ph.statusDamage && e[ph.statusDamage.status] > 0) amount *= 1 + ph.statusDamage.bonus;
     }
@@ -1388,7 +1389,7 @@ export class SurvivorsSim {
     if (e.burn > 0 && this.enhancers.has('cinderheart') && this.blasts.length < 30) this.blasts.push(e.x, e.y, e.maxHp * 0.35);
   }
 
-  private hurtPlayer(dmg: number): void {
+  private hurtPlayer(dmg: number, attacker?: Enemy): void {
     if (this.invuln > 0 || this.devGod || this.state !== 'playing') return;
     if (this.barrier > 0) {
       this.barrier = 0;
@@ -1400,8 +1401,13 @@ export class SurvivorsSim {
       return;
     }
     if (this.enrageTime > 0) dmg *= 1.25;
+    if (this.base.thorns > 0 && attacker && attacker.alive && !this.inProc) {
+      this.inProc = true;
+      this.hurtEnemy(attacker, dmg * this.base.thorns, false, false, false);
+      this.inProc = false;
+    }
     const vowDef = (this.passives.ironVow ?? 0) > 0 && this.hp < this.maxHp * 0.6 ? 0.04 * (this.passives.ironVow ?? 0) : 0;
-    this.hp -= dmg * (1 - Math.min(0.9, this.base.defense + (this.mutator?.defenseBonus ?? 0) + this.burstStat('defense') + vowDef));
+    this.hp -= dmg * (1 - Math.min(0.9, this.base.armorDr + (this.mutator?.defenseBonus ?? 0) + this.burstStat('armorPct') * 0.25 + vowDef));
     this.hurtFlash = 0.18;
     this.sfxQueue.push('hurt');
     if (this.enhancers.has('ironBastion') && this.ironCd <= 0 && this.hp > 0) {
@@ -1504,7 +1510,7 @@ export class SurvivorsSim {
     let m = 1;
     for (const sp of this.specs) m *= sp.passiveHooks.dotTickRateMult ?? 1;
     const ds = this.specSynergy?.dotDefenseScale;
-    if (ds) m *= 1 + this.base.defense * ds;
+    if (ds) m *= 1 + (this.base.armor / 100) * ds;
     return m;
   }
 
@@ -1535,7 +1541,7 @@ export class SurvivorsSim {
       const x = tgt ? tgt.x : this.px;
       const y = tgt ? tgt.y : this.py;
       // grows with the run like an ability would (+8% per hero level)
-      const dmg = act.damage * (1 + 0.08 * (this.level - 1)) * (1 + this.base.defense * (act.defenseScale ?? 0));
+      const dmg = act.damage * (1 + 0.08 * (this.level - 1)) * (1 + (this.base.armor / 100) * (act.defenseScale ?? 0));
       for (const o of this.queryCopy(x, y, act.radius)) {
         if (act.apply === 'burn') this.burnEnemy(o, dmg * 0.4, 2.5);
         else if (act.apply === 'chill') this.chillEnemy(o, 2.5);
@@ -2902,7 +2908,7 @@ export class SurvivorsSim {
       if (e.telegraph <= 0) {
         const dx = this.px - e.tx;
         const dy = this.py - e.ty;
-        if (dx * dx + dy * dy < b.radius * b.radius) this.hurtPlayer(b.damage * e.dmgMul);
+        if (dx * dx + dy * dy < b.radius * b.radius) this.hurtPlayer(b.damage * e.dmgMul, e);
         this.pushFx('nova', e.tx, e.ty, 0, 0, b.radius, '#ff7a2e', 0.3);
       }
       return speed * 0.3;
@@ -3227,7 +3233,7 @@ export class SurvivorsSim {
             e.y = this.py + (oy / d) * min;
             if (e.contactCd <= 0) {
               e.contactCd = 0.45;
-              this.hurtPlayer(def.contactDamage * e.dmgMul * 1.25);
+              this.hurtPlayer(def.contactDamage * e.dmgMul * 1.25, e);
             }
           }
           continue;
@@ -3263,7 +3269,7 @@ export class SurvivorsSim {
             const rdx = this.px - e.aiX;
             const rdy = this.py - e.aiY;
             if (rdx * rdx + rdy * rdy <= 54 * 54) {
-              this.hurtPlayer((def.shotDamage ?? 10) * e.dmgMul);
+              this.hurtPlayer((def.shotDamage ?? 10) * e.dmgMul, e);
             }
             this.pushFx('nova', e.aiX, e.aiY, 0, 0, 54, '#a676e0', 0.32);
           }
@@ -3372,7 +3378,7 @@ export class SurvivorsSim {
 
       if (dist < e.radius + 14 && e.contactCd <= 0) {
         e.contactCd = RUN.contactCooldown;
-        this.hurtPlayer(def.contactDamage * e.dmgMul);
+        this.hurtPlayer(def.contactDamage * e.dmgMul, e);
         if (e.elite && e.affix === 'vampiric') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * (AFFIXES.vampiric.lifesteal ?? 0));
       }
     }
@@ -3387,7 +3393,7 @@ export class SurvivorsSim {
         if (e.kitTele <= 0) {
           const dx = this.px - e.kitX;
           const dy = this.py - e.kitY;
-          if (dx * dx + dy * dy < k.radius * k.radius) this.hurtPlayer(k.damage * e.dmgMul);
+          if (dx * dx + dy * dy < k.radius * k.radius) this.hurtPlayer(k.damage * e.dmgMul, e);
           this.pushFx('nova', e.kitX, e.kitY, 0, 0, k.radius, '#e0a040', 0.3);
         }
         return speed * 0.25;
@@ -3411,7 +3417,7 @@ export class SurvivorsSim {
         const hr = e.radius + 12;
         if (dx * dx + dy * dy < hr * hr && e.contactCd <= 0) {
           e.contactCd = 0.6;
-          this.hurtPlayer(k.damage * e.dmgMul);
+          this.hurtPlayer(k.damage * e.dmgMul, e);
         }
         if (e.kitTele <= 0) e.kitMode = 0;
         return 0;

@@ -159,7 +159,7 @@ export const SurvivorsGame: React.FC = () => {
 
   const finish = useCallback(
     (sim: SurvivorsSim): RunRewards => {
-      let rewards: RunRewards = { gold: 0, leyGems: 0, items: [], runScore: 0, classXpEarned: 0, score: { base: 0, actMul: 1, endlessMul: 1 } };
+      let rewards: RunRewards = { gold: 0, scrap: 0, leyGems: 0, items: [], autoSalvagedCount: 0, runScore: 0, classXpEarned: 0, score: { base: 0, actMul: 1, endlessMul: 1 } };
       update((s) => {
         rewards = runRewards(
           {

@@ -636,7 +636,7 @@ export const SurvivorsHUD: React.FC<{
 
             <div className="v2-pause-stats">
               <div><span>HP</span><b>{Math.ceil(sim.hp)}/{Math.round(sim.maxHp)}</b></div>
-              <div><span>Defense</span><b>{Math.round(sim.base.defense * 100)}%</b></div>
+              <div><span>Armor</span><b>{sim.base.armor} ({Math.round(sim.base.armorDr * 100)}%)</b></div>
               <div><span>Atk Spd</span><b>+{Math.round(sim.attackSpeed * 100)}%</b></div>
               <div><span>Haste</span><b>+{Math.round(sim.haste * 100)}%</b></div>
               <div><span>Multi-Cast</span><b>{Math.round(sim.multicast * 100)}%</b></div>

@@ -320,7 +320,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   const st = effective.stats;
   const cardStats: [string, string, string][] = [
     ['maxHp', 'HP', `${Math.round(st.maxHp)}`],
-    ['defense', 'Def', pctS(st.defense)],
+    ['armor', 'Armor', `${st.armor} (${pctS(st.armorDr)})`],
     ['attackSpeed', 'Atk Spd', pctS(st.attackSpeed)],
     ['haste', 'Haste', pctS(st.haste)],
     ['crit', 'Crit', pctS(st.crit)],

@@ -10,6 +10,15 @@ import type { MovementKind } from './abilities';
 import type { StatBonus } from '../engine/statCalc';
 
 export type ClassId = 'warrior' | 'mage' | 'paladin';
+export type ArmorFamily = 'light' | 'medium' | 'heavy';
+export type WeaponType = '2h_greatsword' | '1h_mace' | '1h_dagger' | 'bow';
+export type OffhandType = 'shield' | 'tome' | 'quiver';
+
+export interface SpecWeaponUnlock {
+  mainhandTypes?: WeaponType[];
+  offhandTypes?: OffhandType[];
+  allowDualWield?: boolean;
+}
 
 /** Damage / delivery tags shared by classes, abilities and gear (chunk 2). */
 export type DamageTag =
@@ -86,8 +95,8 @@ export interface SpecDefinition {
     dotTickRateMult?: number;
     /** Not wired yet: no block mechanic. */
     blockCdrSeconds?: number;
-    /** Each 1.0 defense adds `ratio` to damage (0.3 = 30% of defense as +damage). */
-    defenseToDamageRatio?: number;
+    /** Each 100 Armor adds `ratio` to damage (0.3 = +30% damage per 100 Armor). */
+    armorToDamageRatio?: number;
     /** Enemies under `belowPct` HP take `bonus` extra damage. */
     execute?: { belowPct: number; bonus: number };
     /** Enemies with this status take `bonus` extra damage. */
@@ -119,9 +128,13 @@ export interface ClassDefinition {
 
   // --- base stats
   maxHp: number;
-  /** Fraction of incoming damage removed (0.18 = 18%). */
-  defense: number;
   speed: number;
+  // --- data-driven equipment rules
+  armorFamily: ArmorFamily;
+  allowedArmorFamilies: ArmorFamily[];
+  allowedMainhandTypes: WeaponType[];
+  allowedOffhandTypes: OffhandType[];
+  specWeaponUnlocks?: Record<string, SpecWeaponUnlock>;
 
   // --- identity
   affinityTags: DamageTag[];
@@ -162,8 +175,14 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     title: 'Iron & Blood',
     flavor: 'Plate, axes and fury. Wades into the swarm and stays there.',
     maxHp: 240,
-    defense: 0.18,
     speed: 135,
+    armorFamily: 'heavy',
+    allowedArmorFamilies: ['heavy'],
+    allowedMainhandTypes: ['2h_greatsword'],
+    allowedOffhandTypes: [],
+    specWeaponUnlocks: {
+      spec_fury: { mainhandTypes: ['1h_mace', '1h_dagger'], allowDualWield: true },
+    },
     affinityTags: ['physical', 'bleed', 'melee', 'aoe'],
     dash: { id: 'charge' },
     resource: {
@@ -198,7 +217,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       {
         id: 'spec_protection', name: 'Protection', startingAbilityId: 'thunderClap', dashId: 'protectionBulwark',
         passiveDescription: '30% of your Defense becomes damage. Getting hit sends out a thorns shockwave.',
-        passiveHooks: { defenseToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } }
+        passiveHooks: { armorToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } }
       },
     ],
     initialUnlocks: ['heroicStrike', 'cleave', 'throwingAxe'],
@@ -213,8 +232,11 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     title: 'Arcane, Fire & Frost',
     flavor: 'Fragile, fast and devastating at range. Blink out of trouble.',
     maxHp: 180,
-    defense: 0.08,
     speed: 142,
+    armorFamily: 'light',
+    allowedArmorFamilies: ['light'],
+    allowedMainhandTypes: ['1h_dagger'],
+    allowedOffhandTypes: ['tome'],
     affinityTags: ['fire', 'frost', 'arcane', 'projectile', 'aoe'],
     dash: { id: 'blink' },
     resource: {
@@ -260,8 +282,11 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     title: 'Flame & Faith',
     flavor: 'A crimson zealot of the white spire. Hammer, banner and holy fire.',
     maxHp: 260,
-    defense: 0.2,
     speed: 128,
+    armorFamily: 'heavy',
+    allowedArmorFamilies: ['heavy'],
+    allowedMainhandTypes: ['1h_mace'],
+    allowedOffhandTypes: ['shield'],
     affinityTags: ['radiant', 'fire', 'melee', 'aoe', 'shield'],
     dash: { id: 'charge' },
     resource: {
@@ -290,7 +315,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       {
         id: 'spec_sentinel', name: 'Sentinel', startingAbilityId: 'judgment', dashId: 'sentinelBarrier',
         passiveDescription: '+15% Defense. Getting hit cuts Judgment\'s cooldown by 0.25s.',
-        passiveHooks: { statBonuses: { defense: 0.15 }, blockCdrSeconds: 0.25, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
+        passiveHooks: { statBonuses: { armorPct: 0.25, thorns: 0.2 }, blockCdrSeconds: 0.25, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
       },
       {
         id: 'spec_inquisition', name: 'Inquisition', startingAbilityId: 'purgingFlame', dashId: 'inquisitionBlind',

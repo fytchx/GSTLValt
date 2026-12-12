@@ -56,17 +56,18 @@ const SLOT_SIL: Record<GearSlot, string> = {
   armor: 'sil_armor',
   gloves: 'slotGloves',
   boots: 'sil_boots',
-  ring: 'sil_ring',
+  ring1: 'sil_ring',
+  ring2: 'sil_ring',
   relic: 'sil_relic',
 };
 const silhouette = (slot: GearSlot) => kit(SLOT_SIL[slot]) || iconFor(SLOT_SIL[slot]) || iconFor(`slot_${slot}`) || undefined;
 
 /** Reliquary layout (DECISIONS 12-09: 8 slots). */
 const LEFT_COL: GearSlot[] = ['helm', 'armor', 'gloves', 'boots'];
-const RIGHT_COL: GearSlot[] = ['ring', 'relic'];
+const RIGHT_COL: GearSlot[] = ['ring1', 'relic', 'ring2'];
 const PLINTHS: GearSlot[] = ['weapon', 'offhand'];
 
-const STAT_ORDER: GearStat[] = ['haste', 'attackSpeed', 'mastery', 'crit', 'defense', 'maxHp', 'moveSpeed', 'multicast', 'pull'];
+const STAT_ORDER: GearStat[] = ['haste', 'critChance', 'critDamage', 'multicast', 'aoeRange', 'elementDamage', 'armorPct', 'maxHp', 'moveSpeed', 'regenPct', 'resist', 'thorns', 'lifeOnKill'];
 
 function totals(item: GearItem | null | undefined): Partial<Record<GearStat, number>> {
   const out: Partial<Record<GearStat, number>> = {};

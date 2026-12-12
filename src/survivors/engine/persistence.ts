@@ -8,7 +8,7 @@ import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
 import { dailyQuestsFor, DAILY_QUEST_GEMS, utcDayKey, type DailyQuestDef } from '../data/dailyQuests';
 import { LEGACY_TALENT_COST, TALENT_TREES, nextRankCost, type TalentNode } from '../data/talentTrees';
-import { meetsLevel, type GearItem } from './lootAndCraft';
+import { canEquipItem, type GearItem, type LootFilterConfig } from './lootAndCraft';
 import type { Equipped } from './statCalc';
 
 export const SAVE_KEY = 'dreadspire.survivors.save';
@@ -18,7 +18,7 @@ export const SAVE_KEY = 'dreadspire.survivors.save';
  *    level-gated specs/manual abilities, per-class records, gear level
  *    requirements, Ascendance removed.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface ClassRecord {
   runs: number;
@@ -76,6 +76,7 @@ export interface SaveData {
   altarPoints: number;
   /** Secrets claimed at least once (awakens their Altar Seal / lore). */
   secretsFound: string[];
+  lootFilter: LootFilterConfig;
 }
 
 function emptyRecord(): ClassRecord {
@@ -83,7 +84,7 @@ function emptyRecord(): ClassRecord {
 }
 
 function emptyEquipped(): Equipped {
-  return { weapon: null, offhand: null, helm: null, armor: null, gloves: null, boots: null, ring: null, relic: null };
+  return { helm: null, armor: null, gloves: null, boots: null, ring1: null, relic: null, ring2: null, weapon: null, offhand: null };
 }
 
 export function newSave(): SaveData {
@@ -112,6 +113,7 @@ export function newSave(): SaveData {
     classRecords: Object.fromEntries(classes.map((c) => [c, emptyRecord()])) as Record<ClassId, ClassRecord>,
     altarPoints: 0,
     secretsFound: [],
+    lootFilter: { enabled: false, minRarity: 'common' },
   };
 }
 
@@ -120,6 +122,8 @@ export function migrate(raw: unknown): SaveData {
   const base = newSave();
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<SaveData> & { talentEssence?: number; leyEmbers?: number };
+  // Overhaul reset (SAVE_VERSION 5): drop legacy 8-slot / Defense % saves cleanly
+  if (typeof r.version !== 'number' || r.version < SAVE_VERSION) return base;
   const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
   const s: SaveData = {
     ...base,
@@ -137,6 +141,7 @@ export function migrate(raw: unknown): SaveData {
     altarPoints: num(r.altarPoints, 0),
     altarSpecRank: Math.min(3, Math.floor(num(r.altarSpecRank, 0))),
     secretsFound: Array.isArray(r.secretsFound) ? r.secretsFound.filter((x: unknown) => typeof x === 'string') : [],
+    lootFilter: r.lootFilter && typeof r.lootFilter === 'object' ? { enabled: !!r.lootFilter.enabled, minRarity: r.lootFilter.minRarity ?? 'common' } : { enabled: false, minRarity: 'common' },
     record: { ...base.record, ...(r.record ?? {}) },
     lastEcho: r.lastEcho && typeof r.lastEcho.label === 'string' ? r.lastEcho : undefined,
     daily:
@@ -271,8 +276,8 @@ export function activeSpecIds(save: SaveData, classId: ClassId, picked: readonly
 }
 
 /** Equip is blocked until the class reaches the item's required level. */
-export function canEquip(save: SaveData, classId: ClassId, item: GearItem): boolean {
-  return meetsLevel(item, classLevel(save, classId));
+export function canEquip(_save: SaveData, classId: ClassId, item: GearItem, specIds: string[] = []): boolean {
+  return canEquipItem(classId, item, specIds);
 }
 
 /** Count a finished run on the class's own record. */

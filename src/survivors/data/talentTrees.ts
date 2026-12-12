@@ -61,14 +61,14 @@ export const TALENT_TREES: Record<ClassId, TalentNode[]> = {
   warrior: [
     ...core(),
     node('bloodletting', 'Bloodletting', 'crit', { physicalDamage: 0.06, bleedDamage: 0.06, crit: 0.03 }, '+6% Physical & Bleed damage, +3% Crit per rank'),
-    node('juggernaut', 'Juggernaut Plating', 'defense', { maxHp: 35, defense: 0.03 }, '+35 Max HP, +3% Defense per rank'),
+    node('juggernaut', 'Juggernaut Plating', 'armor', { maxHp: 35, armorPct: 0.05 }, '+35 Max HP, +5% Armor per rank'),
     node('whirlwind_tempo', 'Whirlwind Tempo', 'attackSpeed', { attackSpeed: 0.05, aoeRadius: 0.05 }, '+5% Attack Speed, +5% AoE radius per rank'),
     node('executioner', "Executioner's Momentum", 'maxHp', { killHeal: 0.004, dashCooldown: 0.08 }, 'Kills heal 0.4% Max HP, -8% manual ability cooldown per rank'),
   ],
   mage: [
     ...core(),
     node('pyreheart', 'Pyreheart', 'mastery', { fireDamage: 0.12, burnDuration: 0.15 }, '+12% Burn & Fire damage, +15% Burn duration per rank'),
-    node('rimevein', 'Rimevein', 'defense', { frostDamage: 0.1, chillSlow: 0.2 }, '+10% Frost damage, +20% Chill/Freeze per rank'),
+    node('rimevein', 'Rimevein', 'armor', { frostDamage: 0.1, chillSlow: 0.2 }, '+10% Frost damage, +20% Chill/Freeze per rank'),
     node('ley_echo', 'Ley-Echo', 'multicast', { multicast: 0.05, haste: 0.05 }, '+5% Multi-Cast, +5% Haste per rank'),
     node('aether_ward', 'Aether Ward', 'pull', { maxHp: 20, pull: 0.12, dashCooldown: 0.08 }, '+20 Max HP, +12% Essence pull, -8% manual ability cooldown per rank'),
   ],
@@ -76,7 +76,7 @@ export const TALENT_TREES: Record<ClassId, TalentNode[]> = {
     ...core(),
     node('sanctified_mend', 'Sanctified Mend', 'maxHp', { healingReceived: 0.2, regenPct: 0.006 }, '+20% healing received, +0.6% Max HP/s regen per rank'),
     node('sacred_pyre', 'Sacred Pyre', 'mastery', { radiantDamage: 0.08, fireDamage: 0.08, mastery: 0.05 }, '+8% Radiant & Fire damage, +5% Mastery per rank'),
-    node('bulwark_faith', 'Bulwark of Faith', 'defense', { defense: 0.04, maxHp: 40 }, '+4% Defense, +40 Max HP per rank'),
+    node('bulwark_faith', 'Bulwark of Faith', 'armor', { armorPct: 0.06, thorns: 0.04, maxHp: 40 }, '+6% Armor, +4% Thorns, +40 Max HP per rank'),
     node('zealous_stride', 'Zealous Stride', 'attackSpeed', { attackSpeed: 0.05, dashCooldown: 0.08 }, '+5% Attack Speed, -8% manual ability cooldown per rank'),
   ],
 };

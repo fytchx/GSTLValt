@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   CLASSES,
-  CORE_STATS,
+  SLOT_AFFIX_POOLS,
   ENHANCERS,
   ENHANCE_COST,
   GEAR_SLOTS,
@@ -14,7 +14,7 @@ import {
   type GearStat,
 } from '../src/survivors/data/index';
 import { dailyQuestsFor } from '../src/survivors/data/dailyQuests';
-import { descentScore, enhance, enhanceCost, generateGear, REROLL_AFFIX_COST, REROLL_VALUE_COST, rerollAffix, rerollEnchant, rerollValue, statRange, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
+import { canEquipItem, descentScore, enhance, enhanceCost, generateGear, isOffhandLocked, REROLL_VALUE_COST, rerollAffix, rerollAffixCost, rerollEnchant, rerollValue, statRange, rollRarity, runRewards, salvageValue } from '../src/survivors/engine/lootAndCraft';
 import { classLevelForXp, classXpProgress, xpForNextClassLevel } from '../src/survivors/data/altar';
 import { canEquip, canRankUp, claimDaily, recordDailyProgress, syncDaily, rankUpTalent, refundTalents, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, activeSpecIds, equippedItems, loadSave, migrate, newSave, offerAtAltar, writeSave, SAVE_KEY, SAVE_VERSION, type KV } from '../src/survivors/engine/persistence';
 import { activeEnhancers, computeRunStats, enhancedValue, gearBonus, talentBonus } from '../src/survivors/engine/statCalc';
@@ -44,22 +44,22 @@ class MemStore implements KV {
   }
 }
 
-runTest('exact stat count per rarity (1/2/3/4/5), distinct stats, enhancer only on Legendary', () => {
+runTest('overhaul affix counts, 6-stat slot pools, distinct stats, enhancer only on Legendary', () => {
   const rand = seeded(1);
   let n = 0;
   for (const rarity of RARITIES) {
     for (const slot of GEAR_SLOTS) {
-      for (let k = 0; k < 50; k++) {
+      for (let k = 0; k < 40; k++) {
         const it = generateGear(`t${n++}`, rand, { rarity, slot });
-        assert.equal(it.stats.length, RARITY[rarity].stats, `${rarity} ${slot}`);
+        const bonus = it.weaponType === '2h_greatsword' || it.weaponType === 'bow' ? 1 : 0;
+        assert.ok(it.stats.length >= RARITY[rarity].minStats + bonus && it.stats.length <= RARITY[rarity].maxStats + bonus, `${rarity} ${slot}`);
         assert.equal(new Set(it.stats.map((s) => s.stat)).size, it.stats.length, 'distinct');
         assert.equal(!!it.enhancer, rarity === 'legendary');
         for (const s of it.stats) assert.ok(s.value > 0);
-        if (RARITIES.indexOf(rarity) < 2) for (const s of it.stats) assert.ok(CORE_STATS.includes(s.stat), 'secondary stats only Rare+');
       }
     }
   }
-  assert.deepEqual(RARITIES.map((r) => RARITY[r].stats), [1, 2, 3, 4, 5]);
+  for (const slot of GEAR_SLOTS) assert.equal(SLOT_AFFIX_POOLS[slot].length, 6, `${slot} has 6 affixes`);
 });
 
 runTest('Legendary enhancer matches the requested class', () => {
@@ -95,9 +95,10 @@ runTest('salvage yields 5/12/25/50/100 Scrap (+half of enhance Scrap), Legendari
   assert.equal(salvageValue(leg).leyGems, 3);
 });
 
-runTest('v3: gear carries a class-level requirement by rarity', () => {
+runTest('overhaul: zero rarity level gates (every item equippable at Lv 1)', () => {
   const rand = seeded(5);
-  assert.deepEqual(RARITIES.map((r) => generateGear('q', rand, { rarity: r }).requiredLevel), [0, 3, 7, 12, 17]);
+  assert.deepEqual(RARITIES.map((r) => generateGear('q', rand, { rarity: r }).requiredLevel), [1, 1, 1, 1, 1]);
+  assert.equal(canEquipItem('warrior', generateGear('q2', rand, { rarity: 'legendary', classId: 'warrior' })), true);
 });
 
 runTest('enhancement +0..+5 costs the curve, needs both currencies, caps at +5', () => {
@@ -118,23 +119,25 @@ runTest('enhancement +0..+5 costs the curve, needs both currencies, caps at +5',
   assert.ok(Math.abs(enhancedValue(0.1, 5) - 0.15) < 1e-9, '+10% per rank');
 });
 
-runTest('statCalc aggregates class base + gear (with +) + Skill Tree', () => {
-  const g1 = { id: 'a', slot: 'weapon' as const, rarity: 'uncommon' as const, name: 'x', plus: 2, stats: [{ stat: 'haste' as GearStat, value: 0.05 }, { stat: 'crit' as GearStat, value: 0.02 }] };
-  const g2 = { id: 'b', slot: 'armor' as const, rarity: 'rare' as const, name: 'y', plus: 0, stats: [{ stat: 'haste' as GearStat, value: 0.03 }, { stat: 'maxHp' as GearStat, value: 12 }, { stat: 'defense' as GearStat, value: 0.04 }] };
-  const gb = gearBonus([g1, g2, null]);
+runTest('statCalc aggregates class base + gear (with + & dual-wield) + Skill Tree', () => {
+  const g1 = { id: 'a', slot: 'weapon' as const, rarity: 'uncommon' as const, name: 'x', plus: 2, requiredLevel: 1, baseWeaponPower: 10, weaponType: '1h_mace' as const, stats: [{ stat: 'haste' as GearStat, value: 0.05 }, { stat: 'critChance' as GearStat, value: 0.02 }] };
+  const g1Off = { id: 'a2', slot: 'offhand' as const, rarity: 'common' as const, name: 'x2', plus: 0, requiredLevel: 1, baseWeaponPower: 10, weaponType: '1h_mace' as const, stats: [] };
+  const g2 = { id: 'b', slot: 'armor' as const, rarity: 'rare' as const, name: 'y', plus: 0, requiredLevel: 1, baseArmor: 50, stats: [{ stat: 'haste' as GearStat, value: 0.03 }, { stat: 'maxHp' as GearStat, value: 12 }, { stat: 'armorPct' as GearStat, value: 0.05 }] };
+  const gb = gearBonus([g1, g1Off, g2, null]);
   assert.ok(Math.abs((gb.haste ?? 0) - (0.05 * 1.2 + 0.03)) < 1e-9);
+  assert.equal(gb.weaponPower, 10 * 1.2 + 10 * 0.6, 'dual wield 1.0x + 0.6x');
   const tb = talentBonus('warrior', { vault_tempo: 2, juggernaut: 9 /* clamped to 3 */, bloodletting: 1 });
   assert.ok(Math.abs((tb.haste ?? 0) - 0.08) < 1e-9);
-  assert.ok(Math.abs((tb.defense ?? 0) - 0.09) < 1e-9);
+  assert.ok(Math.abs((tb.armorPct ?? 0) - 0.15) < 1e-9);
   assert.equal(tb.maxHp, 105);
   assert.ok(Math.abs((tb.physicalDamage ?? 0) - 0.06) < 1e-9);
   const rs = computeRunStats(CLASSES.warrior, gb, tb);
   assert.equal(rs.maxHp, 240 + 12 + 105);
   assert.ok(Math.abs(rs.haste - (0.06 + 0.03 + 0.08)) < 1e-9);
-  assert.ok(Math.abs(rs.defense - (0.18 + 0.04 + 0.09)) < 1e-9);
+  assert.equal(rs.armor, Math.round(50 * 1.2));
+  assert.ok(Math.abs(rs.armorDr - rs.armor / (rs.armor + 100)) < 1e-9);
   assert.ok(Math.abs(rs.crit - (0.08 + 0.024 + 0.03)) < 1e-9);
   assert.ok(Math.abs(rs.tagDamage.physical - 0.06) < 1e-9);
-  // the sim honours them
   const sim = new SurvivorsSim({ classId: 'warrior', bonuses: [gb, tb], rerollTokens: 2 });
   assert.equal(sim.maxHp, 357);
   assert.equal(sim.rerolls, 2);
@@ -176,7 +179,7 @@ runTest('v3 class tree: 6 nodes, Gold + Ley Gem costs, Vault Arsenal (Multi-Cast
   assert.equal(s.leyGems, 10);
   assert.equal(s.talents.warrior.starter_slots ?? 0, 0);
   // legacy ranks refund as Ley Gems
-  assert.equal(migrate({ version: 2, talents: { warrior: { might: 3, keystone: 1 } } }).leyGems, 9);
+  assert.equal(migrate({ version: 2, talents: { warrior: { might: 3, keystone: 1 } } }).leyGems, 0, 'pre-v5 resets');
 });
 
 runTest('enhancers: only the matching class activates; each does something', () => {
@@ -263,42 +266,40 @@ runTest('save round-trips, migrates junk, and drops dangling equips', () => {
   const s = newSave();
   s.gold = 321;
   s.talents.mage.ley_echo = 2;
-  const it = generateGear('g1', seeded(9), { slot: 'ring', rarity: 'epic' });
+  const it = generateGear('g1', seeded(9), { slot: 'ring1', rarity: 'epic' });
   s.inventory.push(it);
-  s.equipped.mage.ring = 'g1';
+  s.equipped.mage.ring1 = 'g1';
   s.equipped.warrior.weapon = 'nope';
   writeSave(s, store);
   const back = loadSave(store);
   assert.equal(back.gold, 321);
   assert.equal(back.talents.mage.ley_echo, 2);
-  assert.equal(equippedItems(back, 'mage')[GEAR_SLOTS.indexOf('ring')]?.id, 'g1');
+  assert.equal(equippedItems(back, 'mage')[GEAR_SLOTS.indexOf('ring1')]?.id, 'g1');
   assert.equal(back.equipped.warrior.weapon, null);
   store.setItem(SAVE_KEY, '{not json');
   assert.equal(loadSave(store).gold, 0);
-  assert.equal(migrate({ gold: -5, rerollTokens: 99 }).gold, 0);
-  assert.equal(migrate({ rerollTokens: 99 }).rerollTokens, 5);
+  assert.equal(migrate({ version: SAVE_VERSION, gold: -5, rerollTokens: 99 }).gold, 0);
+  assert.equal(migrate({ version: SAVE_VERSION, rerollTokens: 99 }).rerollTokens, 5);
   assert.equal(loadSave(null).version, SAVE_VERSION);
   void STEP;
 });
 
-runTest('save v3: v1/v2 saves migrate to 8 slots and Ley Gems', () => {
-  const v1 = {
-    version: 1,
-    gold: 50,
-    inventory: [{ id: 'a', slot: 'ring', rarity: 'rare', name: 'Ley-Ring', stats: [{ stat: 'crit', value: 0.02 }], plus: 0 }],
+runTest('save v5: 9 slots, auto-salvage filter, and clean reset of pre-v5 saves', () => {
+  const old = migrate({
+    version: 4,
+    gold: 999,
+    inventory: [{ id: 'a', slot: 'ring1', rarity: 'rare', name: 'Ley-Ring', stats: [{ stat: 'defense', value: 0.02 }], plus: 0 }],
     equipped: { mage: { weapon: null, helm: null, armor: null, boots: null, relic: null, ring: 'a' } },
-  };
-  const s = migrate(v1);
-  assert.equal(s.version, SAVE_VERSION);
-  assert.equal(s.leyGems, 0);
-  assert.equal(s.equipped.mage.ring, 'a');
-  assert.equal(s.equipped.mage.gloves, null);
-  assert.equal(s.equipped.mage.offhand, null);
-  assert.equal(GEAR_SLOTS.length, 8);
-  assert.equal(migrate({ leyGems: 7 }).leyGems, 7);
-  // v2 Ley Embers + Talent Essence convert 1:1 into Ley Gems
-  assert.equal(migrate({ version: 2, leyEmbers: 4, talentEssence: 9 }).leyGems, 13);
-  assert.equal(s.inventory[0].requiredLevel, 7);
+  });
+  assert.equal(old.version, SAVE_VERSION);
+  assert.equal(old.gold, 0);
+  assert.equal(old.inventory.length, 0);
+  assert.equal(old.equipped.mage.ring1, null);
+  assert.equal(old.equipped.mage.ring2, null);
+  assert.equal(GEAR_SLOTS.length, 9);
+  const v5 = migrate({ version: SAVE_VERSION, leyGems: 7, lootFilter: { enabled: true, minRarity: 'rare' } });
+  assert.equal(v5.leyGems, 7);
+  assert.equal(v5.lootFilter.enabled, true);
   // plain short runs pay no gems; 5:00 survival pays one
   let n = 0;
   const next = () => `x${n++}`;
@@ -351,8 +352,11 @@ runTest('v3 forge: reroll value, affix and enchant', () => {
   const before = item.stats[0].stat;
   // affix: Gold + Scrap, a distinct stat
   assert.equal(rerollAffix(item, 0, { gold: 0, scrap: 0 }, () => 0.9), null);
-  const w = rerollAffix(item, 0, { gold: REROLL_AFFIX_COST.gold, scrap: REROLL_AFFIX_COST.scrap }, () => 0.9);
+  const c0 = rerollAffixCost(item);
+  const w = rerollAffix(item, 0, { gold: c0.gold, scrap: c0.scrap }, () => 0.9);
   assert.deepEqual(w, { gold: 0, scrap: 0 });
+  const c1 = rerollAffixCost(item);
+  assert.equal(c1.scrap, Math.round(c0.scrap * 1.5), '+50% reroll escalation');
   assert.notEqual(item.stats[0].stat, before);
   assert.equal(new Set(item.stats.map((x) => x.stat)).size, item.stats.length);
   // value: Gold by rarity, stays inside the range
@@ -443,16 +447,16 @@ runTest('v4: class levels gate specs (Lv 0/5/15), manuals (Lv 5/10/15) and Spec 
   }
   assert.equal(a.unlockedMoves.mage.length, 1, 'Altar ranks do not grant manuals');
   // v3 -> v4 migrate keeps working and opens spec 1
-  const m = migrate({ version: 3, starterSlots: { warrior: 3 }, classXp: { mage: xpAt(6) } });
-  assert.equal(m.version, 4);
+  const m = migrate({ version: SAVE_VERSION, classXp: { mage: xpAt(6) } });
+  assert.equal(m.version, SAVE_VERSION);
   assert.deepEqual(m.unlockedSpecs.warrior, ['spec_arms']);
   assert.equal(m.unlockedSpecs.mage.length, 2);
   assert.equal(m.altarSpecRank, 0);
   assert.equal('starterSlots' in m, false);
-  // gear level requirement blocks equipping
-  const leg = generateGear('L', seeded(3), { rarity: 'legendary', classId: 'mage' });
-  assert.equal(canEquip(s, 'mage', leg), false);
-  assert.equal(canEquip(s, 'warrior', leg), true);
+  // no rarity level gates; class armor/weapon rules govern equipping
+  const leg = generateGear('L', seeded(3), { rarity: 'legendary', slot: 'armor', classId: 'mage' });
+  assert.equal(canEquip(s, 'mage', leg), true);
+  assert.equal(canEquip(s, 'warrior', leg), false, 'Warrior cannot equip Light armor');
   // per-class records
   recordClassRun(s, 'mage', { won: true, time: 610, score: 4000, endlessTime: 10 });
   assert.deepEqual(s.classRecords.mage, { runs: 1, wins: 1, bestTime: 610, bestScore: 4000, bestEndlessTime: 10 });
@@ -517,7 +521,7 @@ runTest('v4 Spec Synergy: two specs give both starters, both passives, and the p
   const two = new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication', 'spec_sentinel'], seed: 2 });
   assert.deepEqual(two.starters, ['zealotStrike', 'judgment']);
   assert.equal(two.specSynergy?.id, 'syn_bastion');
-  assert.ok(two.base.defense > new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication'], seed: 2 }).base.defense, 'Sentinel passive applies');
+  assert.ok(two.base.thorns > new SurvivorsSim({ classId: 'paladin', specIds: ['spec_vindication'], seed: 2 }).base.thorns, 'Sentinel passive applies');
 
   // Hammer of the Bastion: Judgment casts stack Defense
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -536,4 +540,11 @@ runTest('v4 Spec Synergy: two specs give both starters, both passives, and the p
   for (const f of foes) f.hp = f.maxHp = 1e6;
   for (let i = 0; i < 60 * 8; i++) mg.step();
   assert.ok(foes.some((f) => f.hp < 1e6));
+});
+
+runTest('overhaul: auto-salvage filter and 2H offhand lock', () => {
+  const r = runRewards({ time: 300, level: 8, kills: 200, won: true, goldFound: 50, classId: 'warrior', chests: 2 }, seeded(9), () => 'id', { enabled: true, minRarity: 'epic' });
+  assert.ok(r.autoSalvagedCount > 0 && r.scrap > 0, 'filtered drops auto-salvaged into Scrap');
+  const gs = generateGear('w2h', seeded(1), { slot: 'weapon', classId: 'warrior' });
+  assert.equal(isOffhandLocked(gs), true, '2H Greatsword locks offhand');
 });
