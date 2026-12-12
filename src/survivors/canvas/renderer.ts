@@ -1174,6 +1174,24 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = 1;
     }
 
+    // traps (Snare Trap, Minefield, Trap Roll)
+    for (const tr of sim.traps) {
+      if (tr.x < left || tr.x > right || tr.y < top || tr.y > bottom) continue;
+      ctx.save();
+      ctx.strokeStyle = tr.armed ? tr.color : 'rgba(230, 184, 76, 0.45)';
+      ctx.fillStyle = tr.armed ? 'rgba(230, 184, 76, 0.16)' : 'rgba(230, 184, 76, 0.06)';
+      ctx.lineWidth = tr.armed ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, tr.radius * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = tr.armed ? tr.color : '#8b8d9a';
+      ctx.fill();
+      ctx.restore();
+    }
+
     // gems
     for (const g of sim.gems) {
       if (g.x < left || g.x > right || g.y < top || g.y > bottom) continue;
@@ -1419,6 +1437,31 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = 0.6;
       ctx.stroke();
       ctx.globalAlpha = 1;
+    }
+
+    // pets (Companion Hound, Stampede beasts)
+    for (const pt of sim.pets) {
+      if (!pt.alive) continue;
+      if (pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) continue;
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.scale(pt.facing, 1);
+      ctx.fillStyle = pt.tempLife > 0 ? 'rgba(126, 230, 149, 0.65)' : '#7ee695';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pt.radius, pt.radius * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#18241d';
+      ctx.beginPath();
+      ctx.arc(pt.radius * 0.45, -2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      if (pt.hp < pt.maxHp) {
+        const bw = 24;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(pt.x - bw / 2, pt.y - pt.radius - 8, bw, 3);
+        ctx.fillStyle = '#5cd675';
+        ctx.fillRect(pt.x - bw / 2, pt.y - pt.radius - 8, bw * Math.max(0, pt.hp / pt.maxHp), 3);
+      }
     }
 
     // player aura + dash afterimages (artistic flare so hero always pops in swarms)

@@ -3,6 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
+  CLASS_ORDER,
   CLASSES,
   ELITE_KITS,
   GEAR_SLOTS,
@@ -417,7 +418,7 @@ function median(values: number[]): number {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const clsArg = String(args.class ?? 'all');
-  const classes: ClassId[] = clsArg === 'all' ? ['warrior', 'mage', 'paladin'] : [clsArg as ClassId];
+  const classes: ClassId[] = clsArg === 'all' ? CLASS_ORDER : [clsArg as ClassId];
   const runs = Math.max(1, Number(args.runs ?? 10));
   const bot = (args.bot as BotMode) ?? 'smart';
   const draft = (args.draft as DraftMode) ?? 'synergy';

@@ -9,7 +9,7 @@
 import type { MovementKind } from './abilities';
 import type { StatBonus } from '../engine/statCalc';
 
-export type ClassId = 'warrior' | 'mage' | 'paladin';
+export type ClassId = 'warrior' | 'mage' | 'paladin' | 'hunter';
 export type ArmorFamily = 'light' | 'medium' | 'heavy';
 export type WeaponType = '2h_greatsword' | '1h_mace' | '1h_dagger' | 'bow';
 export type OffhandType = 'shield' | 'tome' | 'quiver';
@@ -22,11 +22,11 @@ export interface SpecWeaponUnlock {
 
 /** Damage / delivery tags shared by classes, abilities and gear (chunk 2). */
 export type DamageTag =
-  | 'physical' | 'bleed' | 'fire' | 'frost' | 'arcane' | 'radiant' | 'shadow'
+  | 'physical' | 'bleed' | 'fire' | 'frost' | 'arcane' | 'radiant' | 'shadow' | 'poison'
   | 'melee' | 'projectile' | 'aoe' | 'dot' | 'shield';
 
 export const DAMAGE_TAGS: DamageTag[] = [
-  'physical', 'bleed', 'fire', 'frost', 'arcane', 'radiant', 'shadow',
+  'physical', 'bleed', 'fire', 'frost', 'arcane', 'radiant', 'shadow', 'poison',
   'melee', 'projectile', 'aoe', 'dot', 'shield',
 ];
 
@@ -93,6 +93,17 @@ export interface AbilityMod {
   repeatDelay?: number;
   repeatScale?: number;
   reverseWave?: boolean;
+  alwaysCrit?: boolean;
+  trapArmMul?: number;
+  trapCount?: number;
+  trapSlow?: number;
+  trapSlowSec?: number;
+  petCountAdd?: number;
+  petDamageInherit?: number;
+  petDamageInheritDelta?: number;
+  petHpInherit?: number;
+  petScale?: number;
+  petRespawnSec?: number;
 }
 
 export interface NthCastTrigger {
@@ -147,7 +158,7 @@ export interface SpecHookSet {
   thornsMult?: number;
   execute?: { belowPct: number; bonus: number };
   executeOverride?: { belowPct?: number; bonus?: number };
-  statusDamage?: { status: 'chill' | 'burn' | 'bleed' | 'stun'; bonus: number };
+  statusDamage?: { status: 'chill' | 'burn' | 'bleed' | 'stun' | 'poison'; bonus: number };
   everyNthCast?: NthCastTrigger;
   extraEveryNthCasts?: NthCastTrigger[];
   extraOnCrits?: { abilityId: string; scale: number; icd: number }[];
@@ -169,13 +180,29 @@ export interface SpecHookSet {
   absorbShieldOnBurst?: { pctMaxHp: number; doubleThornsSec?: number };
   healOnBurstPct?: number;
   healOnDashPct?: number;
-  nearbyStatusDr?: { status: 'chill' | 'burn' | 'bleed' | 'stun'; count: number; radius: number; dr: number };
+  nearbyStatusDr?: { status: 'chill' | 'burn' | 'bleed' | 'stun' | 'poison'; count: number; radius: number; dr: number };
   chainedMulticast?: { factor: number; maxExtra: number };
   killCooldownRefund?: { abilityId: string; belowPct: number; refundFraction: number };
   spreadStatusOnDeath?: { status: 'bleed'; radius: number };
   resourceOnCrit?: number;
   groundDebuff?: { abilityId: string; damageTakenBonus: number; dur: number };
-  standingStillBuff?: { delay: number; dr: number; abilityId: string; hasteBonus: number };
+  standingStillBuff?: { delay: number; dr?: number; abilityId?: string; hasteBonus?: number; damageBonus?: number };
+  /** Pet & Trap generic hooks (Hunter / future summoners). */
+  petBaseConfig?: { damageInherit: number; hpInherit: number; respawnSec: number; count: number };
+  petApplyBleed?: boolean;
+  petCommandNth?: { n: number; tag?: DamageTag; scale: number };
+  perPetCrit?: number;
+  tempSummonOnBurst?: { count: number; duration: number; damageInherit: number };
+  livingPetDr?: number;
+  onPetDeathDamageBuff?: { bonus: number; duration: number };
+  noPetBonus?: { damageBonus?: number; pierceAdd?: number; tag?: DamageTag };
+  markOnHit?: { bonusDamage: number; duration: number; firstHitOnly?: boolean };
+  burstGuaranteedCrit?: { charges: number; pierceAll?: boolean };
+  trapStunSec?: number;
+  trapBurnGround?: { duration: number; scale: number };
+  trapDropOnBurst?: { count: number; radius: number };
+  trapChain?: { range: number; damageStep: number };
+  dashDropsTrapAtDest?: boolean;
 }
 
 /** Specialization (chunk 4). Ids live in their own namespace (`spec_*`). */
@@ -407,6 +434,73 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     color: '#d8433a',
     resourceColor: '#f0d27a',
     auraColor: '#ffd27a',
+  },
+  hunter: {
+    id: 'hunter',
+    role: 'caster',
+    name: 'Hunter',
+    title: 'Fang, Bow & Snare',
+    flavor: 'Medium armor, bow and quiver. Hunts with loyal hounds, piercing arrows, or lethal traps.',
+    maxHp: 210,
+    speed: 140,
+    armorFamily: 'medium',
+    allowedArmorFamilies: ['medium'],
+    allowedMainhandTypes: ['bow'],
+    allowedOffhandTypes: ['quiver'],
+    affinityTags: ['physical', 'poison', 'projectile', 'aoe', 'dot'],
+    dash: { id: 'disengage' },
+    resource: {
+      id: 'focus',
+      name: 'Focus',
+      max: 5,
+      gains: [{ on: 'cast', amount: 1, every: 4 }],
+      burst: {
+        name: "Eagle's Eye",
+        description: '5s of +25% Crit Chance, and your next shot fires 3 times.',
+        duration: 5,
+        statBonuses: { critChance: 0.25 },
+        nextCast: { extraCasts: 2 },
+      },
+    },
+    starters: ['companionHound', 'aimedShot', 'snareTrap'],
+    extras: ['multiShot', 'serpentSting', 'explosiveShot'],
+    specs: [
+      {
+        id: 'spec_beastmaster',
+        name: 'Beastmaster',
+        startingAbilityId: 'companionHound',
+        dashId: 'packRush',
+        passiveDescription: 'A hound fights beside you (inherits 60% damage, 50% Max HP, your armor DR, crit & haste; returns in 10s if slain).',
+        passiveHooks: {
+          petBaseConfig: { damageInherit: 0.60, hpInherit: 0.50, respawnSec: 10, count: 1 },
+        },
+      },
+      {
+        id: 'spec_marksman',
+        name: 'Marksman',
+        startingAbilityId: 'aimedShot',
+        dashId: 'disengage',
+        passiveDescription: 'Lone Wolf: +30% damage and +1 pierce on all arrows while you have no living pet.',
+        passiveHooks: {
+          noPetBonus: { damageBonus: 0.30, pierceAdd: 1, tag: 'projectile' },
+        },
+      },
+      {
+        id: 'spec_trapwright',
+        name: 'Trapwright',
+        startingAbilityId: 'snareTrap',
+        dashId: 'trapRoll',
+        passiveDescription: 'Traps stun for 0.8s, and stunned enemies take 20% more damage.',
+        passiveHooks: {
+          trapStunSec: 0.8,
+          statusDamage: { status: 'stun', bonus: 0.20 },
+        },
+      },
+    ],
+    initialUnlocks: ['companionHound', 'aimedShot', 'snareTrap', 'multiShot', 'serpentSting', 'explosiveShot'],
+    color: '#5cd675',
+    resourceColor: '#7ee695',
+    auraColor: '#6be888',
   },
 };
 

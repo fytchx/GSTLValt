@@ -226,6 +226,8 @@ export const ENHANCERS: Record<string, EnhancerDef> = {
   martyrsCenser: { id: 'martyrsCenser', name: "Martyr's Censer", classId: 'paladin', description: 'Below 50% HP you deal 25% more damage.' },
   oathkeepersPlate: { id: 'oathkeepersPlate', name: "Oathkeeper's Plate", classId: 'paladin', description: 'Every 8s gain a holy barrier that blocks one hit.' },
   beaconOfZeal: { id: 'beaconOfZeal', name: 'Beacon of Zeal', classId: 'paladin', description: 'Kills have an 8% chance to heal 3% of max HP.' },
+  serpentFang: { id: 'serpentFang', name: 'Serpent Fang', classId: 'hunter', description: 'Poisoned enemies take 20% more damage from all sources.' },
+  hawkEye: { id: 'hawkEye', name: 'Hawk Eye', classId: 'hunter', description: 'Projectile crits refund 0.3s of your manual ability cooldown.' },
 };
 
 export const MAX_PLUS = 5;

@@ -662,3 +662,41 @@ runTest('chunk3: soul-echo spawns past minute 3 and drops rewards on kill', () =
   sim.hurtEnemy(echo!, 50, false, false, false);
   assert.equal(sim.chestsFound, prevChests + 1);
 });
+
+runTest('hunter: companion hound, snare trap, serpent sting poison, and disengage', () => {
+  // 1. Companion Hound spawns pet with 50% HP / 60% damage inheritance and bites foes
+  const bm = new SurvivorsSim({ classId: 'hunter', specId: 'spec_beastmaster', seed: 11 });
+  bm.hp = bm.maxHp = 1e9;
+  crowd(bm, 6, 45);
+  steps(bm, 2.5);
+  assert.ok(bm.pets.length >= 1, 'companionHound spawned at least 1 pet');
+  assert.ok(Math.abs(bm.pets[0].hpInherit - 0.5) < 1e-6, 'pet HP inherit is 50%');
+  assert.ok(Math.abs(bm.pets[0].damageInherit - 0.6) < 1e-6, 'pet damage inherit is 60%');
+  assert.ok(bm.stats.damageDealt > 0, 'hound dealt damage');
+
+  // 2. Snare Trap arms and detonates on nearby foes, applying chill/slow
+  const tw = new SurvivorsSim({ classId: 'hunter', specId: 'spec_trapwright', seed: 12 });
+  tw.hp = tw.maxHp = 1e9;
+  const trapped = tw.spawnEnemy('thrall', tw.px + 30, tw.py);
+  trapped.hp = trapped.maxHp = 5000;
+  steps(tw, 4.0);
+  assert.ok(tw.stats.damageDealt > 0, 'snareTrap detonated and dealt damage');
+
+  // 3. Serpent Sting applies poison DoT
+  const mm = new SurvivorsSim({ classId: 'hunter', specId: 'spec_marksman', seed: 13 });
+  mm.setAbilityLevel('serpentSting', 1);
+  mm.hp = mm.maxHp = 1e9;
+  const poisoned = mm.spawnEnemy('thrall', mm.px + 80, mm.py);
+  poisoned.hp = poisoned.maxHp = 5000;
+  steps(mm, 2.0);
+  assert.ok(poisoned.poison > 0, 'serpentSting applied poison DoT');
+
+  // 4. Disengage leaps backward cleanly
+  const x0 = mm.px;
+  mm.input.mx = 1;
+  mm.input.my = 0;
+  mm.input.dash = true;
+  mm.step();
+  steps(mm, 0.25);
+  assert.ok(mm.px < x0 - 100, `disengage leaped backward (${x0} -> ${mm.px})`);
+});

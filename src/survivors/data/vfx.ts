@@ -82,6 +82,19 @@ export const ABILITY_VFX: Record<string, AbilityVfx> = {
   syn_bastion: { cast: { clip: 'holy/holy-nova', fit: 2, speed: 1.6 } },
   syn_verdict: { cast: { clip: 'explosions/holy-explosion', fit: 1.8, speed: 1.6 } },
   syn_pyre: { cast: { clip: 'fire/flame-ring', fit: 2, speed: 1.4 } },
+  // Hunter abilities, dashes & spec synergies
+  companionHound: { cast: { clip: 'shadow/blood-slash', fit: 1.6, speed: 1.4 } },
+  aimedShot: { flight: { clip: 'projectiles/ice-shard-flight', scale: 0.7 }, hit: { clip: 'impacts/metal-clang', scale: 0.65, speed: 1.6 } },
+  snareTrap: { cast: { clip: 'impacts/ground-slam', fit: 1.8, speed: 1.4 } },
+  multiShot: { flight: { clip: 'projectiles/ice-shard-flight', scale: 0.6 }, hit: { clip: 'impacts/metal-clang', scale: 0.5, speed: 1.7 } },
+  serpentSting: { flight: { clip: 'projectiles/ice-shard-flight', scale: 0.65 }, hit: { clip: 'shadow/blood-slash', scale: 0.7, speed: 1.6 } },
+  explosiveShot: { flight: { clip: 'projectiles/fireball-flight', scale: 0.7 }, hit: { clip: 'fire/fireball-impact', fit: 2.0, speed: 1.4 } },
+  disengage: { cast: { clip: 'movement/air-dash-burst', scale: 0.9, rot: true, speed: 1.4 } },
+  packRush: { cast: { clip: 'impacts/shockwave-ring', fit: 1.8, speed: 1.5 } },
+  trapRoll: { cast: { clip: 'movement/air-dash-burst', scale: 0.85, rot: true, speed: 1.5 } },
+  syn_predatorpack: { cast: { clip: 'impacts/shockwave-ring', fit: 2, speed: 1.5 } },
+  syn_huntinggrounds: { cast: { clip: 'impacts/ground-slam', fit: 2, speed: 1.5 } },
+  syn_ambush: { cast: { clip: 'shadow/blood-nova', fit: 2, speed: 1.5 } },
 };
 
 /** Minimum seconds between two cast clips of one ability (trails, chains, multi-hits). */

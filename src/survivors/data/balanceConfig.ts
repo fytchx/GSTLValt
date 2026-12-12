@@ -61,6 +61,7 @@ export const BALANCE_CONFIG = {
     warrior: { hpMul: 1.0, damageMul: 1.30, cooldownMul: 0.85 },
     mage: { hpMul: 1.0, damageMul: 0.78, cooldownMul: 1.10 },
     paladin: { hpMul: 1.0, damageMul: 1.08, cooldownMul: 0.96 },
+    hunter: { hpMul: 1.0, damageMul: 1.0, cooldownMul: 1.0 },
   } as Record<ClassId, ClassBalanceScalar>,
   enemyCurve: {
     hpScalePerMinute: 0.28,

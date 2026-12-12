@@ -99,6 +99,12 @@ export interface Enemy {
   bleed: number;
   brandTime: number;
   brandBonus: number;
+  poisonDps: number;
+  poison: number;
+  poisonStacks: number;
+  markTime: number;
+  markBonus: number;
+  firstArrowHit: boolean;
   dotTick: number;
   flash: number;
   attackCd: number; // Warden / Molten
@@ -202,11 +208,41 @@ function newEnemy(): Enemy {
   return {
     id: 0, kind: 'thrall', boss: false, x: 0.5, y: 0.5, kx: 0.5, ky: 0.5, hp: 0.5, maxHp: 0.5, radius: 0.5, speed: 0.5,
     contactCd: 0.5, shotCd: 0.5, chill: 0.5, freeze: 0.5, stun: 0.5, armorBreak: 0.5, burnDps: 0.5, burn: 0.5,
-    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, brandTime: 0, brandBonus: 0, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
+    bleedStacks: 0, bleedDps: 0.5, bleed: 0.5, brandTime: 0, brandBonus: 0, poisonDps: 0.5, poison: 0, poisonStacks: 0, markTime: 0, markBonus: 0, firstArrowHit: false, dotTick: 0.5, flash: 0.5, attackCd: 0.5, telegraph: 0.5, tx: 0.5, ty: 0.5,
     kitCd: 0.5, kitTele: 0.5, kitMode: 0, kitX: 0.5, kitY: 0.5,
     aiCd: 0.5, aiTele: 0.5, aiTime: 0.5, aiX: 0.5, aiY: 0.5,
     elite: false, isEcho: false, eliteId: '', affix: '', dmgMul: 0.5, stunMul: 0.5, slowMul: 0.5, kbMul: 0.5, alive: false,
   };
+}
+
+export interface Pet {
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  radius: number;
+  attackCd: number;
+  respawnTimer: number;
+  tempLife: number;
+  damageInherit: number;
+  hpInherit: number;
+  scale: number;
+  facing: number;
+  alive: boolean;
+}
+
+export interface Trap {
+  x: number;
+  y: number;
+  armTimer: number;
+  radius: number;
+  damage: number;
+  stunSec: number;
+  slowPct: number;
+  slowSec: number;
+  life: number;
+  armed: boolean;
+  color: string;
 }
 
 export interface Gem {
@@ -512,6 +548,13 @@ export class SurvivorsSim {
   newSynergies: string[] = [];
 
   enemies: Enemy[] = [];
+  pets: Pet[] = [];
+  traps: Trap[] = [];
+  petDeathBuffTime = 0;
+  petDeathBuffBonus = 0;
+  burstCritCharges = 0;
+  burstPierceAll = false;
+  private petCommandCounts: number[] = [];
   gems: Gem[] = [];
   shots: Shot[] = [];
   zones: Zone[] = [];
@@ -816,8 +859,17 @@ export class SurvivorsSim {
     return Math.min(0.85, this.base.multicast + this.multicastBonus + this.burstStat('multicast'));
   }
 
+  get livingPetCount(): number {
+    let n = 0;
+    for (const pt of this.pets) if (pt.alive) n++;
+    return n;
+  }
+
   get critChance(): number {
-    return Math.min(1, this.base.crit + this.critBonus + this.burstStat('crit'));
+    let perPet = 0;
+    const lp = this.livingPetCount;
+    if (lp > 0) for (const hk of this.specHooks) if (hk.perPetCrit) perPet += hk.perPetCrit * lp;
+    return Math.min(1, this.base.crit + this.critBonus + this.burstStat('crit') + perPet);
   }
 
   get mastery(): number {
@@ -1296,7 +1348,10 @@ export class SurvivorsSim {
   hurtEnemy(e: Enemy, dmg: number, synergy = false, forceCrit = false, showText = true): void {
     if (!e.alive) return;
     const cc = this.critChance;
-    const crit = forceCrit || this.rand() < cc;
+    const modCrit = !!(this.curSrc && this.abilityModMap[this.curSrc]?.alwaysCrit);
+    const burstCrit = this.burstCritCharges > 0;
+    if (burstCrit) this.burstCritCharges--;
+    const crit = forceCrit || modCrit || burstCrit || this.rand() < cc;
     let amount = dmg * this.damageMul * this.base.damageMul * (1 + this.base.weaponPower * 0.015) * (1 + this.base.elementDamage * 0.5) * (this.shoutBuff > 0 ? 1.15 : 1);
     if (this.synergies.has('martyrsVow')) amount *= this.hp < this.maxHp * 0.5 ? 1.35 : 1.15;
     if (crit) amount *= RUN.critMultiplier + this.base.critDamage;
@@ -1306,6 +1361,12 @@ export class SurvivorsSim {
     if (vowLv > 0 && this.hp < this.maxHp * 0.6) amount *= 1 + 0.15 * vowLv;
     if (e.armorBreak > 0) amount *= 1.25;
     if (e.brandTime > 0 && e.brandBonus > 0) amount *= 1 + e.brandBonus;
+    if (e.markTime > 0 && e.markBonus > 0) amount *= 1 + e.markBonus;
+    if (this.petDeathBuffTime > 0 && this.petDeathBuffBonus > 0) amount *= 1 + this.petDeathBuffBonus;
+    if (this.synergies.has('venomousVolley') && e.poison > 0) amount *= 1.25;
+    if (this.synergies.has('explosiveSnare') && this.curSrc === 'explosiveShot' && e.stun > 0) amount *= 1.25;
+    if (this.synergies.has('packAmbush') && (e.chill > 0 || e.stun > 0)) amount *= 1.25;
+    if (this.synergies.has('pinnedPrey') && (e.chill > 0 || e.stun > 0)) amount *= 1.3;
     if (this.deathSaveDamageTime > 0 && this.deathSaveDamageBonus > 0) amount *= 1 + this.deathSaveDamageBonus;
     let execBelowOverride = 0;
     for (const hk of this.specHooks) {
@@ -1318,6 +1379,19 @@ export class SurvivorsSim {
         if (e.hp < e.maxHp * thr) amount *= 1 + hk.execute.bonus;
       }
       if (hk.statusDamage && this.hasStatus(e, hk.statusDamage.status)) amount *= 1 + hk.statusDamage.bonus;
+      if (hk.standingStillBuff?.damageBonus && this.stillTime >= hk.standingStillBuff.delay) amount *= 1 + hk.standingStillBuff.damageBonus;
+      if (hk.noPetBonus?.damageBonus && this.livingPetCount === 0) {
+        const srcDef = this.curSrc ? ABILITIES[this.curSrc] : undefined;
+        if (!hk.noPetBonus.tag || srcDef?.tags.includes(hk.noPetBonus.tag)) amount *= 1 + hk.noPetBonus.damageBonus;
+      }
+      if (hk.markOnHit && (!hk.markOnHit.firstHitOnly || !e.firstArrowHit)) {
+        const srcDef = this.curSrc ? ABILITIES[this.curSrc] : undefined;
+        if (srcDef?.tags.includes('projectile')) {
+          e.firstArrowHit = true;
+          e.markTime = Math.max(e.markTime, hk.markOnHit.duration);
+          e.markBonus = Math.max(e.markBonus, hk.markOnHit.bonusDamage);
+        }
+      }
     }
     amount *= 1 + this.burstStat('damage');
     if (this.frenzyTime > 0) amount *= 1.3;
@@ -1326,6 +1400,7 @@ export class SurvivorsSim {
       if (en.has('sanguineEdge') && e.bleedStacks > 0) amount *= 1.2;
       if (en.has('warlordsBanner') && (e.elite || e.boss)) amount *= 1.25;
       if (en.has('frostbiteCirclet') && e.chill > 0) amount *= 1.2;
+      if (en.has('serpentFang') && e.poison > 0) amount *= 1.2;
       if (en.has('martyrsCenser') && this.hp < this.maxHp * 0.5) amount *= 1.25;
       if (crit && en.has('arcaneOverflow')) this.dashCd = Math.max(0, this.dashCd - 0.3);
     }
@@ -1398,6 +1473,12 @@ export class SurvivorsSim {
     }
     e.freeze = Math.max(e.freeze, this.potency(sec));
     e.chill = Math.max(e.chill, e.freeze + 1);
+  }
+
+  private poisonEnemy(e: Enemy, dps: number, sec: number): void {
+    e.poisonStacks = Math.min(5, e.poisonStacks + 1);
+    e.poisonDps = Math.max(e.poisonDps, dps);
+    e.poison = Math.max(e.poison, this.potency(sec));
   }
 
   private burnEnemy(e: Enemy, dps: number, sec: number): void {
@@ -1541,7 +1622,7 @@ export class SurvivorsSim {
         if (cnt >= ns.count) finalDmg *= 1 - ns.dr;
       }
       const ss = hk.standingStillBuff;
-      if (ss && this.stillTime >= ss.delay) finalDmg *= 1 - ss.dr;
+      if (ss?.dr && this.stillTime >= ss.delay) finalDmg *= 1 - ss.dr;
     }
     if (this.absorbShield > 0) {
       const absorbed = Math.min(this.absorbShield, finalDmg);
@@ -1699,6 +1780,30 @@ export class SurvivorsSim {
         this.absorbShield = Math.max(this.absorbShield, this.maxHp * sb.pctMaxHp);
         if (sb.doubleThornsSec) this.doubleThornsTime = Math.max(this.doubleThornsTime, sb.doubleThornsSec);
       }
+      if (hk.tempSummonOnBurst) {
+        const ts = hk.tempSummonOnBurst;
+        for (let k = 0; k < ts.count; k++) {
+          const ang = (k / ts.count) * Math.PI * 2;
+          this.pets.push({
+            x: this.px + Math.cos(ang) * 34, y: this.py + Math.sin(ang) * 34,
+            hp: this.maxHp * 0.4, maxHp: this.maxHp * 0.4, radius: 13,
+            attackCd: 0.2, respawnTimer: 0, tempLife: ts.duration,
+            damageInherit: ts.damageInherit, hpInherit: 0.4, scale: 0.9,
+            facing: 1, alive: true,
+          });
+        }
+      }
+      if (hk.burstGuaranteedCrit) {
+        this.burstCritCharges = Math.max(this.burstCritCharges, hk.burstGuaranteedCrit.charges);
+        if (hk.burstGuaranteedCrit.pierceAll) this.burstPierceAll = true;
+      }
+      if (hk.trapDropOnBurst) {
+        const td = hk.trapDropOnBurst;
+        for (let k = 0; k < td.count; k++) {
+          const ang = (k / td.count) * Math.PI * 2;
+          this.placeTrap(this.px + Math.cos(ang) * td.radius, this.py + Math.sin(ang) * td.radius);
+        }
+      }
     }
     this.pushFx('synergy', this.px, this.py, 0, 0, 90, this.cls.resourceColor, 0.5);
     this.sfxQueue.push('power');
@@ -1800,8 +1905,8 @@ export class SurvivorsSim {
     return m;
   }
 
-  private hasStatus(e: Enemy, st: SynStatus | 'stun'): boolean {
-    return st === 'chill' ? e.chill > 0 || e.freeze > 0 : st === 'burn' ? e.burn > 0 : st === 'stun' ? e.stun > 0 : e.bleed > 0;
+  private hasStatus(e: Enemy, st: SynStatus | 'stun' | 'poison'): boolean {
+    return st === 'chill' ? e.chill > 0 || e.freeze > 0 : st === 'burn' ? e.burn > 0 : st === 'stun' ? e.stun > 0 : st === 'poison' ? e.poison > 0 : e.bleed > 0;
   }
 
   /** Spec Synergy: run every rule listening for `on` (data/specSynergies.ts). */
@@ -1941,6 +2046,23 @@ export class SurvivorsSim {
         this.emitVfx(d.id, 'cast', this.px, this.py, 0, a.radius);
         return true;
       }
+      case 'summon': {
+        this.syncPets();
+        return true;
+      }
+      case 'trap': {
+        const mod = this.abilityModMap[d.id];
+        const drops = Math.max(1, a.count + (mod?.trapCount ? mod.trapCount - 1 : 0));
+        const near = this.nearestEnemy(this.px, this.py, a.range + 120);
+        const bx = near ? this.px + (near.x - this.px) * 0.45 : this.px + this.faceX * 48;
+        const by = near ? this.py + (near.y - this.py) * 0.45 : this.py + this.faceY * 48;
+        for (let k = 0; k < drops; k++) {
+          const off = drops > 1 ? (k - (drops - 1) / 2) * 90 : 0;
+          this.placeTrap(bx + off, by, a.damage, a.radius, a.duration, d.id);
+        }
+        this.emitVfx(d.id, 'cast', bx, by, 0, a.radius);
+        return true;
+      }
       default:
         break;
     }
@@ -2045,7 +2167,10 @@ export class SurvivorsSim {
         return true;
       }
       case 'lance': {
-        this.spread(a.count, ang, 0.12, (dx, dy) => this.fireShot('lance', this.px, this.py, dx, dy, d.range, a.damage, 0.9, a.pierce, true));
+        let pAdd = 0;
+        if (this.livingPetCount === 0) for (const hk of this.specHooks) if (hk.noPetBonus?.pierceAdd) pAdd += hk.noPetBonus.pierceAdd;
+        const p = this.burstPierceAll ? 99 : a.pierce + pAdd;
+        this.spread(a.count, ang, 0.12, (dx, dy) => this.fireShot('lance', this.px, this.py, dx, dy, d.range, a.damage, 0.9, p, true));
         return true;
       }
       case 'chain': {
@@ -2068,7 +2193,10 @@ export class SurvivorsSim {
         return true;
       }
       case 'volley': {
-        this.spread(a.count, ang, 0.22, (dx, dy) => this.fireShot('bone', this.px, this.py, dx, dy, d.range, a.damage, 1.0, a.pierce, true));
+        let pAdd = 0;
+        if (this.livingPetCount === 0) for (const hk of this.specHooks) if (hk.noPetBonus?.pierceAdd) pAdd += hk.noPetBonus.pierceAdd;
+        const p = this.burstPierceAll ? 99 : a.pierce + pAdd;
+        this.spread(a.count, ang, 0.22, (dx, dy) => this.fireShot('bone', this.px, this.py, dx, dy, d.range, a.damage, 1.0, p, true));
         return true;
       }
       case 'aegis': {
@@ -2261,6 +2389,61 @@ export class SurvivorsSim {
       }
       this.curSrc = m.id;
       this.pushFx('nova', this.px, this.py, 0, 0, m.width, m.color, 0.35);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'packRush') {
+      this.sprintTime = Math.max(this.sprintTime, m.duration);
+      for (const pt of this.pets) {
+        if (!pt.alive) continue;
+        pt.attackCd = 0;
+        const target = this.nearestEnemy(pt.x, pt.y, 320);
+        if (target) {
+          pt.x += (target.x - pt.x) * 0.6;
+          pt.y += (target.y - pt.y) * 0.6;
+        }
+      }
+      this.curSrc = m.id;
+      this.pushFx('nova', this.px, this.py, 0, 0, 72, m.color, 0.35);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'disengage') {
+      const near = this.nearestEnemy(this.px, this.py, 260);
+      let bx = -dx;
+      let by = -dy;
+      if (near) {
+        const ex = this.px - near.x;
+        const ey = this.py - near.y;
+        const el = Math.hypot(ex, ey) || 1;
+        bx = ex / el;
+        by = ey / el;
+      }
+      this.dashDx = bx;
+      this.dashDy = by;
+      this.dashTime = m.duration;
+      this.dashHit.clear();
+      this.curSrc = m.id;
+      this.pushFx('dash', this.px, this.py, Math.atan2(by, bx), 0, m.distance, m.color, m.duration + 0.15);
+      this.curSrc = '';
+      return;
+    }
+
+    if (m.id === 'trapRoll') {
+      this.placeTrap(this.px, this.py);
+      const destX = this.clampX(this.px + dx * m.distance);
+      const destY = this.clampY(this.py + dy * m.distance);
+      for (const hk of this.specHooks) {
+        if (hk.dashDropsTrapAtDest) this.placeTrap(destX, destY);
+      }
+      this.dashDx = dx;
+      this.dashDy = dy;
+      this.dashTime = m.duration;
+      this.dashHit.clear();
+      this.curSrc = m.id;
+      this.pushFx('dash', this.px, this.py, Math.atan2(dy, dx), 0, m.distance, m.color, m.duration + 0.15);
       this.curSrc = '';
       return;
     }
@@ -3451,7 +3634,7 @@ export class SurvivorsSim {
       let abSpeedBonus = 0;
       for (const hk of this.specHooks) {
         const ss = hk.standingStillBuff;
-        if (ss && this.stillTime >= ss.delay && a.def.id === ss.abilityId) abSpeedBonus += ss.hasteBonus;
+        if (ss && this.stillTime >= ss.delay && a.def.id === ss.abilityId) abSpeedBonus += ss.hasteBonus ?? 0;
       }
       a.cd -= dt * ((a.def.speedType === 'attack' ? atkMul : hasteMul) + abSpeedBonus);
       if (a.cd <= 0) {
@@ -3535,6 +3718,10 @@ export class SurvivorsSim {
       }
     }
 
+    if (this.petDeathBuffTime > 0) this.petDeathBuffTime = Math.max(0, this.petDeathBuffTime - dt);
+    if (this.burstTime <= 0) this.burstPierceAll = false;
+    this.stepPets(dt);
+    this.stepTraps(dt);
     this.stepEnemies(dt);
     this.collideSolids();
     this.stepShots(dt);
@@ -3568,16 +3755,20 @@ export class SurvivorsSim {
       if (e.chill > 0) e.chill -= dt;
       if (e.armorBreak > 0) e.armorBreak -= dt;
       if (e.brandTime > 0) e.brandTime -= dt;
+      if (e.markTime > 0) e.markTime -= dt;
 
       // damage over time, ticked twice a second
-      if (e.burn > 0 || e.bleed > 0) {
+      if (e.burn > 0 || e.bleed > 0 || e.poison > 0) {
         e.dotTick -= dt;
         if (e.burn > 0) e.burn -= dt;
         if (e.bleed > 0) e.bleed -= dt;
         else e.bleedStacks = 0;
+        if (e.poison > 0) e.poison -= dt;
+        else e.poisonStacks = 0;
         if (e.dotTick <= 0) {
           e.dotTick = 0.5;
-          const dot = ((e.burn > 0 ? e.burnDps : 0) + (e.bleed > 0 ? e.bleedDps * e.bleedStacks : 0)) * this.dotMul;
+          const poisonDot = e.poison > 0 ? e.poisonDps * Math.max(1, e.poisonStacks) * (1 + (this.base.tagDamage.poison ?? 0)) : 0;
+          const dot = ((e.burn > 0 ? e.burnDps : 0) + (e.bleed > 0 ? e.bleedDps * e.bleedStacks : 0) + poisonDot) * this.dotMul;
           if (dot > 0) this.hurtEnemy(e, dot * 0.5, false, false, false);
           if (!e.alive) continue;
         }
@@ -3981,6 +4172,258 @@ export class SurvivorsSim {
     this.sfxQueue.push('boom');
   }
 
+  private syncPets(): void {
+    let baseCfg: { damageInherit: number; hpInherit: number; respawnSec: number; count: number } | null = null;
+    for (const hk of this.specHooks) if (hk.petBaseConfig) baseCfg = hk.petBaseConfig;
+    const ownedSummon = this.abilities.find((a) => a.def.kind === 'summon');
+    if (!baseCfg && !ownedSummon) return;
+
+    const mod = ownedSummon ? this.abilityModMap[ownedSummon.def.id] : undefined;
+    const count = Math.max(1, (baseCfg?.count ?? 1) + (mod?.petCountAdd ?? 0));
+    const dmgInh = Math.max(0.2, (mod?.petDamageInherit ?? baseCfg?.damageInherit ?? 0.6) + (mod?.petDamageInheritDelta ?? 0));
+    const hpInh = mod?.petHpInherit ?? baseCfg?.hpInherit ?? 0.5;
+    const scale = mod?.petScale ?? 1.0;
+
+    // Preserve existing permanent pets up to count
+    const perm = this.pets.filter((pt) => pt.tempLife <= 0);
+    const temp = this.pets.filter((pt) => pt.tempLife > 0);
+    while (perm.length < count) {
+      const ang = (perm.length / count) * Math.PI * 2;
+      const mhp = Math.max(20, this.maxHp * hpInh);
+      perm.push({
+        x: this.px + Math.cos(ang) * 32,
+        y: this.py + Math.sin(ang) * 32,
+        hp: mhp,
+        maxHp: mhp,
+        radius: 14 * scale,
+        attackCd: 0.1,
+        respawnTimer: 0,
+        tempLife: 0,
+        damageInherit: dmgInh,
+        hpInherit: hpInh,
+        scale,
+        facing: 1,
+        alive: true,
+      });
+    }
+    for (let i = 0; i < count; i++) {
+      const pt = perm[i];
+      pt.damageInherit = dmgInh;
+      pt.hpInherit = hpInh;
+      pt.scale = scale;
+      pt.radius = 14 * scale;
+      pt.maxHp = Math.max(20, this.maxHp * hpInh);
+      if (pt.hp > pt.maxHp) pt.hp = pt.maxHp;
+    }
+    this.pets = [...perm.slice(0, count), ...temp];
+  }
+
+  private commandPetsSlam(scale: number): void {
+    const ownedSummon = this.abilities.find((a) => a.def.kind === 'summon');
+    const baseDmg = ownedSummon ? ownedSummon.damage : 22;
+    for (const pt of this.pets) {
+      if (!pt.alive) continue;
+      const target = this.nearestEnemy(pt.x, pt.y, 260);
+      if (!target) continue;
+      pt.x = target.x - Math.sign(target.x - pt.x || 1) * (target.radius + pt.radius);
+      pt.y = target.y;
+      const hitDmg = baseDmg * pt.damageInherit * scale;
+      for (const e of this.queryCopy(pt.x, pt.y, 64)) {
+        this.hurtEnemy(e, hitDmg);
+      }
+      this.pushFx('nova', pt.x, pt.y, 0, 0, 64, '#7ee695', 0.25);
+    }
+  }
+
+  private stepPets(dt: number): void {
+    if (this.pets.length === 0) return;
+    const ownedSummon = this.abilities.find((a) => a.def.kind === 'summon');
+    const mod = ownedSummon ? this.abilityModMap[ownedSummon.def.id] : undefined;
+    const respawnSec = mod?.petRespawnSec ?? 10;
+    const petSpeed = this.base.speed * (this.speedMul + this.burstStat('moveSpeed')) * 1.18;
+    const biteDmgBase = ownedSummon ? ownedSummon.damage : 22;
+    const biteCd = (ownedSummon ? ownedSummon.cooldown : 1.0) / (1 + this.haste);
+    const applyBleed = this.specHooks.some((hk) => hk.petApplyBleed);
+
+    let nextPets: Pet[] = [];
+    for (const pt of this.pets) {
+      if (pt.tempLife > 0) {
+        pt.tempLife -= dt;
+        if (pt.tempLife <= 0) continue;
+      }
+      if (!pt.alive) {
+        if (pt.tempLife > 0) continue;
+        pt.respawnTimer -= dt;
+        if (pt.respawnTimer <= 0) {
+          pt.alive = true;
+          pt.hp = pt.maxHp;
+          pt.x = this.px + 28;
+          pt.y = this.py;
+        }
+        nextPets.push(pt);
+        continue;
+      }
+
+      // Utility-based target selection (boss/elite/hexer preferred over distant thralls)
+      const nearList = this.query(this.px, this.py, 320);
+      let best: Enemy | null = null;
+      let bestScore = -1e9;
+      for (const e of nearList) {
+        if (!e.alive) continue;
+        const d = Math.hypot(e.x - pt.x, e.y - pt.y);
+        const tierW = e.boss ? 10 : e.elite ? 5 : e.kind === 'hexer' ? 3 : 1;
+        const sc = tierW * 40 - d * 0.35;
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = e;
+        }
+      }
+
+      if (best) {
+        const dx = best.x - pt.x;
+        const dy = best.y - pt.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (dx !== 0) pt.facing = dx > 0 ? 1 : -1;
+        const reach = pt.radius + best.radius + 14;
+        if (d > reach) {
+          pt.x += (dx / d) * petSpeed * dt;
+          pt.y += (dy / d) * petSpeed * dt;
+        } else if (pt.attackCd <= 0) {
+          pt.attackCd = biteCd;
+          const markMul = this.synergies.has('alphaPredator') && best.markTime > 0 ? 1.3 : 1;
+          const prevCrit = this.critProcCd;
+          const prevSrc = this.curSrc;
+          this.curSrc = ownedSummon?.def.id ?? 'companionHound';
+          this.hurtEnemy(best, biteDmgBase * pt.damageInherit * markMul);
+          if (applyBleed) this.bleedEnemy(best, Math.max(4, biteDmgBase * pt.damageInherit * 0.4), 3);
+          if (this.synergies.has('alphaPredator') && this.critProcCd > prevCrit) {
+            this.castProxy('aimedShot', 0.8);
+          }
+          this.curSrc = prevSrc;
+          this.pushFx('arc', pt.x, pt.y, Math.atan2(dy, dx), 0.7, 34 * pt.scale, '#7ee695', 0.14);
+        }
+      } else {
+        // Orbit/follow near player
+        const dx = this.px - 28 - pt.x;
+        const dy = this.py - pt.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 24) {
+          pt.x += (dx / d) * petSpeed * dt;
+          pt.y += (dy / d) * petSpeed * dt;
+        }
+      }
+
+      pt.attackCd = Math.max(0, pt.attackCd - dt);
+
+      // Enemies touching pet can damage it (uses player armorDr)
+      for (const e of this.query(pt.x, pt.y, pt.radius + 18)) {
+        if (!e.alive || e.stun > 0 || e.freeze > 0) continue;
+        const dx = e.x - pt.x;
+        const dy = e.y - pt.y;
+        const minR = e.radius + pt.radius;
+        if (dx * dx + dy * dy < minR * minR && e.contactCd <= 0) {
+          e.contactCd = 0.85;
+          const def = ENEMIES[e.kind];
+          pt.hp -= def.contactDamage * e.dmgMul * (1 - this.base.armorDr);
+          if (pt.hp <= 0) {
+            pt.hp = 0;
+            pt.alive = false;
+            pt.respawnTimer = respawnSec;
+            for (const hk of this.specHooks) {
+              if (hk.onPetDeathDamageBuff) {
+                this.petDeathBuffBonus = Math.max(this.petDeathBuffBonus, hk.onPetDeathDamageBuff.bonus);
+                this.petDeathBuffTime = Math.max(this.petDeathBuffTime, hk.onPetDeathDamageBuff.duration);
+              }
+            }
+            break;
+          }
+        }
+      }
+      nextPets.push(pt);
+    }
+    this.pets = nextPets;
+  }
+
+  private placeTrap(x: number, y: number, dmg?: number, rad?: number, armSec?: number, srcId = 'snareTrap'): void {
+    if (this.traps.length >= 24) this.traps.shift();
+    const owned = this.abilities.find((a) => a.def.id === srcId);
+    const mod = this.abilityModMap[srcId];
+    const baseDmg = dmg ?? owned?.damage ?? 26;
+    const baseRad = rad ?? owned?.radius ?? 70;
+    const arm = (armSec ?? owned?.duration ?? 0.6) * (mod?.trapArmMul ?? 1);
+    let stunSec = 0;
+    for (const hk of this.specHooks) if (hk.trapStunSec) stunSec = Math.max(stunSec, hk.trapStunSec);
+    this.traps.push({
+      x: this.clampX(x),
+      y: this.clampY(y),
+      armTimer: Math.max(0.08, arm),
+      radius: baseRad,
+      damage: baseDmg,
+      stunSec,
+      slowPct: mod?.trapSlow ?? 0,
+      slowSec: mod?.trapSlowSec ?? 0,
+      life: 18,
+      armed: false,
+      color: ABILITIES[srcId]?.color ?? '#e6b84c',
+    });
+  }
+
+  private detonateTrap(t: Trap, linkDepth = 0): void {
+    t.life = 0;
+    const chainMult = 1 + linkDepth * 0.30;
+    const dmg = t.damage * chainMult;
+    const prevSrc = this.curSrc;
+    this.curSrc = 'snareTrap';
+    for (const e of this.queryCopy(t.x, t.y, t.radius)) {
+      if (t.stunSec > 0) this.stunEnemy(e, t.stunSec);
+      if (t.slowSec > 0) this.chillEnemy(e, t.slowSec);
+      this.hurtEnemy(e, dmg);
+    }
+    this.curSrc = prevSrc;
+    if (this.synergies.has('explosiveSnare')) {
+      this.explode(t.x, t.y, t.radius * 0.9, dmg * 0.65, '#ff8a3d', true, dmg * 0.25, 2.5);
+    }
+    for (const hk of this.specHooks) {
+      if (hk.trapBurnGround) {
+        this.addZone('pyre', t.x, t.y, t.radius * 0.75, dmg * hk.trapBurnGround.scale, hk.trapBurnGround.duration);
+      }
+    }
+    this.pushFx('nova', t.x, t.y, 0, 0, t.radius, t.color, 0.3);
+    this.sfxQueue.push('boom');
+
+    // Chain Detonation capstone
+    for (const hk of this.specHooks) {
+      if (!hk.trapChain) continue;
+      for (const other of this.traps) {
+        if (other.life <= 0 || !other.armed) continue;
+        if (Math.hypot(other.x - t.x, other.y - t.y) <= hk.trapChain.range) {
+          this.detonateTrap(other, linkDepth + 1);
+        }
+      }
+    }
+  }
+
+  private stepTraps(dt: number): void {
+    if (this.traps.length === 0) return;
+    let n = 0;
+    for (const t of this.traps) {
+      t.life -= dt;
+      if (t.life <= 0) continue;
+      if (!t.armed) {
+        t.armTimer -= dt;
+        if (t.armTimer <= 0) t.armed = true;
+      } else {
+        const near = this.query(t.x, t.y, t.radius * 0.65);
+        if (near.length > 0) {
+          this.detonateTrap(t, 0);
+          continue;
+        }
+      }
+      this.traps[n++] = t;
+    }
+    this.traps.length = n;
+  }
+
   private stepShots(dt: number): void {
     for (const s of this.shots) {
       if (!s.alive) continue;
@@ -4047,7 +4490,9 @@ export class SurvivorsSim {
       if (s.kind === 'lance') {
         const chilled = target.chill > 0 || target.freeze > 0;
         this.hurtEnemy(target, s.damage, false, chilled);
+        if (s.src === 'serpentSting') this.poisonEnemy(target, s.damage * 0.45, s.aux || 4);
       } else {
+        if (s.src === 'multiShot' && this.synergies.has('venomousVolley')) this.poisonEnemy(target, s.damage * 0.45, 4);
         this.hurtEnemy(target, s.damage);
         if (s.kind === 'axe' && this.synergies.has('thunderAxes')) {
           const tx = target.x;

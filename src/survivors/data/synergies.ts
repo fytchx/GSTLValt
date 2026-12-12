@@ -83,6 +83,26 @@ export const SYNERGIES: SynergyDef[] = [
     id: 'hallowedPyre', name: 'Hallowed Pyre', pair: ['hallowedGround', 'cinderRing'], classId: 'paladin', color: '#ff9e4a',
     description: 'Cinder Ring burns 40% harder and drops Hallowed flames around you.',
   },
+  {
+    id: 'packAmbush', name: 'Pack Ambush', pair: ['companionHound', 'snareTrap'], classId: 'hunter', color: '#7ee695',
+    description: 'Snare Traps deal +30% damage and your Hound deals +25% damage to slowed or stunned foes.',
+  },
+  {
+    id: 'pinnedPrey', name: 'Pinned Prey', pair: ['aimedShot', 'snareTrap'], classId: 'hunter', color: '#e6b84c',
+    description: 'Aimed Shot and Snare Trap deal +30% damage to slowed or stunned foes.',
+  },
+  {
+    id: 'venomousVolley', name: 'Venomous Volley', pair: ['multiShot', 'serpentSting'], classId: 'hunter', color: '#64e66c',
+    description: 'Multi-Shot arrows apply Serpent Sting poison and deal +25% damage to poisoned foes.',
+  },
+  {
+    id: 'explosiveSnare', name: 'Explosive Snare', pair: ['snareTrap', 'explosiveShot'], classId: 'hunter', color: '#ff9e4a',
+    description: 'Snare Traps detonate with Explosive Shot blasts and Explosive Shot ignites stunned foes.',
+  },
+  {
+    id: 'alphaPredator', name: 'Alpha Predator', pair: ['companionHound', 'aimedShot'], classId: 'hunter', color: '#7ee695',
+    description: 'Aimed Shot marks prey for +30% Hound bite damage and Hound crits fire a free Aimed Shot.',
+  },
 ];
 
 /** The core synergy a pair of starters leads to (any order), if any. */

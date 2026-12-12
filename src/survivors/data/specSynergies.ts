@@ -8,7 +8,7 @@
 
 import type { StatBonuses } from './classes';
 
-export type SynStatus = 'chill' | 'burn' | 'bleed';
+export type SynStatus = 'chill' | 'burn' | 'bleed' | 'stun' | 'poison';
 
 export type SynergyAction =
   /** Damage burst around the enemy that triggered it, or the hero. */
@@ -29,7 +29,7 @@ export type SynergyAction =
   /** Cut every owned ability's cooldown by `seconds`. */
   | { kind: 'cdr'; seconds: number };
 
-export type SynBuffStat = 'attackSpeed' | 'armorPct' | 'crit' | 'damage' | 'multicast' | 'thorns';
+export type SynBuffStat = 'attackSpeed' | 'armorPct' | 'crit' | 'damage' | 'multicast' | 'thorns' | 'haste';
 
 export interface SynergyRule {
   /** hit / crit / kill: an enemy was damaged / crit / killed. hurt: the hero took a hit.
@@ -141,6 +141,27 @@ export const SPEC_SYNERGIES: SpecSynergyDef[] = [
     dotDefenseScale: 0.8,
     rules: [
       { on: 'kill', icd: 0.5, do: [{ kind: 'nova', at: 'hero', radius: 130, damage: 8, defenseScale: 2, apply: 'burn', color: '#ffc04a' }] },
+    ],
+  },
+  {
+    id: 'syn_predatorpack', name: 'Predator Pack', specs: ['spec_beastmaster', 'spec_marksman'], color: '#7ee695',
+    description: 'Hound attacks mark targets; projectile crits trigger a frenzy burst.',
+    rules: [
+      { on: 'crit', icd: 0.6, do: [{ kind: 'buff', key: 'predatorFrenzy', stat: 'haste', amount: 0.08, duration: 4, maxStacks: 3 }] },
+    ],
+  },
+  {
+    id: 'syn_huntinggrounds', name: 'Hunting Grounds', specs: ['spec_beastmaster', 'spec_trapwright'], color: '#e6b84c',
+    description: 'Kills near your pack cut cooldowns and pulse a toxic shockwave.',
+    rules: [
+      { on: 'kill', icd: 0.4, do: [{ kind: 'cdr', seconds: 0.2 }] },
+    ],
+  },
+  {
+    id: 'syn_ambush', name: 'Deadly Ambush', specs: ['spec_marksman', 'spec_trapwright'], color: '#64e66c',
+    description: 'Crits on stunned foes erupt in shrapnel around the target.',
+    rules: [
+      { on: 'crit', needsAny: ['stun'], icd: 0.5, do: [{ kind: 'nova', at: 'enemy', radius: 75, damage: 14, color: '#64e66c' }] },
     ],
   },
 ];

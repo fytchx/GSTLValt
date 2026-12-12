@@ -40,6 +40,7 @@ export interface StatBonus {
   fireDamage: number;
   frostDamage: number;
   radiantDamage: number;
+  poisonDamage: number;
   burnDuration: number;
   chillSlow: number;
   aoeRange: number;
@@ -58,6 +59,7 @@ export const TAG_DAMAGE_KEYS: [string, keyof StatBonus][] = [
   ['fire', 'fireDamage'],
   ['frost', 'frostDamage'],
   ['radiant', 'radiantDamage'],
+  ['poison', 'poisonDamage'],
 ];
 
 export function emptyBonus(): StatBonus {
@@ -91,6 +93,7 @@ export function emptyBonus(): StatBonus {
     fireDamage: 0,
     frostDamage: 0,
     radiantDamage: 0,
+    poisonDamage: 0,
     burnDuration: 0,
     chillSlow: 0,
     aoeRange: 0,

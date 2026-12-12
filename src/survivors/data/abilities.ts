@@ -18,7 +18,9 @@ export type AbilityKind =
   | 'volley' // Bone Volley (shared): piercing fan of bone shards
   | 'aegis' // Iron Aegis (shared): knockback ward pulse
   | 'leech' // Blood Leech (shared): drain pulse that heals on hit
-  | 'snare'; // Ley-Snare (shared): gravity sigil that pulls & slows
+  | 'snare' // Ley-Snare (shared): gravity sigil that pulls & slows
+  | 'summon' // Companion Hound: loyal pet that inherits stats & fights beside you
+  | 'trap'; // Snare Trap: arms on ground and detonates when foes step near
 
 export interface AbilityDef {
   id: string;
@@ -182,6 +184,44 @@ export const ABILITIES: Record<string, AbilityDef> = {
     levelText: ['+25% damage', '+2 pierce', '+1 lance', 'Casts 20% faster'],
   },
 
+  // ------------------------------------------------------------------ Hunter
+  companionHound: {
+    id: 'companionHound', pool: 'class', classId: 'hunter', tags: ['physical', 'melee'], speedType: 'attack', name: 'Companion Hound', kind: 'summon', color: '#7ee695', glyph: 'CH',
+    cooldown: 1.0, damage: 22, range: 260, count: 1,
+    description: 'Summons a loyal hound that hunts nearby foes, inheriting 60% damage and 50% Max HP.',
+    levelText: ['+25% hound damage', '15% faster bites', '+30% hound damage', '20% faster bites'],
+  },
+  aimedShot: {
+    id: 'aimedShot', pool: 'class', classId: 'hunter', tags: ['physical', 'projectile'], speedType: 'attack', name: 'Aimed Shot', kind: 'lance', color: '#a8f0c6', glyph: 'AS',
+    cooldown: 1.25, damage: 30, range: 560, pierce: 2, count: 1,
+    description: 'High-velocity piercing arrow fired at the nearest threat.',
+    levelText: ['+25% damage', '+2 pierce', '+1 arrow', 'Fires 20% faster'],
+  },
+  snareTrap: {
+    id: 'snareTrap', pool: 'class', classId: 'hunter', tags: ['physical', 'aoe'], speedType: 'attack', name: 'Snare Trap', kind: 'trap', color: '#e6b84c', glyph: 'ST',
+    cooldown: 3.2, damage: 24, range: 200, radius: 68, count: 1, duration: 2.0,
+    description: 'Drops an armed snare that springs on contact, damaging and slowing foes.',
+    levelText: ['+30% damage', '+25% trap radius', '+1 trap per cast', 'Drops 20% faster'],
+  },
+  multiShot: {
+    id: 'multiShot', pool: 'class', classId: 'hunter', tags: ['physical', 'projectile'], speedType: 'attack', name: 'Multi-Shot', kind: 'volley', color: '#b7f5a6', glyph: 'MS',
+    cooldown: 1.6, damage: 15, range: 440, count: 4, pierce: 1,
+    description: 'Fans out a spread of piercing arrows toward the nearest pack.',
+    levelText: ['+2 arrows', '+25% damage', '+1 pierce', 'Fires 20% faster'],
+  },
+  serpentSting: {
+    id: 'serpentSting', pool: 'class', classId: 'hunter', tags: ['poison', 'projectile', 'dot'], speedType: 'attack', name: 'Serpent Sting', kind: 'lance', color: '#64e66c', glyph: 'SS',
+    cooldown: 1.35, damage: 16, range: 500, pierce: 1, count: 1, duration: 4.0,
+    description: 'Venomous arrow that applies a lethal Poison DoT.',
+    levelText: ['+30% damage', '+1 arrow', 'Poison lasts 40% longer', 'Fires 20% faster'],
+  },
+  explosiveShot: {
+    id: 'explosiveShot', pool: 'class', classId: 'hunter', tags: ['fire', 'projectile', 'aoe'], speedType: 'attack', name: 'Explosive Shot', kind: 'fireball', color: '#ff9e4a', glyph: 'ES',
+    cooldown: 2.0, damage: 24, range: 460, radius: 76, count: 1, duration: 2.0,
+    description: 'Incendiary arrow that detonates on impact, scorching nearby foes.',
+    levelText: ['+25% damage', '+25% blast radius', '+1 shot', 'Fires 20% faster'],
+  },
+
   // ------------------------------------------------------------- Shared Vault Abilities
   boneVolley: {
     id: 'boneVolley', pool: 'neutral', tags: ['physical', 'projectile'], speedType: 'attack', name: 'Bone Volley', kind: 'volley', color: '#d8cfb8', glyph: 'BV',
@@ -250,6 +290,12 @@ export const ABILITY_LEVEL_EFFECTS: Record<string, LevelEffect[]> = {
   chainLightning: [{ count: 1 }, { damage: 1.25 }, { count: 1, radius: 1.25 }, { count: 1, cooldown: 0.85 }],
   pyreTrail: [{ damage: 1.3 }, { radius: 1.3 }, { duration: 1.4 }, { damage: 1.3 }],
   iceLance: [{ damage: 1.25 }, { pierce: 2 }, { count: 1 }, { cooldown: 0.8 }],
+  companionHound: [{ damage: 1.25 }, { cooldown: 0.85 }, { damage: 1.3 }, { cooldown: 0.8 }],
+  aimedShot: [{ damage: 1.25 }, { pierce: 2 }, { count: 1 }, { cooldown: 0.8 }],
+  snareTrap: [{ damage: 1.3 }, { radius: 1.25 }, { count: 1 }, { cooldown: 0.8 }],
+  multiShot: [{ count: 2 }, { damage: 1.25 }, { pierce: 1 }, { cooldown: 0.8 }],
+  serpentSting: [{ damage: 1.3 }, { count: 1 }, { duration: 1.4 }, { cooldown: 0.8 }],
+  explosiveShot: [{ damage: 1.25 }, { radius: 1.25 }, { count: 1 }, { cooldown: 0.8 }],
   boneVolley: [{ count: 2 }, { damage: 1.25 }, { pierce: 1 }, { cooldown: 0.8 }],
   ironAegis: [{ range: 1.25 }, { damage: 1.3 }, { cooldown: 0.8 }, { damage: 1.3, range: 1.2 }],
   bloodLeech: [{ range: 1.25 }, { damage: 1.3 }, { radius: 1.5 }, { cooldown: 0.8 }],
@@ -271,7 +317,10 @@ export type MovementKind =
   | 'cryomancyIceBlock'
   | 'armsCharge'
   | 'furyEnrage'
-  | 'protectionBulwark';
+  | 'protectionBulwark'
+  | 'disengage'
+  | 'packRush'
+  | 'trapRoll';
 
 export interface MovementDef {
   id: MovementKind;
@@ -302,4 +351,7 @@ export const MOVEMENT: Record<MovementKind, MovementDef> = {
   armsCharge: { id: 'armsCharge', name: 'Charge', cooldown: 5.0, distance: 230, duration: 0.18, invuln: 0.18, damage: 28, control: 1.0, width: 36, color: '#ffd147' },
   furyEnrage: { id: 'furyEnrage', name: 'Enrage', cooldown: 8.0, distance: 0, duration: 4.0, invuln: 0, damage: 0, control: 0, width: 0, color: '#e04848' },
   protectionBulwark: { id: 'protectionBulwark', name: 'Shield Wall', cooldown: 8.0, distance: 0, duration: 4.0, invuln: 0, damage: 20, control: 0, width: 110, color: '#a8b5c8' },
+  disengage: { id: 'disengage', name: 'Disengage', cooldown: 4.5, distance: 200, duration: 0.16, invuln: 0.35, damage: 0, control: 0, width: 0, color: '#7ee695' },
+  packRush: { id: 'packRush', name: 'Pack Rush', cooldown: 5.0, distance: 0, duration: 2.0, invuln: 0, damage: 0, control: 0.30, width: 0, color: '#5cd675' },
+  trapRoll: { id: 'trapRoll', name: 'Trap Roll', cooldown: 5.0, distance: 170, duration: 0.16, invuln: 0.25, damage: 0, control: 0, width: 0, color: '#e6b84c' },
 };

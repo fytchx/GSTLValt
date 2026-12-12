@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every batch. Last update: 2026-12-12 03:09 PST (Gemini).
+every batch. Last update: 2026-12-12 10:23 PST (Gemini).
 
 ## >>> PICK UP HERE (2026-12-12, Active Tracker) <<<
 Start every session like this:
@@ -15,16 +15,16 @@ Start every session like this:
 - **Batch 3 (`3a44336`)**: 3×3 Reliquary paperdoll with 2H offhand lock, Ring 1/2 comparison toggle, Bag Auto-Salvage filter, Scrap + Gold (`4×`) Forge overhaul (Salvage, Reroll Values, Reroll One Affix, Enhance `+1..+5`, Attune).
 - **Batch 4 (`79c50a4`) & 4b (`b478997`)**: Separated Class Spec Tree from Blood Altar (`AltarTab`), floated `ClassSelectorBar` emblems above Campfire Profile Card, added `Skill Tree` popup (`V2Popover` + `TalentsV2`), replaced old `UiSlot` textures on Manual Class Ability selector with `V2ItemSquare`.
 - **Batch 5 (`5d827ea`) & 5b (`24a35d0`)**: Replaced `talentTrees.ts` with authoritative 9 per-spec 3-tier trees (72 nodes), wired `SpecHookSet` + `specTrees` persistence (`3/6/10 Ley Gems`, free tier swaps & respec), rewrote `classes.ts` passives/bursts, floated Campfire class emblems in front of hero models, and fixed elemental icon aliases.
-- **Batch 6 (current commit — Sim Lab & Act I / Warden Tuning)**:
-  - Fixed `tests/acts.test.ts` (`fireball:hit` VFX cue test + Warden rotation test) and `sim.ts` (`spawnElite` `RUN.maxEnemies` cap eviction + `stalker` lunge test HP).
-  - Upgraded `scripts/balance-sim.ts` into a full Sim Lab: fixed `StatBonus` keys (`damage`, `armor`, `pull`, `weaponPower`) & `cls.dash.id`, added `smart` (XP/chest collection + hostile shot & Warden/elite telegraph dodging) and `facetank` bots, `--geared=<rarity>`, `--tree`, median survival reporting, and `--csv=<path>` export.
-  - Tuned `balanceConfig.ts` (`classScalars` & `enemyCurve`), `abilities.ts` (`heroicStrike` splash), `enemies.ts` (`warden` HP `82,000`, `contactDamage: 88`), and `acts.ts` (`WARDEN_PATTERNS` slam/ring/pull/volley damage) + regenerated `tests/fixtures/classParity.json`.
-  - Verified sweeps: Lv 0 un-geared `smart` median `4:18` Warrior / `5:15` Mage / `6:19` Paladin; Lv 10 Rare + Spec Tree reaches Warden `100%` (~95–120s boss fight), while `facetank` fails on Mage & Paladin (`0%` Win) and drops to `50%` on Warrior.
+- **Batch 6 (`5145a2d`)**: Sim Lab (`smart`/`facetank` bots, `--geared`, `--tree`, median survival, `--csv`), Act I & Warden tuning, regenerated `classParity.json`.
+- **Batch 7 (current commit — Hunter Class Prototype)**:
+  - **Data & Gear (`classes.ts`, `abilities.ts`, `synergies.ts`, `specSynergies.ts`, `talentTrees.ts`, `gear.ts`, `balanceConfig.ts`, `statCalc.ts`):** Added `'hunter'` (`maxHp: 210, speed: 140, armorFamily: 'medium'`, `bow` + `quiver`, `Focus` max 5 -> `Eagle's Eye`), `'poison'` `DamageTag` + `poisonDamage` stat, 6 Hunter abilities (`companionHound`, `aimedShot`, `snareTrap`, `multiShot`, `serpentSting`, `explosiveShot`), 3 dashes (`disengage`, `packRush`, `trapRoll`), 5 Hunter Fusions (`packAmbush`, `pinnedPrey`, `alphaPredator`, `venomousVolley`, `explosiveSnare`), 3 Spec Synergies (`syn_predatorpack`, `syn_huntinggrounds`, `syn_ambush`), 24 per-spec talent nodes (`spec_beastmaster`, `spec_marksman`, `spec_trapwright`), and Legendary enhancers (`serpentFang`, `hawkEye`).
+  - **Engine & Renderer (`sim.ts`, `renderer.ts`, `CampfireScene.tsx`, `vfx.ts`, `icons.ts`):** Implemented `Pet` AI (60% damage / 50% HP inherit, 10s respawn, utility targeting, `commandPetsSlam`), `Trap` arm/detonate/chain/stun/burn, `poison` DoT + `markTime`, `disengage`/`packRush`/`trapRoll` dashes, canvas rendering for pets & traps, and `HERO_ART_READY` fallback (`warrior`) until dedicated Hunter master art is added.
+  - **Tests & Sim Lab (`tests/survivors.test.ts`, `scripts/balance-sim.ts`):** Added unit tests for Hound, Snare Trap, Serpent Sting poison, and Disengage; updated `--class=all` to iterate `CLASS_ORDER`. Verified Sim Lab: Lv 0 `smart` median `5:23` (Win `0%`, Warden `25%`), Lv 10 Rare + Tree Win `100%`, with `Beastmaster` (`10:51`), `Marksman` (`11:05`), and `Trapwright` (`11:00`) all within ~2% parity.
 
 ### What's Left (Next Batches in Order)
-1. **Hunter Class Prototype (Next):**
-   - Medium armor, 2H Bow + optional Quiver, `210` HP, `140` speed, Focus (max 5) -> Eagle's Eye, Disengage, `poison` damage tag + element affix, pets (check `docs/TARGETING_AGITATION_SPEC.md`), traps; specs: *Beastmaster*, *Marksman*, *Trapwright*.
-3. **Rogue Class (Planned Later):**
+1. **Hunter Dedicated Art & Polish (Optional / When Ready):**
+   - Add dedicated Hunter hero model/portrait/crest/splash assets and wire `HERO_ART_READY.hunter = true` in `CampfireScene.tsx`, plus custom pixel icons for Hunter abilities/talents.
+2. **Rogue Class (Planned Later):**
    - Medium armor, 1H dagger + tome, dual-wield 2nd dagger unlocked at Spec 3, shares `poison` tag & tome offense pool.
 
 ## What this is
