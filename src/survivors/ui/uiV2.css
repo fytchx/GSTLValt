@@ -612,7 +612,7 @@
 
 /* ---- Unified Obsidian-Iron & Cyan Ley-Crystal Theme (Batch A) ---- */
 .v2-bg-campfire {
-  background: url('/assets/ui-pixel/campfire_bg.webp?v=2') center / cover no-repeat !important;
+  background: url('/assets/ui-pixel/campfire_bg.webp?v=3') center / cover no-repeat !important;
 }
 .v2-panel, .v2-sheet, .v2-pop, .v2-frame-window-thin, .v2-frame-popover, .v2-frame-sheet-bottom {
   border-style: solid !important;

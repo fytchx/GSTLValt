@@ -443,20 +443,32 @@ export const SurvivorsHUD: React.FC<{
         <div ref={stickKnob} className="sv-stick-knob" />
       </div>
 
-      {/* Top Ornate HUD */}
+      {/* Top Cockpit HUD */}
       <div className={`sv-hud-top sv-cls-${sim.cls.id}`}>
-        <div className="sv-row">
-          <span ref={lvRef} className="sv-lv">Lv 1</span>
+        <div className="sv-cockpit-top">
+          <span ref={waveRef} className="sv-wave">{sim.wave.name}</span>
           <span ref={timeRef} className="sv-time">10:00</span>
-          <span className="sv-hud-stat sv-kills" title="Kills">
-            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
-            <span ref={killsRef}>0</span>
-          </span>
-          <span className="sv-hud-stat sv-gold" title="Gold">
-            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gold.png`} alt="" />
-            <span ref={goldRef}>0</span>
-          </span>
-          <div className="sv-hud-btns">
+          <div className="sv-cockpit-telemetry">
+            <span className="sv-hud-stat sv-kills" title="Kills">
+              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
+              <span ref={killsRef}>0</span>
+            </span>
+            <span className="sv-hud-stat sv-gold" title="Gold">
+              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gold.png`} alt="" />
+              <span ref={goldRef}>0</span>
+            </span>
+            <span className="sv-hud-stat sv-te" title="Talent Essence">
+              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gem.png`} alt="" />
+              <span ref={teRef}>0</span>
+            </span>
+            <span className="sv-hud-stat sv-chests" title="Gear Chests">
+              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_chest.png`} alt="" />
+              <span ref={chestRef}>0</span>
+            </span>
+            <span className="sv-hud-stat sv-satchel" title="Carried satchel: claimed only if you survive" style={{ display: 'none' }}>
+              <SatchelIcon spanRef={satIcRef} />
+              <span ref={satRef}>0</span>
+            </span>
             {DEV_MENU && (
               <button
                 className="sv-dev-chip sv-dev-chip-hud"
@@ -474,47 +486,36 @@ export const SurvivorsHUD: React.FC<{
                 setPaused(true);
               }}
             >
-              II
+              <span className="sv-pause-bars" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="sv-row sv-row-sub">
-          <span ref={waveRef} className="sv-wave">{sim.wave.name}</span>
-          <span className="sv-hud-stat sv-te" title="Talent Essence">
-            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gem.png`} alt="" />
-            <span ref={teRef}>0</span>
-          </span>
-          <span className="sv-hud-stat sv-chests" title="Gear Chests">
-            <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_chest.png`} alt="" />
-            <span ref={chestRef}>0</span>
-          </span>
-          <span className="sv-hud-stat sv-satchel" title="Carried satchel: claimed only if you survive" style={{ display: 'none' }}>
-            <SatchelIcon spanRef={satIcRef} />
-            <span ref={satRef}>0</span>
-          </span>
-        </div>
-
-        <div className="sv-xp-wrap">
-          <div className="sv-xp">
-            <div ref={xpRef} className="sv-xp-fill" />
-            <span ref={xpTextRef} className="sv-xp-text">Lv {sim.level} · 0%</span>
+        <div className="sv-cockpit-vitals">
+          <div className="sv-lv-core">
+            <span ref={lvRef} className="sv-lv">Lv 1</span>
+          </div>
+          <div className="sv-cockpit-bars">
+            <div className="sv-hp-wrap">
+              <div className="sv-hp">
+                <div ref={hpRef} className="sv-hp-fill" />
+                <span ref={hpText} className="sv-hp-text">{sim.hp} / {sim.maxHp}</span>
+              </div>
+            </div>
+            <div className="sv-xp-wrap">
+              <div className="sv-xp">
+                <div ref={xpRef} className="sv-xp-fill" />
+                <span ref={xpTextRef} className="sv-xp-text">Lv {sim.level} · 0/{sim.xpNext} XP (0%)</span>
+              </div>
+            </div>
+            {sim.cls.resource && (
+              <div ref={resWrap} className="sv-res" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
+                <div ref={resRef} className="sv-res-fill" style={{ background: sim.cls.resourceColor }} />
+                <span className="sv-res-name">{sim.cls.resource.name}</span>
+              </div>
+            )}
           </div>
         </div>
-
-        <div className="sv-hp-wrap">
-          <div className="sv-hp">
-            <div ref={hpRef} className="sv-hp-fill" />
-            <span ref={hpText} className="sv-hp-text">{sim.hp} / {sim.maxHp}</span>
-          </div>
-        </div>
-
-        {sim.cls.resource && (
-          <div ref={resWrap} className="sv-res" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
-            <div ref={resRef} className="sv-res-fill" style={{ background: sim.cls.resourceColor }} />
-            <span className="sv-res-name">{sim.cls.resource.name}</span>
-          </div>
-        )}
 
         {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps" />}
       </div>

@@ -1,113 +1,260 @@
-/* ==================== HUD PACK (Gemini 2026-12-11, public/assets/hud) ====================
-   9-slice numbers come from public/assets/hud/hud_manifest.json; inner windows were
-   measured from each frame's alpha hole. Everything scales off --h (frame height). */
+/* ==================== DREADSPIRE COCKPIT HUD (@dreadspire_ui) ==================== */
 
-/* ---- HP bar: frame 796x160, slice 41 152 42 152, window x 88..708, y 40..119 ---- */
-.sv-hud-top .sv-hp-wrap {
-  --h: 34px;
-  position: relative;
-  width: min(320px, 86%);
-  height: var(--h);
-  margin: 4px auto 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
-  overflow: visible;
-}
-.sv-hud-top .sv-hp-wrap::before { display: none; }
-.sv-hud-top .sv-hp-wrap::after {
-  content: '';
-  display: block;
-  position: absolute;
-  inset: 0;
-  top: 0;
-  left: 0;
-  right: 0;
-  width: auto;
-  height: auto;
-  transform: none;
-  background: none;
-  box-shadow: none;
-  box-sizing: border-box;
-  border-style: solid;
-  border-color: transparent;
-  border-width: calc(var(--h) * 41 / 160) calc(var(--h) * 152 / 160) calc(var(--h) * 42 / 160);
-  border-image: url(/assets/hud/bar_hp_frame.png) 41 152 42 152 stretch;
-  z-index: 3;
+.sv-hud-top {
+  top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+  left: 6px !important;
+  right: 6px !important;
+  padding: 5px 8px 6px !important;
+  background: linear-gradient(180deg, rgba(14, 19, 28, 0.94) 0%, rgba(7, 10, 16, 0.90) 100%) !important;
+  border: 1px solid #354457 !important;
+  border-image: none !important;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 0 rgba(140, 220, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+    0 6px 18px rgba(0, 0, 0, 0.72) !important;
   pointer-events: none;
 }
-.sv-hud-top .sv-hp {
+
+/* Subtle cyan corner ticks on the cockpit visor */
+.sv-hud-top::before,
+.sv-hud-top::after {
+  content: '';
   position: absolute;
-  top: calc(var(--h) * 40 / 160);
-  bottom: calc(var(--h) * 40 / 160);
-  left: calc(var(--h) * 88 / 160);
-  right: calc(var(--h) * 88 / 160);
-  width: auto;
-  height: auto;
-  background: #160809;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid #5fc8ff;
+  pointer-events: none;
+}
+.sv-hud-top::before {
+  left: 2px;
+  border-left: 1.5px solid #5fc8ff;
+}
+.sv-hud-top::after {
+  right: 2px;
+  border-right: 1.5px solid #5fc8ff;
+}
+
+/* ---- Row 1: Telemetry Strip (Wave | Timer | Micro-Stats + Pause) ---- */
+.sv-cockpit-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.sv-hud-top .sv-wave {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 10.5px/1 'Cinzel', serif !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9ec8e6 !important;
+  text-shadow: 0 1px 2px #000;
+}
+
+.sv-hud-top .sv-time {
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 2px 9px !important;
+  border: 1px solid #3d526b !important;
+  border-image: none !important;
+  border-radius: 3px;
+  background: rgba(6, 9, 14, 0.92);
+  font: 700 15px/1.15 'Cinzel', serif !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: 0.06em;
+  color: #edf6ff !important;
+  text-shadow: 0 0 8px rgba(95, 200, 255, 0.45), 0 1px 2px #000;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.sv-cockpit-telemetry {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.sv-hud-top .sv-hud-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px !important;
+  border: 1px solid #2b3747 !important;
+  border-image: none !important;
+  border-radius: 3px;
+  background: rgba(8, 12, 18, 0.85);
+  font: 700 10.5px/1.1 system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  color: #dce6f2;
+  text-shadow: 0 1px 1px #000;
+}
+
+.sv-hud-top .sv-hud-ic {
+  width: 11px !important;
+  height: 11px !important;
+  object-fit: contain;
+}
+
+.sv-hud-top .sv-pause {
+  flex: 0 0 auto;
+  width: 26px !important;
+  height: 24px !important;
+  border: 1px solid #3f5269 !important;
+  border-radius: 3px !important;
+  background: linear-gradient(180deg, #1b2432, #0d121a) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(140, 220, 255, 0.16);
+}
+.sv-hud-top .sv-pause:active {
+  border-color: #6ad8ff !important;
+  box-shadow: 0 0 8px rgba(95, 200, 255, 0.55);
+}
+.sv-pause-bars {
+  display: inline-flex;
+  gap: 3px;
+}
+.sv-pause-bars::before,
+.sv-pause-bars::after {
+  content: '';
+  width: 2.5px;
+  height: 10px;
+  border-radius: 1px;
+  background: #cbe9ff;
+}
+
+/* ---- Row 2: Vital Instrument Cluster (Level Core + Stacked Bars) ---- */
+.sv-cockpit-vitals {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  margin-top: 5px;
+}
+
+.sv-lv-core {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #151e2b 0%, #0a0f16 100%);
+  border: 1px solid #486482;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(140, 230, 255, 0.25),
+    0 0 10px rgba(95, 200, 255, 0.18);
+}
+
+.sv-hud-top .sv-lv {
+  min-width: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  background: none !important;
+  font: 700 11.5px/1 'Cinzel', serif !important;
+  letter-spacing: 0.04em;
+  color: #9ce6ff !important;
+  text-shadow: 0 0 6px rgba(95, 200, 255, 0.55), 0 1px 2px #000;
+  white-space: nowrap;
+}
+
+.sv-cockpit-bars {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* ---- HP Gauge ---- */
+.sv-hud-top .sv-hp-wrap {
+  position: relative;
+  width: 100% !important;
+  height: 15px !important;
+  margin: 0 !important;
+  background: #0a0507 !important;
+  border: 1px solid #483238 !important;
+  border-radius: 2.5px !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  overflow: hidden !important;
+}
+.sv-hud-top .sv-hp-wrap::before,
+.sv-hud-top .sv-hp-wrap::after {
+  display: none !important;
+}
+.sv-hud-top .sv-hp {
+  position: relative !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
 }
 .sv-hud-top .sv-hp-fill {
-  background: none;
-  box-shadow: none;
-  border-style: solid;
-  border-width: 0;
-  border-image: url(/assets/hud/bar_hp_fill.png) 6 14 fill / 1px 3px stretch;
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  background: linear-gradient(90deg, #7c1419 0%, #c9262c 68%, #f05252 100%) !important;
+  border: 0 !important;
+  border-image: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 195, 195, 0.28), 0 0 8px rgba(215, 42, 48, 0.5) !important;
+  transition: width 0.08s linear;
 }
 .sv-hud-top .sv-hp-text {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  font-size: 12px;
-  line-height: 1;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px/1 system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  color: #fff6f6;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.9);
 }
 
-/* ---- Obsidian-Iron & Ley-Crystal Top HUD Header (Batch D) ---- */
-.sv-hud-top {
-  top: calc(env(safe-area-inset-top, 0px) + 4px);
-  left: 6px;
-  right: 6px;
-  padding: 6px 10px 8px;
-  background: rgba(8, 11, 17, 0.88);
-  border-style: solid;
-  border-color: transparent;
-  border-width: 12px;
-  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 56 56 56 stretch;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72);
-  border-radius: 6px;
-}
-
-/* ---- Clear Glowing In-Run Level XP Bar (Batch D) ---- */
+/* ---- XP Gauge (Clear Glowing Cyan Ley-Energy) ---- */
 .sv-hud-top .sv-xp-wrap {
   position: relative;
-  width: 100%;
-  height: 18px;
-  margin: 5px auto 0;
-  background: #060910;
-  border: 1px solid #3c4d63;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(72, 198, 255, 0.16);
-  overflow: hidden;
+  width: 100% !important;
+  height: 12px !important;
+  margin: 0 !important;
+  background: #060a11 !important;
+  border: 1px solid #354a62 !important;
+  border-radius: 2.5px !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(72, 198, 255, 0.14) !important;
+  overflow: hidden !important;
 }
 .sv-hud-top .sv-xp-wrap::after {
-  display: none;
+  display: none !important;
 }
 .sv-hud-top .sv-xp {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  background: transparent;
+  position: relative !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
 }
 .sv-hud-top .sv-xp-fill {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0 auto 0 0;
   height: 100%;
-  background: linear-gradient(90deg, #1b72b8 0%, #45c3ff 72%, #9df2ff 100%);
-  box-shadow: 0 0 10px rgba(72, 198, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  border: 0;
-  border-image: none;
+  background: linear-gradient(90deg, #1b72b8 0%, #45c3ff 72%, #9df2ff 100%) !important;
+  border: 0 !important;
+  border-image: none !important;
+  box-shadow: 0 0 8px rgba(72, 198, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
   transition: width 0.08s linear;
 }
 .sv-hud-top .sv-xp-text {
@@ -117,136 +264,89 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 700 10px/1 'Cinzel', serif;
-  letter-spacing: 0.05em;
-  color: #edf7ff;
+  font: 700 8.5px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #eaf7ff;
   text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.95);
   pointer-events: none;
 }
 
-/* ---- Resource bar: frame 740x120, same window as XP; class colour tints the gold fill ---- */
+/* ---- Class Resource Gauge ---- */
 .sv-hud-top .sv-res {
-  --h: 20px;
-  position: relative;
-  width: min(240px, 66%);
-  height: var(--h);
-  margin: 2px auto 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  overflow: visible;
+  position: relative !important;
+  width: 100% !important;
+  height: 10px !important;
+  margin: 0 !important;
+  background: #080b10 !important;
+  border: 1px solid #303c4d !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+  overflow: hidden !important;
 }
 .sv-hud-top .sv-res::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  border-style: solid;
-  border-color: transparent;
-  border-width: calc(var(--h) * 33 / 120) calc(var(--h) * 115 / 120);
-  border-image: url(/assets/hud/bar_res_frame.png) 33 115 33 115 stretch;
-  pointer-events: none;
-  z-index: 2;
+  display: none !important;
 }
 .sv-hud-top .sv-res-fill {
-  position: absolute;
-  top: calc(var(--h) * 31 / 120);
-  bottom: calc(var(--h) * 31 / 120);
-  left: calc(var(--h) * 63 / 120);
-  max-width: calc(100% - var(--h) * 126 / 120);
-  height: auto;
+  position: absolute !important;
+  inset: 0 auto 0 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  transition: width 0.08s linear;
 }
 .sv-hud-top .sv-res-name {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font: 700 8px/1 'Cinzel', serif !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f4efe3;
+  text-shadow: 0 1px 2px #000;
 }
 
-/* ---- Top row: level badge, timer band, stat plates ---- */
-.sv-hud-top .sv-lv {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  width: 40px;
-  height: 46px;
-  padding-top: 2px;
-  background: url(/assets/hud/badge_level.png) center / contain no-repeat;
-  font-size: 12px;
+/* ---- Bottom Cockpit Controls: Obsidian-Iron & Cyan Ley Bezels ---- */
+.sv-charge {
+  border: 2px solid #3d4f66 !important;
+  background: radial-gradient(circle at 50% 40%, #161f2c 0%, #090d14 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(140, 220, 255, 0.2),
+    0 4px 14px rgba(0, 0, 0, 0.75) !important;
 }
-.sv-hud-top .sv-time {
-  flex: 0 1 auto;
-  margin: 0 auto;
-  border-style: solid;
-  border-color: transparent;
-  border-width: 11px 13px 8px;
-  border-image: url(/assets/hud/band_top.png) 41 44 27 44 fill / 11px 13px 8px stretch;
-  padding: 0 4px;
-  font-size: 19px;
+.sv-charge.sv-charge-ready {
+  border-color: #5fc8ff !important;
+  box-shadow:
+    0 0 14px rgba(95, 200, 255, 0.45),
+    inset 0 0 10px rgba(95, 200, 255, 0.18) !important;
 }
-.sv-hud-top .sv-hud-stat {
-  border-style: solid;
-  border-color: transparent;
-  border-width: 6px 9px;
-  border-image: url(/assets/hud/plate_stat.png) 25 38 fill / 6px 9px stretch;
-  padding: 0 2px;
-  font-size: 13px;
-  line-height: 16px;
-}
-.sv-hud-top .sv-hud-ic {
-  width: auto;
-  height: 14px;
+.sv-charge-gothic-ring {
+  display: none !important;
 }
 
-/* ---- Pause button ---- */
-.sv-hud-top .sv-pause {
-  width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 50%;
-  background: url(/assets/hud/btn_pause.png) center / contain no-repeat;
-  color: transparent;
-  font-size: 0;
+.sv-chips {
+  gap: 8px;
 }
-.sv-hud-top .sv-pause:active {
-  background-image: url(/assets/hud/btn_pause_down.png);
-}
-
-/* ---- Joystick ---- */
-.sv-stick {
-  border: 0;
-  border-radius: 50%;
-  background: url(/assets/hud/stick_base.png) center / contain no-repeat;
-}
-.sv-stick-knob {
-  background: url(/assets/hud/stick_knob.png) center / contain no-repeat;
-}
-
-/* ---- Ability chips sit in ring slots ---- */
-.sv-chips { gap: 8px; }
 .sv-chip {
-  border-color: transparent !important;
+  border: 1.5px solid #3d4f66 !important;
   border-radius: 50% !important;
-  box-shadow: none !important;
+  background: radial-gradient(circle at 50% 40%, #151d29 0%, #080b10 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(140, 220, 255, 0.16),
+    0 3px 10px rgba(0, 0, 0, 0.68) !important;
   overflow: visible;
-  background: rgba(10, 10, 14, 0.85);
+}
+.sv-chip::after {
+  display: none !important;
 }
 .sv-chip img,
 .sv-chip-cd {
   border-radius: 50%;
 }
-.sv-chip-cd { overflow: hidden; }
-.sv-chip::after {
-  content: '';
-  position: absolute;
-  inset: -9px;
-  background: url(/assets/hud/ring_slot.png) center / contain no-repeat;
-  pointer-events: none;
-  z-index: 2;
+.sv-chip-cd {
+  overflow: hidden;
 }
 .sv-chip small {
   z-index: 3;
@@ -254,6 +354,24 @@
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  padding: 0 4px;
-  border-radius: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #0a0f17;
+  border: 1px solid #3c4f66;
+  color: #bce6ff;
+  font: 700 8.5px/1.1 system-ui, sans-serif;
+}
+
+/* ---- Obsidian-Iron Virtual Joystick ---- */
+.sv-stick {
+  border: 1.5px solid rgba(95, 200, 255, 0.35) !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, rgba(16, 24, 36, 0.35) 0%, rgba(7, 10, 16, 0.72) 100%) !important;
+  box-shadow: 0 0 14px rgba(95, 200, 255, 0.18);
+}
+.sv-stick-knob {
+  border: 1.5px solid #6bd8ff !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 38% 35%, #2b3f57 0%, #0e1622 100%) !important;
+  box-shadow: 0 0 10px rgba(95, 200, 255, 0.45);
 }
