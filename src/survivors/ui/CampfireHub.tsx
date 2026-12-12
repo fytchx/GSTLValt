@@ -387,13 +387,13 @@ export const CampfireHub: React.FC<HubProps> = ({
                 onOpen={() => kitRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
                 hideTopStrip
               />
-            </div>
-            <div className="mn-camp-emblems">
-              <ClassSelectorBar
-                save={save}
-                selectedClassId={setup.classId}
-                onSelectClass={pickClass}
-              />
+              <div className="mn-camp-emblems">
+                <ClassSelectorBar
+                  save={save}
+                  selectedClassId={setup.classId}
+                  onSelectClass={pickClass}
+                />
+              </div>
             </div>
             <V2Frame frame="frame_window_thin" className="mn-camp-kit">
               <div className="mn-class-meta">

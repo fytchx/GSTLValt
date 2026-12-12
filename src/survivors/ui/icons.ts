@@ -41,6 +41,10 @@ const ALIAS: Record<string, string> = {
   leyGems: 'leyEmber',
   // older UiGlyph names (public/assets/ui-icons, removed)
   heart_plus: 'maxHp',
+  fireDamage: 'fire',
+  frostDamage: 'frost',
+  arcaneDamage: 'arcane',
+  radiantDamage: 'radiant',
   armor_shield: 'defense',
   crit_star: 'crit',
   lightning: 'haste',

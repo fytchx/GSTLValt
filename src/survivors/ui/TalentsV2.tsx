@@ -82,8 +82,12 @@ export const TalentsV2: React.FC<{
               className={`v2-tab${isSel ? ' on' : ''}`}
               style={{
                 flex: 1,
-                padding: '6px 4px',
-                fontSize: 11,
+                minWidth: 0,
+                padding: '5px 3px',
+                fontSize: 10,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
                 opacity: unlocked ? 1 : 0.6,
                 border: isSel ? '1px solid #d4af37' : '1px solid rgba(255,255,255,0.12)',
                 borderRadius: 6,
