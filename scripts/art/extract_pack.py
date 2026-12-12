@@ -34,13 +34,6 @@ SHEETS = {
         'charge': 'heroes/paladin/paladin_charge_4f.png', 'death': 'heroes/paladin/paladin_death_5f.png',
         'rest': 'heroes/paladin/paladin_rest_campfire_4f.png',
     },
-    'warrior': {
-        'idle': 'heroes/warrior/warrior_idle_4f.png', 'walk': 'heroes/warrior/warrior_walk_6f.png',
-        'attack': 'heroes/warrior/warrior_attack_cleave_6f.png', 'slam': 'heroes/warrior/warrior_attack_slam_4f.png',
-        'whirl': 'heroes/warrior/warrior_attack_whirl_6f.png', 'cast': 'heroes/warrior/warrior_guard_4f.png',
-        'charge': 'heroes/warrior/warrior_charge_4f.png', 'dash': 'heroes/warrior/warrior_dash_4f.png',
-        'death': 'heroes/warrior/warrior_death_5f.png', 'march': 'heroes/warrior/warrior_march_6f.png',
-    },
     'mage': {
         'idle': 'heroes/mage/mage_idle_4f.png', 'walk': 'heroes/mage/mage_walk_6f.png',
         'attack': 'heroes/mage/mage_cast_bolt_6f.png', 'orb': 'heroes/mage/mage_cast_orb_4f.png',
@@ -68,13 +61,12 @@ SHEETS = {
     'portal': {'idle': 'world/hub_portal/hub_portal_loop_6f.png'},
 }
 # the standing frame whose content height is the sheet's px reference
-REF_ANIM = {'trader': 'idle', 'altar': 'idle', 'portal': 'idle', 'paladin': 'idle', 'warrior': 'idle', 'mage': 'idle'}
+REF_ANIM = {'trader': 'idle', 'altar': 'idle', 'portal': 'idle', 'paladin': 'idle', 'mage': 'idle'}
 # strips whose weapon head got pushed into the next cell
 STRAY_FIX = {'heroes/paladin/paladin_walk_6f.png', 'enemies/the_warden/the_warden_walk_6f.png'}
 # frames to drop (index into the strip): broken cuts with no usable body
 DROP = {
     'heroes/paladin/paladin_idle_4f.png': [0, 1, 2],   # only the last frame is whole; code adds a breath bob
-    'heroes/warrior/warrior_idle_4f.png': [0, 1, 2],
     'elites/vane/vane_walk_6f.png': [0, 1],            # staffs spilled between these two cells
 }
 # strips where a neighbour's weapon sits on one side of the body: drop pieces

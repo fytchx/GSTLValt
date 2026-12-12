@@ -9,7 +9,12 @@ Gemini now continues the code work as well as the art. Start every session like 
 2. Read `docs/GUARDRAILS.md`, `docs/DECISIONS.md`, `docs/AUDIT_2026-12-11.md` (the master to-do list and style anchor), then this file.
 3. Each chunk is one small commit, and `npx tsc --noEmit`, `npm test` and `npx vite build` must pass. Save-shape changes need `migrate()` plus a test. Hand the owner a git bundle of `origin/main..main` (he pulls it in Termux and pushes). Log owner decisions in DECISIONS.md and update this section.
 
-**Current task: new class animations, per `docs/CLASS_ANIM_SPEC.md`.** Do Warrior first, send the contact sheet and stop for owner review. Then Mage, then Paladin. This replaces the earlier "walk frames weapon fix" prompt, so do not do that one.
+**Current task: new class animations, per `docs/CLASS_ANIM_SPEC.md`.**
+- Done (2026-12-11, Gemini):
+  1. **UI fixes (`public/assets/ui-pixel/`, `scripts/art/cut_ui_pixel.py`)**: Topbar 9-slice frame now hugs the single header row below `env(safe-area-inset-top)`; bottom dock is 4 separate pixel buttons with gaps and lit active state; Armory/Altar sub-tabs (`Gear`, `Forge`, `Talents`, `Seals`) are pixel tab buttons with 32x32 pixel icons.
+  2. **New pixel title screen (`public/assets/title-pixel/`, `scripts/art/cut_title_pixel.py`, `TitleScreen.tsx`)**: Layered 9:16 pixel dungeon background with subtle drift + ember/ley sparks, `DREADSPIRE: The Ley-Vaults` pixel logo, big Play button, Settings and Records modal, zero-scroll portrait fit with safe areas.
+  3. **Warrior redo (`art/masters/master_warrior.png`, `public/assets/heroes/warrior_{camp,full,bust}.webp`, `art/anim/warrior/`, `scripts/art/cut_anim.py`)**: New 2026-12-11 pixel master + campfire/full/bust + full 9-anim set (idle 4, walk 6, attack 6, cast 4, dash 4, charge 4, hit 2, death 6, slam 6), `ATLAS_REF.warrior = 64`, `hit` wired in `renderer.ts`, 4x contact sheet at `art/anim/warrior/contact_sheet.png`.
+- **Next (awaiting owner review of Warrior):** Mage redo (master + camp/full/bust + anim set), then Paladin redo.
 
 Done today (on origin/main or in the owner's latest bundle): spec rework (SAVE_VERSION 4), VFX batch 1 + 2 (`vfx2.png`/`VFX_CLIPS2` override v1 clips by name), pixel fonts for numbers, audit doc.
 

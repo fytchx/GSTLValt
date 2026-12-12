@@ -2076,6 +2076,7 @@ export class SurvivorsRenderer {
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
     const idle = a.frames(sheet, 'idle');
+    const hit = a.frames(sheet, 'hit');
     // a new cast (flash restarted) starts that ability's pose strip
     const dtp = Math.min(0.1, Math.max(0, sim.time - this.poseClock));
     this.poseClock = sim.time;
@@ -2096,6 +2097,7 @@ export class SurvivorsRenderer {
     else this.deathT = 0;
     if (death && sim.state === 'dead') fr = death[Math.min(death.length - 1, (this.deathT / 0.12) | 0)];
     else if (charge && sim.dashTime > 0) fr = charge[((sim.time * 14) | 0) % charge.length];
+    else if (hit && sim.hurtFlash > 0) fr = hit[sim.hurtFlash > 0.08 ? 0 : hit.length - 1];
     else if (this.poseLeft > 0 && this.poseFrames) {
       // the cast's own strip, played once at POSE_FPS
       const pf = this.poseFrames;
@@ -2205,7 +2207,7 @@ export class SurvivorsRenderer {
 // Retired for the three heroes: the master pack bakes their weapons into every frame.
 // A future empty-handed sheet can opt back in here.
 const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> = {};
-const ATLAS_REF: Record<string, number> = { warrior: 56, mage: 56, paladin: 60 };
+const ATLAS_REF: Record<string, number> = { warrior: 64, mage: 56, paladin: 60 };
 
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = {

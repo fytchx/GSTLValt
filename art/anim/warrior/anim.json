@@ -1,0 +1,44 @@
+{
+  "ref": 64,
+  "cell": 96,
+  "anims": {
+    "idle": {
+      "frames": 4,
+      "fps": 6
+    },
+    "walk": {
+      "frames": 6,
+      "fps": 9
+    },
+    "attack": {
+      "frames": 6,
+      "fps": 14,
+      "release": 3
+    },
+    "cast": {
+      "frames": 4,
+      "fps": 10
+    },
+    "dash": {
+      "frames": 4,
+      "fps": 14
+    },
+    "charge": {
+      "frames": 4,
+      "fps": 14
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 12
+    },
+    "death": {
+      "frames": 6,
+      "fps": 10
+    },
+    "slam": {
+      "frames": 6,
+      "fps": 14,
+      "release": 3
+    }
+  }
+}
