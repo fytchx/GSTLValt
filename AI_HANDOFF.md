@@ -1,7 +1,25 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every chunk. Last update: Progression v3 phase 3 part B (Gemini), 2026-12-09.
+every chunk. Last update: 2026-12-11 16:50 PST (Hark), handing off to Gemini.
+
+## >>> PICK UP HERE (2026-12-11, for Gemini) <<<
+Gemini now continues the code work as well as the art. Start every session like this:
+1. **Sync first.** `git fetch origin && git reset --hard origin/main` (or a fresh clone). Your older AI Studio copy has duplicate commits under different hashes (a13b67a, 7b263cb, 9d5a3b1, ed6eee9, e8c16d3, b787eb2). Their content is already on origin/main, so do not merge or rebase that history.
+2. Read `docs/GUARDRAILS.md`, `docs/DECISIONS.md`, `docs/AUDIT_2026-12-11.md` (the master to-do list and style anchor), then this file.
+3. Each chunk is one small commit, and `npx tsc --noEmit`, `npm test` and `npx vite build` must pass. Save-shape changes need `migrate()` plus a test. Hand the owner a git bundle of `origin/main..main` (he pulls it in Termux and pushes). Log owner decisions in DECISIONS.md and update this section.
+
+**Current task: new class animations, per `docs/CLASS_ANIM_SPEC.md`.** Do Warrior first, send the contact sheet and stop for owner review. Then Mage, then Paladin. This replaces the earlier "walk frames weapon fix" prompt, so do not do that one.
+
+Done today (on origin/main or in the owner's latest bundle): spec rework (SAVE_VERSION 4), VFX batch 1 + 2 (`vfx2.png`/`VFX_CLIPS2` override v1 clips by name), pixel fonts for numbers, audit doc.
+
+Queue after the animations, in order:
+- VFX batch 3: the 6 clips still on old v1 art (fire/flamethrower, holy/purify, projectiles/holy-lance-impact, arcane/rune-trap, telegraphs/ground-crack-warn, shadow/necro-summon-circle). Same pack_vfx2.py flow.
+- Pixel UI Kit + HUD pixel set (audit R9/R10), then wire them screen by screen.
+- Icon sets R3-R8, title screen, safe areas, level-up re-layout, Armory empty slots.
+- Altar Tree node for `altarSpecRank` (1-3), plus the Altar Tree UI (Acts plan step 4).
+- Open owner decisions: body/title font (pixel or keep), Ley Gem tree costs.
+- Known: faint floor seams.
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
