@@ -579,9 +579,15 @@
   background-size: cover;
   background-position: center 45%;
   background-repeat: no-repeat;
-  image-rendering: pixelated;
   will-change: transform;
-  animation: pxTitleDrift 16s ease-in-out infinite alternate;
+  animation: pxTitleDrift 18s ease-in-out infinite alternate;
+}
+.px-title-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .px-title-still .px-title-bg {
   animation: none;
@@ -654,10 +660,9 @@
   width: 100%;
 }
 .px-title-logo {
-  width: min(94%, 340px);
+  width: min(94%, 350px);
   height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(80, 195, 255, 0.35));
 }
 .px-title-actions {
   width: 100%;
@@ -667,19 +672,18 @@
   gap: 10px;
 }
 .px-play-btn {
-  width: min(82%, 272px);
-  aspect-ratio: 240 / 66;
+  width: min(84%, 284px);
+  aspect-ratio: 640 / 163;
   border: 0;
   padding: 0;
   background: url('/assets/title-pixel/btn_play.png') center / contain no-repeat;
-  image-rendering: pixelated;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 12px rgba(72, 192, 255, 0.25));
 }
 .px-play-btn:active {
   transform: translateY(1px);
@@ -688,14 +692,14 @@
 .px-play-label {
   font: 700 clamp(19px, 5vw, 23px)/1 'Cinzel', serif;
   letter-spacing: 0.16em;
-  color: #f6dc96;
-  text-shadow: 0 2px 0 #1b1208, 0 0 8px rgba(255, 190, 90, 0.35);
+  color: #e9f6ff;
+  text-shadow: 0 2px 4px #04080f, 0 0 12px rgba(95, 200, 255, 0.55);
 }
 .px-play-sub {
   font: 600 10.5px/1 'Cinzel', serif;
   letter-spacing: 0.04em;
-  color: #d6c59c;
-  text-shadow: 0 1px 0 #000;
+  color: #9ec8e6;
+  text-shadow: 0 1px 2px #000;
 }
 .px-title-subrow {
   display: flex;

@@ -142,16 +142,19 @@ export const SurvivorsGame: React.FC = () => {
     loadTimerRef.current = window.setInterval(tick, 45);
   }, []);
 
-  const reloadToTitle = useCallback(() => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistration()
-        .then((reg) => reg?.update())
-        .catch(() => {})
-        .finally(() => window.location.reload());
-    } else {
-      window.location.reload();
+  const reloadToTitle = useCallback(async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update();
+      }
+      await fetch(window.location.pathname, { cache: 'no-store' });
+    } catch {
+      // Ignore offline errors and still force a fresh navigation reload
     }
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', String(Date.now()));
+    window.location.replace(url.toString());
   }, []);
 
   const finish = useCallback(
