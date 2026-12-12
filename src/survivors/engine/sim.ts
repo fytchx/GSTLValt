@@ -1395,6 +1395,11 @@ export class SurvivorsSim {
       this.barrier = 0;
       this.barrierTime = 0;
       this.invuln = Math.max(this.invuln, 0.25);
+      if (attacker && attacker.alive && !this.inProc) {
+        this.inProc = true;
+        this.hurtEnemy(attacker, dmg * (0.5 + this.base.thorns) + this.base.armor * 0.25, false, false, false);
+        this.inProc = false;
+      }
       this.onBlock();
       this.sfxQueue.push('dash');
       this.pushFx('nova', this.px, this.py, 0, 0, 56, '#fff2c2', 0.28);
@@ -1423,6 +1428,14 @@ export class SurvivorsSim {
       if (this.shieldWallTime > 0) {
         this.sfxQueue.push('clang');
         this.vfxEvents.push({ src: 'protectionBulwark', phase: 'hit', x: this.px, y: this.py, angle: 0, radius: 44 });
+        if (!this.inProc) {
+          this.inProc = true;
+          const thornWave = this.base.armor * 0.35 + dmg * (0.25 + this.base.thorns);
+          for (const e of this.queryCopy(this.px, this.py, 56)) {
+            this.hurtEnemy(e, thornWave, false, false, false);
+          }
+          this.inProc = false;
+        }
       }
       for (const sp of this.specs) {
         const oh = sp.passiveHooks.onHurt;
@@ -1875,8 +1888,13 @@ export class SurvivorsSim {
     if (m.id === 'sentinelBarrier') {
       this.barrier = 1;
       this.barrierTime = m.duration;
+      this.rebuildGrid();
+      const pulseDmg = (18 + this.base.armor * 0.35) * (1 + this.base.thorns);
+      for (const e of this.queryCopy(this.px, this.py, 84)) {
+        this.hurtEnemy(e, pulseDmg);
+      }
       this.curSrc = m.id;
-      this.pushFx('nova', this.px, this.py, 0, 0, 56, m.color, 0.32);
+      this.pushFx('nova', this.px, this.py, 0, 0, 84, m.color, 0.32);
       this.curSrc = '';
       return;
     }
@@ -1939,7 +1957,8 @@ export class SurvivorsSim {
           e.kx += (ex / el) * 210 * e.kbMul;
           e.ky += (ey / el) * 210 * e.kbMul;
         }
-        this.hurtEnemy(e, m.damage);
+        const bulwarkDmg = m.damage * (1 + this.base.armor * 0.008 + this.base.thorns * 0.8);
+        this.hurtEnemy(e, bulwarkDmg);
       }
       this.curSrc = m.id;
       this.pushFx('nova', this.px, this.py, 0, 0, m.width, m.color, 0.35);

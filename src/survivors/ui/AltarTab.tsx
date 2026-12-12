@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ALTAR_SEALS, CLASSES, type AltarCost, type AltarSeal, type ClassId } from '../data/index';
-import type { SaveData } from '../engine/persistence';
+import { classLevel, type SaveData } from '../engine/persistence';
 import { fmtTime } from './format';
 import { iconFor } from './icons';
 import { CURRENCY_ICONS } from './uiTheme';
@@ -29,8 +29,8 @@ export const AltarTab: React.FC<Props> = ({ save, onOffer }) => {
   const awakened = new Set(save.awakenedSeals);
   const revealedCount = ALTAR_SEALS.filter((s) => awakened.has(s.id)).length;
 
-  const maxTalentsInClass = Math.max(
-    ...(Object.keys(CLASSES) as ClassId[]).map((c) => Object.values(save.talents[c] ?? {}).reduce((a, b) => a + b, 0)),
+  const maxClassLv = Math.max(
+    ...(Object.keys(CLASSES) as ClassId[]).map((c) => classLevel(save, c)),
   );
   const maxUnlockedSpecs = Math.max(
     ...(Object.keys(CLASSES) as ClassId[]).map((c) => (save.unlockedSpecs[c] ?? []).length),
@@ -67,7 +67,7 @@ export const AltarTab: React.FC<Props> = ({ save, onOffer }) => {
       id: 'qSpec2',
       title: 'Awakened Discipline',
       desc: 'Unlock a 2nd Specialization & Class Ability (class Lv 5).',
-      progress: `${Math.min(3, maxTalentsInClass)}/3 Talents`,
+      progress: `${Math.min(5, maxClassLv)}/5 Lv`,
       done: maxUnlockedSpecs >= 2,
       reward: 'Spec II + a 2nd manual ability',
     },

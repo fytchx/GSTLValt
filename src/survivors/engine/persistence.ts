@@ -7,7 +7,7 @@ import { INITIAL_SHARED_ABILITIES } from '../data/abilities';
 import { ALTAR_SEALS, classLevelForXp, type AltarSeal } from '../data/altar';
 import { GEAR_SLOTS, RARITY, SHOP } from '../data/gear';
 import { dailyQuestsFor, DAILY_QUEST_GEMS, utcDayKey, type DailyQuestDef } from '../data/dailyQuests';
-import { LEGACY_TALENT_COST, TALENT_TREES, nextRankCost, type TalentNode } from '../data/talentTrees';
+import { LEGACY_TALENT_COST, SPEC_TREE_TIER_LEVELS, TALENT_TREES, exclusiveConflict, nextRankCost, type TalentNode } from '../data/talentTrees';
 import { canEquipItem, type GearItem, type LootFilterConfig } from './lootAndCraft';
 import type { Equipped } from './statCalc';
 
@@ -373,13 +373,19 @@ export function itemId(save: SaveData): string {
 
 /** Can this node take another rank right now (Gold + Ley Gems)? */
 export function canRankUp(save: SaveData, classId: ClassId, node: TalentNode): boolean {
-  const c = nextRankCost(node, save.talents[classId]?.[node.id] ?? 0);
+  if (classLevel(save, classId) < SPEC_TREE_TIER_LEVELS[node.tier]) return false;
+  const ranks = save.talents[classId] ?? {};
+  if (exclusiveConflict(ranks, TALENT_TREES[classId], node)) return false;
+  const c = nextRankCost(node, ranks[node.id] ?? 0);
   return !!c && save.gold >= c.gold && save.leyGems >= c.leyGems;
 }
 
 /** Buy one rank. Returns false when it can't. */
 export function rankUpTalent(save: SaveData, classId: ClassId, node: TalentNode): boolean {
-  const r = save.talents[classId]?.[node.id] ?? 0;
+  if (classLevel(save, classId) < SPEC_TREE_TIER_LEVELS[node.tier]) return false;
+  const ranks = save.talents[classId] ?? (save.talents[classId] = {});
+  if (exclusiveConflict(ranks, TALENT_TREES[classId], node)) return false;
+  const r = ranks[node.id] ?? 0;
   const c = nextRankCost(node, r);
   if (!c || save.gold < c.gold || save.leyGems < c.leyGems) return false;
   save.gold -= c.gold;

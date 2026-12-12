@@ -401,7 +401,12 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
                   onClick={() => {
                     update((s) => {
                       for (const id of classIds) {
-                        s.talents[id] = Object.fromEntries(TALENT_TREES[id].map((n) => [n.id, n.maxRank]));
+                        const picked: Record<string, number> = {};
+                        const tiers = new Set<number>();
+                        for (const n of TALENT_TREES[id]) {
+                          if (n.tier === 0 || !tiers.has(n.tier)) { picked[n.id] = n.maxRank; tiers.add(n.tier); }
+                        }
+                        s.talents[id] = picked;
                       }
                     });
                     setToast('Maxed all talents for every Legend');
@@ -548,7 +553,12 @@ export const HubDevMenu: React.FC<HubProps> = ({ save, update, onClose }) => {
                     className="sv-btn"
                     onClick={() => {
                       update((s) => {
-                        s.talents[id] = Object.fromEntries(TALENT_TREES[id].map((n) => [n.id, n.maxRank]));
+                        const picked: Record<string, number> = {};
+                        const tiers = new Set<number>();
+                        for (const n of TALENT_TREES[id]) {
+                          if (n.tier === 0 || !tiers.has(n.tier)) { picked[n.id] = n.maxRank; tiers.add(n.tier); }
+                        }
+                        s.talents[id] = picked;
                       });
                       setToast(`Maxed ${CLASSES[id].name} talents`);
                     }}

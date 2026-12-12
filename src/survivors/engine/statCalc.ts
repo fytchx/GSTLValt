@@ -240,9 +240,14 @@ export function activeEnhancers(items: (GearItem | null | undefined)[], classId:
 /** Skill Tree ranks -> bonus. */
 export function talentBonus(classId: ClassId, ranks: Record<string, number>): Partial<StatBonus> {
   let b = emptyBonus();
+  const usedTiers = new Set<number>();
   for (const node of TALENT_TREES[classId]) {
     const r = Math.min(node.maxRank, ranks[node.id] ?? 0);
     if (r <= 0) continue;
+    if (node.tier > 0) {
+      if (usedTiers.has(node.tier)) continue;
+      usedTiers.add(node.tier);
+    }
     const scaled: Partial<StatBonus> = {};
     for (const k of Object.keys(node.perRank) as (keyof StatBonus)[]) {
       const v = node.perRank[k];

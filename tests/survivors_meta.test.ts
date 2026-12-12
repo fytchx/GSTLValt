@@ -126,20 +126,20 @@ runTest('statCalc aggregates class base + gear (with + & dual-wield) + Skill Tre
   const gb = gearBonus([g1, g1Off, g2, null]);
   assert.ok(Math.abs((gb.haste ?? 0) - (0.05 * 1.2 + 0.03)) < 1e-9);
   assert.equal(gb.weaponPower, 10 * 1.2 + 10 * 0.6, 'dual wield 1.0x + 0.6x');
-  const tb = talentBonus('warrior', { vault_tempo: 2, juggernaut: 9 /* clamped to 3 */, bloodletting: 1 });
+  const tb = talentBonus('warrior', { vault_tempo: 2, prot_plate: 9 /* clamped to 3 */, bloodletting: 1 });
   assert.ok(Math.abs((tb.haste ?? 0) - 0.08) < 1e-9);
-  assert.ok(Math.abs((tb.armorPct ?? 0) - 0.15) < 1e-9);
-  assert.equal(tb.maxHp, 105);
+  assert.ok(Math.abs((tb.armorPct ?? 0) - 0.18) < 1e-9);
+  assert.equal(tb.maxHp, 120);
   assert.ok(Math.abs((tb.physicalDamage ?? 0) - 0.06) < 1e-9);
   const rs = computeRunStats(CLASSES.warrior, gb, tb);
-  assert.equal(rs.maxHp, 240 + 12 + 105);
+  assert.equal(rs.maxHp, 240 + 12 + 120);
   assert.ok(Math.abs(rs.haste - (0.06 + 0.03 + 0.08)) < 1e-9);
-  assert.equal(rs.armor, Math.round(50 * 1.2));
+  assert.equal(rs.armor, Math.round(50 * 1.23));
   assert.ok(Math.abs(rs.armorDr - rs.armor / (rs.armor + 100)) < 1e-9);
   assert.ok(Math.abs(rs.crit - (0.08 + 0.024 + 0.03)) < 1e-9);
   assert.ok(Math.abs(rs.tagDamage.physical - 0.06) < 1e-9);
   const sim = new SurvivorsSim({ classId: 'warrior', bonuses: [gb, tb], rerollTokens: 2 });
-  assert.equal(sim.maxHp, 357);
+  assert.equal(sim.maxHp, 372);
   assert.equal(sim.rerolls, 2);
 });
 
@@ -157,28 +157,36 @@ runTest('Haste really shortens cooldowns in the sim', () => {
   assert.ok(count(0.5) > count(0) * 1.3);
 });
 
-runTest('v3 class tree: 6 nodes, Gold + Ley Gem costs, Vault Arsenal (Multi-Cast), full refund', () => {
+runTest('overhaul spec tree: Vault Core + 3-tier mutually exclusive Lv 1/10/20 cadence + free respec', () => {
   const s = newSave();
   for (const cls of ['warrior', 'mage', 'paladin'] as const) {
-    assert.equal(TALENT_TREES[cls].length, 6);
+    assert.equal(TALENT_TREES[cls].length, 11);
     assert.deepEqual(TALENT_TREES[cls].slice(0, 2).map((n) => n.id), ['starter_slots', 'vault_tempo']);
+    assert.equal(TALENT_TREES[cls].filter((n) => n.tier === 1).length, 3);
+    assert.equal(TALENT_TREES[cls].filter((n) => n.tier === 2).length, 3);
+    assert.equal(TALENT_TREES[cls].filter((n) => n.tier === 3).length, 3);
   }
   const slotNode = TALENT_TREES.warrior[0];
+  const t1a = TALENT_TREES.warrior.find((n) => n.tier === 1 && n.id === 'arms_edge')!;
+  const t1b = TALENT_TREES.warrior.find((n) => n.tier === 1 && n.id === 'prot_plate')!;
+  const t2a = TALENT_TREES.warrior.find((n) => n.tier === 2)!;
   assert.equal(canRankUp(s, 'warrior', slotNode), false);
-  s.gold = 1000;
-  s.leyGems = 10;
+  s.gold = 2000;
+  s.leyGems = 20;
+  // Tier 0 open at Lv 0; Tier 1 requires Lv 1
   assert.ok(rankUpTalent(s, 'warrior', slotNode));
-  assert.equal(s.gold, 850);
-  assert.equal(s.leyGems, 8);
-  assert.equal(s.talents.warrior.starter_slots, 1);
-  assert.equal(slotNode.perRank.multicast, 0.04);
-  assert.ok(rankUpTalent(s, 'warrior', slotNode));
-  assert.equal(rankUpTalent(s, 'warrior', slotNode), false, 'max rank');
+  assert.equal(s.gold, 1850);
+  assert.equal(s.leyGems, 18);
+  assert.equal(rankUpTalent(s, 'warrior', t1a), false, 'Tier 1 locked at Lv 0');
+  s.classXp.warrior = 100; // Lv 1+
+  assert.ok(rankUpTalent(s, 'warrior', t1a), 'Tier 1 open at Lv 1');
+  assert.equal(rankUpTalent(s, 'warrior', t1b), false, 'Mutually exclusive in Tier 1');
+  assert.equal(rankUpTalent(s, 'warrior', t2a), false, 'Tier 2 locked before Lv 10');
+  // Free Campfire respec unlocks Tier 1 alternative and refunds 100%
   refundTalents(s, 'warrior');
-  assert.equal(s.gold, 1000);
-  assert.equal(s.leyGems, 10);
-  assert.equal(s.talents.warrior.starter_slots ?? 0, 0);
-  // legacy ranks refund as Ley Gems
+  assert.equal(s.gold, 2000);
+  assert.equal(s.leyGems, 20);
+  assert.ok(rankUpTalent(s, 'warrior', t1b), 'Can switch exclusive branch after free respec');
   assert.equal(migrate({ version: 2, talents: { warrior: { might: 3, keystone: 1 } } }).leyGems, 0, 'pre-v5 resets');
 });
 

@@ -216,7 +216,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       },
       {
         id: 'spec_protection', name: 'Protection', startingAbilityId: 'thunderClap', dashId: 'protectionBulwark',
-        passiveDescription: '30% of your Defense becomes damage. Getting hit sends out a thorns shockwave.',
+        passiveDescription: '30% of your Armor becomes damage. Getting hit sends out a thorns shockwave.',
         passiveHooks: { armorToDamageRatio: 0.3, onHurt: { abilityId: 'thunderClap', scale: 0.6, icd: 1.2 } }
       },
     ],
@@ -314,8 +314,8 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
       },
       {
         id: 'spec_sentinel', name: 'Sentinel', startingAbilityId: 'judgment', dashId: 'sentinelBarrier',
-        passiveDescription: '+15% Defense. Getting hit cuts Judgment\'s cooldown by 0.25s.',
-        passiveHooks: { statBonuses: { armorPct: 0.25, thorns: 0.2 }, blockCdrSeconds: 0.25, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
+        passiveDescription: '+25% Armor, +20% Thorns, and 20% of Armor becomes damage. Getting hit cuts Judgment\'s cooldown by 0.25s.',
+        passiveHooks: { statBonuses: { armorPct: 0.25, thorns: 0.2 }, armorToDamageRatio: 0.2, blockCdrSeconds: 0.25, onHurtCdr: { abilityId: 'judgment', seconds: 0.25, icd: 0.5 } }
       },
       {
         id: 'spec_inquisition', name: 'Inquisition', startingAbilityId: 'purgingFlame', dashId: 'inquisitionBlind',

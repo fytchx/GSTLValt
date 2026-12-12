@@ -730,3 +730,6 @@
 .v2-slot-toggle { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 11px; color: var(--v2-muted); }
 .v2-slot-toggle .v2-btn { min-height: 24px; font-size: 10px; padding: 0 8px; }
 .v2-forge-btns .v2-btn img, .v2-forge-line .v2-btn img { width: 14px; height: 14px; object-fit: contain; image-rendering: pixelated; }
+
+.v2-trow.locked { opacity: 0.55; }
+.v2-tspec { margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: rgba(255,255,255,0.08); color: var(--v2-muted); font: 600 9px/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
