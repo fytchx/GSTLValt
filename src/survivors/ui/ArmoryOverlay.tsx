@@ -262,7 +262,7 @@ export const ArmoryOverlay: React.FC<{
                         title={`Reroll value (${vCost} Gold)`}
                         onClick={() => actions.rerollValue(sel, idx)}
                       >
-                        # <img src={CURRENCY_ICONS.gold.src} alt="" /> {vCost}
+                        <img src="/assets/ui-pixel/icons/forge/forge_reroll_values.png" alt="" /> <img src={CURRENCY_ICONS.gold.src} alt="" /> {vCost}
                       </V2Button>
                       <V2Button
                         tone="dark"
@@ -270,7 +270,7 @@ export const ArmoryOverlay: React.FC<{
                         title={`Reroll affix (${REROLL_AFFIX_COST.gold} Gold + ${REROLL_AFFIX_COST.scrap} Scrap)`}
                         onClick={() => actions.rerollAffix(sel, idx)}
                       >
-                        ↻ <img src={CURRENCY_ICONS.scrap.src} alt="" /> {REROLL_AFFIX_COST.scrap}
+                        <img src="/assets/ui-pixel/icons/forge/forge_reroll_affix.png" alt="" /> <img src={CURRENCY_ICONS.scrap.src} alt="" /> {REROLL_AFFIX_COST.scrap}
                       </V2Button>
                     </V2Frame>
                   );
@@ -286,7 +286,7 @@ export const ArmoryOverlay: React.FC<{
                       title={`Reroll enchant (${REROLL_ENCHANT_COST.leyGems} Ley Gems)`}
                       onClick={() => actions.rerollEnchant(sel)}
                     >
-                      ✦ <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {REROLL_ENCHANT_COST.leyGems}
+                      <img src="/assets/ui-pixel/icons/forge/forge_attune.png" alt="" /> <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {REROLL_ENCHANT_COST.leyGems}
                     </V2Button>
                   </V2Frame>
                 )}
@@ -295,7 +295,7 @@ export const ArmoryOverlay: React.FC<{
                 <V2Button tone="gold" size="wide" disabled={!canEnhance} onClick={() => actions.enhance(sel)}>
                   {cost ? (
                     <>
-                      +{sel.plus + 1} <img src={CURRENCY_ICONS.gold.src} alt="" /> {cost.gold} <img src={CURRENCY_ICONS.scrap.src} alt="" /> {cost.scrap}
+                      <img src="/assets/ui-pixel/icons/forge/forge_enhance.png" alt="" /> +{sel.plus + 1} <img src={CURRENCY_ICONS.gold.src} alt="" /> {cost.gold} <img src={CURRENCY_ICONS.scrap.src} alt="" /> {cost.scrap}
                     </>
                   ) : (
                     `Max +${MAX_PLUS}`
@@ -310,7 +310,7 @@ export const ArmoryOverlay: React.FC<{
                     setSelId(null);
                   }}
                 >
-                  Salvage +{salvageValue(sel).scrap}
+                  <img src="/assets/ui-pixel/icons/forge/forge_salvage.png" alt="" /> Salvage +{salvageValue(sel).scrap}
                   {salvageValue(sel).leyGems > 0 && <> <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {salvageValue(sel).leyGems}</>}
                 </V2Button>
               </div>

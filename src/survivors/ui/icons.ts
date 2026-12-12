@@ -66,8 +66,25 @@ const ALIAS: Record<string, string> = {
 };
 
 /** URL of the icon for an id (ability, stat, currency, slot, menu), or null to fall back to a glyph. */
+const PUBLIC_ICONS: Record<string, string> = {
+  armor: '/assets/ui-pixel/icons/stats/stat_armor.png',
+  weaponPower: '/assets/ui-pixel/icons/stats/stat_weapon_power.png',
+  thorns: '/assets/ui-pixel/icons/stats/stat_thorns.png',
+  critChance: '/assets/ui-pixel/icons/stats/stat_crit_chance.png',
+  critDamage: '/assets/ui-pixel/icons/stats/stat_crit_damage.png',
+  aoeRange: '/assets/ui-pixel/icons/stats/stat_aoe_range.png',
+  lifeOnKill: '/assets/ui-pixel/icons/stats/stat_life_on_kill.png',
+  resist: '/assets/ui-pixel/icons/stats/stat_resist.png',
+  elementDamage: '/assets/ui-pixel/icons/stats/stat_element_damage.png',
+  forgeSalvage: '/assets/ui-pixel/icons/forge/forge_salvage.png',
+  forgeRerollValues: '/assets/ui-pixel/icons/forge/forge_reroll_values.png',
+  forgeRerollAffix: '/assets/ui-pixel/icons/forge/forge_reroll_affix.png',
+  forgeEnhance: '/assets/ui-pixel/icons/forge/forge_enhance.png',
+  forgeAttune: '/assets/ui-pixel/icons/forge/forge_attune.png',
+};
+
 export function iconFor(id: string): string | null {
-  return URLS.get(id) ?? URLS.get(ALIAS[id] ?? '') ?? null;
+  return PUBLIC_ICONS[id] ?? URLS.get(id) ?? URLS.get(ALIAS[id] ?? '') ?? null;
 }
 
 /** True for the full-bleed square spell icons (they get a frame, not a drop shadow). */

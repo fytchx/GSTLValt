@@ -486,7 +486,7 @@ export const SurvivorsHUD: React.FC<{
                 setPaused(true);
               }}
             >
-              <span className="sv-pause-bars" aria-hidden="true" />
+              <img className="sv-pause-ic" src={`${HUD_BASE}assets/ui-pixel/icons/ui/ui_pause.png`} alt="" aria-hidden="true" />
             </button>
           </div>
         </div>

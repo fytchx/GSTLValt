@@ -57,14 +57,20 @@ export const UiGlyph: React.FC<{
 };
 
 
-const GEAR_COUNTS: Record<string, number> = {
-  weapon: 8,
-  helm: 8,
-  armor: 8,
-  boots: 4,
-  relic: 8,
-  ring: 8,
-};
+const WEAPON_ARCHETYPES = [
+  'weapon_2h_greatsword',
+  'weapon_1h_mace',
+  'weapon_1h_dagger',
+  'weapon_bow',
+] as const;
+
+const OFFHAND_ARCHETYPES = [
+  'offhand_shield',
+  'offhand_tome',
+  'offhand_quiver',
+] as const;
+
+const ARMOR_WEIGHTS = ['light', 'medium', 'heavy'] as const;
 
 function hashStr(s: string): number {
   let h = 2166136261;
@@ -75,20 +81,32 @@ function hashStr(s: string): number {
   return h >>> 0;
 }
 
-/** Crisp pixel-art gear icon from /assets/gear-px/. */
+export function gearArchetypeIcon(slot: string, seedKey: string): string {
+  const base = '/assets/ui-pixel/icons';
+  const h = hashStr(seedKey);
+  if (slot === 'ring') return `${base}/jewelry/jewelry_ring.png`;
+  if (slot === 'relic') return `${base}/jewelry/jewelry_relic.png`;
+  if (slot === 'weapon') return `${base}/weapons/${WEAPON_ARCHETYPES[h % WEAPON_ARCHETYPES.length]}.png`;
+  if (slot === 'offhand') return `${base}/offhands/${OFFHAND_ARCHETYPES[h % OFFHAND_ARCHETYPES.length]}.png`;
+  const part = slot === 'armor' ? 'chest' : slot;
+  if (part === 'helm' || part === 'chest' || part === 'gloves' || part === 'boots') {
+    const w = ARMOR_WEIGHTS[h % ARMOR_WEIGHTS.length];
+    return `${base}/armor/armor_${w}_${part}.png`;
+  }
+  return `${base}/jewelry/jewelry_relic.png`;
+}
+
+/** Crisp 128px @dreadspire_ui pixel-art gear icon. */
 export const GearIcon: React.FC<{
   slot: string;
   seedKey: string;
   size?: number;
   className?: string;
-}> = ({ slot, seedKey, size = 24, className = '' }) => {
-  // gloves / offhand have one pack icon each until their gear-px sets exist
-  const packIcon = slot === 'gloves' ? iconFor('slotGloves') : slot === 'offhand' ? iconFor('slotOffhand') : null;
-  const count = GEAR_COUNTS[slot] ?? 4;
-  const idx = hashStr(seedKey) % count;
+  iconSrc?: string;
+}> = ({ slot, seedKey, size = 24, className = '', iconSrc }) => {
   return (
     <img
-      src={packIcon ?? `/assets/gear-px/${slot}_${idx}.png`}
+      src={iconSrc ?? gearArchetypeIcon(slot, seedKey)}
       alt=""
       aria-hidden="true"
       width={size}

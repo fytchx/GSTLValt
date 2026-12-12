@@ -112,17 +112,11 @@
   border-color: #6ad8ff !important;
   box-shadow: 0 0 8px rgba(95, 200, 255, 0.55);
 }
-.sv-pause-bars {
-  display: inline-flex;
-  gap: 3px;
-}
-.sv-pause-bars::before,
-.sv-pause-bars::after {
-  content: '';
-  width: 2.5px;
-  height: 10px;
-  border-radius: 1px;
-  background: #d9e6f2;
+.sv-pause-ic {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 /* ---- Row 2: Vital Instrument Cluster (Gothic Level Crest + Stacked Bars) ---- */
