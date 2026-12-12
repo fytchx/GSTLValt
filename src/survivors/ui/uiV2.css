@@ -733,3 +733,15 @@
 
 .v2-trow.locked { opacity: 0.55; }
 .v2-tspec { margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: rgba(255,255,255,0.08); color: var(--v2-muted); font: 600 9px/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.v2-tree-pop { width: min(94vw, 390px) !important; max-height: 84dvh; display: flex; flex-direction: column; gap: 6px; }
+.v2-tree-embedded { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.v2-tree-tiers { max-height: 48dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+.v2-tree-grid { display: grid; gap: 6px; }
+.v2-tree-node { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px; background: rgba(12, 14, 20, 0.72); border: 1px solid #2b3342; border-radius: 4px; color: var(--v2-text); cursor: pointer; text-align: center; }
+.v2-tree-node .v2-isq { width: 44px; height: 44px; pointer-events: none; }
+.v2-tree-node.sel { border-color: #6bc4ff; background: rgba(24, 42, 64, 0.75); }
+.v2-tree-node.active { border-color: #d6a954; }
+.v2-tree-node.locked { opacity: 0.55; }
+.v2-tree-node-name { font: 700 10px/1.15 'Cinzel', serif; color: var(--v2-text); }
+.v2-tree-detail { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 46px; }

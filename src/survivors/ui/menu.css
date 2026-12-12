@@ -400,3 +400,10 @@
   background-repeat: no-repeat, repeat !important;
   background-clip: padding-box !important;
 }
+
+.mn-camp-emblems { flex: 0 0 auto; padding: 2px 6px 0; z-index: 2; }
+.mn-lbl-actions { display: flex; align-items: center; gap: 5px; }
+.mn-tree-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font: 700 9px/1 'Cinzel', serif; letter-spacing: 0.06em; color: #f6dc96; background: linear-gradient(180deg, rgba(64, 48, 22, 0.92), rgba(32, 24, 12, 0.94)); border: 1px solid #a8884e; border-radius: 3px; padding: 3px 7px; cursor: pointer; }
+.mn-tree-btn img { width: 12px; height: 12px; object-fit: contain; image-rendering: pixelated; }
+.mn-tree-btn:active { filter: brightness(1.25); }
+.ui-move-slots .v2-isq { width: 40px; height: 40px; flex: 0 0 auto; }

@@ -3,6 +3,7 @@ import {
   ABILITIES,
   CLASS_ORDER,
   CLASSES,
+  CLASS_UNLOCK_MILESTONES,
   GEAR_SLOTS,
   MOVEMENT,
   RARITY,
@@ -52,7 +53,7 @@ import {
 import { CURRENCY_ICONS, SUB_NAV_ITEMS, UI_PACK } from './uiTheme';
 import { MerchantTab } from './MerchantTab';
 import { TalentsV2 } from './TalentsV2';
-import { V2Button, V2Frame, V2ItemSquare, V2Sheet, V2Tabs } from './V2';
+import { V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Popover, V2Sheet, V2Tabs } from './V2';
 
 export interface RunPick {
   classId: ClassId;
@@ -84,7 +85,6 @@ export interface RunSetup extends RunPick {
 
 export type HubTab = 'hero' | 'armory' | 'altar' | 'merchant' | 'settings';
 type ArmorySub = 'gear' | 'forge';
-type AltarSub = 'talents' | 'seals';
 
 const TAB_TITLE: Record<HubTab, string> = { hero: 'Campfire', armory: 'Armory', altar: 'Altar', merchant: 'Merchant', settings: 'Settings' };
 
@@ -181,7 +181,6 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [setup, setSetup] = useState<RunPick>(loadLastSetup);
   const [tab, setTab] = useState<HubTab>(initialTab);
   const [armorySub, setArmorySub] = useState<ArmorySub>('gear');
-  const [altarSub, setAltarSub] = useState<AltarSub>('talents');
   const [lockedIn, setLockedIn] = useState<boolean>(false);
   const kitRef = React.useRef<HTMLDivElement>(null);
   const [showSettings, setShowSettings] = useState<boolean>(initialTab === 'settings');
@@ -205,6 +204,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   const specSyn = activeSpecs.length === 2 ? specSynergyFor(activeSpecs[0], activeSpecs[1]) : undefined;
   const [specInfo, setSpecInfo] = useState<string | null>(null);
   const [showRecords, setShowRecords] = useState(false);
+  const [showSkillTree, setShowSkillTree] = useState(false);
   const allClassMoves = useMemo(
     // the base dash is the manual ability only until the first one unlocks (Lv 5)
     () => Array.from(new Set([cls.dash.id, ...cls.specs.map((sp) => sp.dashId)])),
@@ -382,12 +382,14 @@ export const CampfireHub: React.FC<HubProps> = ({
                 hideTopStrip
               />
             </div>
-            <V2Frame frame="frame_window_thin" className="mn-camp-kit">
+            <div className="mn-camp-emblems">
               <ClassSelectorBar
                 save={save}
                 selectedClassId={setup.classId}
                 onSelectClass={pickClass}
               />
+            </div>
+            <V2Frame frame="frame_window_thin" className="mn-camp-kit">
               <div className="mn-class-meta">
                 <div className="mn-class-head">
                   <b style={{ color: cls.color }}>{cls.name}</b>
@@ -404,7 +406,13 @@ export const CampfireHub: React.FC<HubProps> = ({
               <div className="mn-camp-scroll" ref={kitRef}>
                 <div className="v2-sheet-lbl mn-lbl-row">
                   <span>Specialization · {synergyOpen ? 'Synergy: last 2 picked' : 'pick 1'}</span>
-                  <button type="button" className="mn-rec-btn" onClick={() => setShowRecords(true)}>Records &amp; Stats</button>
+                  <span className="mn-lbl-actions">
+                    <button type="button" className="mn-tree-btn" onClick={() => setShowSkillTree(true)}>
+                      <img src="/assets/ui-pixel/icon_talents.png" alt="" aria-hidden="true" />
+                      <span>Skill Tree{Object.values(save.talents[setup.classId] ?? {}).reduce((a, b) => a + b, 0) > 0 ? ` (${Object.values(save.talents[setup.classId] ?? {}).reduce((a, b) => a + b, 0)})` : ''}</span>
+                    </button>
+                    <button type="button" className="mn-rec-btn" onClick={() => setShowRecords(true)}>Records &amp; Stats</button>
+                  </span>
                 </div>
                 <div className="sv-spec-row">
                   {cls.specs.map((sp) => {
@@ -473,7 +481,9 @@ export const CampfireHub: React.FC<HubProps> = ({
                   <div className="mn-syn-hint">Spec Synergy at class Lv 25: run two specs at once.</div>
                 )}
 
-                <div className="v2-sheet-lbl">Manual Class Ability · pick 1 (more at Lv 5 / 10 / 15)</div>
+                <div className="v2-sheet-lbl">
+                  Manual Class Ability · pick 1 (Lv {CLASS_UNLOCK_MILESTONES.filter((m) => m.kind === 'manual').map((m) => m.level).join(' / ')})
+                </div>
                 <div className="ui-move-selector">
                   <div className="ui-move-slots">
                     {allClassMoves.map((mid) => {
@@ -482,17 +492,17 @@ export const CampfireHub: React.FC<HubProps> = ({
                       const mDef = MOVEMENT[mid as keyof typeof MOVEMENT];
                       const img = iconFor(mid);
                       return (
-                        <UiSlot
+                        <V2ItemSquare
                           key={mid}
-                          frame={{ type: 'square', state: on ? 'goldGem' : unlocked ? 'blueGlow' : 'grayDisabled' }}
-                          size={38}
-                          badge={!unlocked ? 'lock' : on ? 'check' : null}
-                          disabled={!unlocked}
+                          rarity={on ? 'legendary' : unlocked ? 'rare' : null}
+                          selected={on}
+                          check={on}
+                          badge={!unlocked ? '🔒' : undefined}
                           title={unlocked ? `${mDef?.name ?? mid} (${mDef?.cooldown ?? 0}s)` : `Unlocks at class Lv ${unlockLevelFor(cls, mid) ?? '?'}`}
-                          onClick={() => pickMove(mid)}
+                          onClick={unlocked ? () => pickMove(mid) : undefined}
                         >
-                          {img ? <img src={img} alt={mDef?.name ?? mid} /> : <span>{(mDef?.name ?? mid)[0]}</span>}
-                        </UiSlot>
+                          {img ? <img src={img} alt={mDef?.name ?? mid} style={!unlocked ? { opacity: 0.45 } : undefined} /> : <span>{(mDef?.name ?? mid)[0]}</span>}
+                        </V2ItemSquare>
                       );
                     })}
                   </div>
@@ -534,21 +544,9 @@ export const CampfireHub: React.FC<HubProps> = ({
 
         {tab === 'altar' && (
           <div className="v2-view sv-enter-anim" key="tab-altar">
-            <V2Tabs value={altarSub} options={[['talents', 'Talents', '/assets/ui-pixel/icon_talents.png'], ['seals', 'Seals', '/assets/ui-pixel/icon_seals.png']]} onChange={setAltarSub} />
-            {altarSub === 'talents' && (
-              <TalentsV2
-                save={save}
-                classId={setup.classId}
-                onSelectClass={pickClass}
-                onRank={(n) => onRankTalent(setup.classId, n)}
-                onReset={() => onRefundTalents(setup.classId)}
-              />
-            )}
-            {altarSub === 'seals' && (
-              <V2Frame frame="frame_window_thin" className="v2-window v2-seals">
-                <AltarTab save={save} onOffer={onOfferAltar} />
-              </V2Frame>
-            )}
+            <V2Frame frame="frame_window_thin" className="v2-window v2-seals">
+              <AltarTab save={save} onOffer={onOfferAltar} />
+            </V2Frame>
           </div>
         )}
 
@@ -692,6 +690,24 @@ export const CampfireHub: React.FC<HubProps> = ({
 
 
     {/* Act / Mode Selection Modal */}
+    
+      <V2Popover open={showSkillTree} onClose={() => setShowSkillTree(false)} className="v2-tree-pop">
+        <div className="v2-pop-head">
+          <div className="v2-pop-name" style={{ color: cls.color }}>
+            {cls.name} · Spec Tree
+          </div>
+          <span className="mn-class-lv" style={{ marginLeft: 'auto', marginRight: 6 }}>Lv {xpProg.level}</span>
+          <V2IconButton className="v2-pop-close" glyph="✕" aria-label="Close" onClick={() => setShowSkillTree(false)} />
+        </div>
+        <TalentsV2
+          embedded
+          save={save}
+          classId={setup.classId}
+          onRank={(n) => onRankTalent(setup.classId, n)}
+          onReset={() => onRefundTalents(setup.classId)}
+        />
+      </V2Popover>
+
     {showRecords && (
       <div className="ui-quickswap-backdrop" onClick={() => setShowRecords(false)}>
         <div onClick={(e) => e.stopPropagation()}>
