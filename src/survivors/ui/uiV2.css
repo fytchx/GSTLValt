@@ -614,11 +614,15 @@
 .v2-bg-campfire {
   background: url('/assets/ui-pixel/campfire_bg.webp?v=5') center / cover no-repeat !important;
 }
+.v2-bg-reliquary,
+.v2-bg-forge {
+  background: url('/assets/ui-pixel/reliquary_bg.webp?v=5') center / cover no-repeat !important;
+}
 .v2-panel, .v2-sheet, .v2-pop, .v2-frame-window-thin, .v2-frame-popover, .v2-frame-sheet-bottom {
   border-style: solid !important;
   border-color: transparent !important;
   border-width: 14px !important;
-  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 fill / 14px stretch !important;
+  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 / 14px stretch !important;
   background: transparent !important;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78) !important;
 }
@@ -687,7 +691,7 @@
   border-style: solid !important;
   border-color: transparent !important;
   border-width: 14px !important;
-  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 fill / 14px stretch !important;
+  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 / 14px stretch !important;
   background: transparent !important;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88) !important;
 }
