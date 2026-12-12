@@ -2,8 +2,9 @@
    Zones: top bar | body (flex, overflow hidden) | dock. Long lists page. */
 
 .v2-hub {
-  --v2-top: 46px;
-  --v2-dock: 68px;
+  --v2-top: 44px;
+  --v2-dock: 60px;
+  padding-top: env(safe-area-inset-top, 0px);
   --v2-gold: #f1d48a;
   --v2-text: #ece3cf;
   --v2-muted: #a59c8a;
@@ -32,13 +33,18 @@
   position: relative;
   z-index: 5;
   flex: 0 0 auto;
-  height: calc(var(--v2-top) + env(safe-area-inset-top, 0px)) !important;
-  min-height: 0 !important;
-  padding: env(safe-area-inset-top, 0px) 6px 0 4px !important;
+  box-sizing: border-box !important;
+  height: var(--v2-top) !important;
+  min-height: var(--v2-top) !important;
+  padding: 0 4px !important;
   margin: 0 !important;
   width: 100% !important;
-  background: url('/assets/ui-v2/bars/topbar_strip.png') center / 100% 100% no-repeat !important;
-  border: 0 !important;
+  background: none !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 8px 14px !important;
+  border-image: url('/assets/ui-pixel/topbar_frame.png') 14 24 14 24 fill / 8px 14px stretch !important;
+  image-rendering: pixelated;
   box-shadow: none !important;
   display: flex !important;
   align-items: center !important;
@@ -86,31 +92,42 @@
   z-index: 5;
   flex: 0 0 auto;
   height: calc(var(--v2-dock) + env(safe-area-inset-bottom, 0px));
-  padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(7, 8, 11, 0) 0%, rgba(7, 8, 11, 0.88) 38%, #07080b 100%);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
-  align-items: end;
+  gap: 6px;
+  align-items: stretch;
 }
 .v2-dock-btn {
   position: relative;
-  height: 60px;
-  border: 0;
-  background: url('/assets/ui-v2/buttons/dock_station_off.png') center bottom / contain no-repeat;
+  height: 52px;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 7px 9px;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 7px 9px stretch;
+  image-rendering: pixelated;
+  background: transparent;
   color: var(--v2-muted);
-  font: 700 9px/1 'Cinzel', serif;
-  letter-spacing: 0.08em;
+  font: 700 9px/1 'Pixelify Sans', 'Cinzel', serif;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  padding: 0 0 5px;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
   cursor: pointer;
 }
-.v2-dock-btn.on { background-image: url('/assets/ui-v2/buttons/dock_station_on.png'); color: var(--v2-gold); }
-.v2-dock-btn img { width: 26px; height: 26px; object-fit: contain; image-rendering: pixelated; margin-bottom: 3px; }
-.v2-dock-btn.on img { filter: drop-shadow(0 0 4px rgba(120, 190, 255, 0.8)); }
+.v2-dock-btn.on {
+  border-image-source: url('/assets/ui-pixel/btn_tab_on.png');
+  color: #f6dc96;
+  text-shadow: 0 1px 0 #000, 0 0 6px rgba(241, 212, 138, 0.45);
+}
+.v2-dock-btn img { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; }
+.v2-dock-btn.on img { filter: drop-shadow(0 0 4px rgba(120, 190, 255, 0.85)); }
 
 /* ---- generic pieces */
 .v2-btn {
@@ -131,20 +148,36 @@
 .v2-iconbtn { width: 34px; height: 34px; border: 0; padding: 7px; cursor: pointer; display: grid; place-items: center; color: var(--v2-gold); font-size: 15px; }
 .v2-iconbtn img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 
-.v2-tabs { flex: 0 0 auto; display: flex; gap: 4px; justify-content: center; }
+.v2-tabs { flex: 0 0 auto; display: flex; gap: 8px; justify-content: center; }
 .v2-tab {
   flex: 1 1 0;
-  max-width: 150px;
-  height: 34px;
-  border: 0;
+  max-width: 170px;
+  height: 38px;
+  box-sizing: border-box;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 7px 10px !important;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 7px 10px stretch !important;
+  image-rendering: pixelated;
   color: var(--v2-muted);
-  font: 700 12px/1 'Cinzel', serif;
+  font: 700 12px/1 'Pixelify Sans', 'Cinzel', serif;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   background-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
   cursor: pointer;
 }
-.v2-tab.on { color: var(--v2-gold); }
-.v2-tab-pill-on, .v2-tab-pill-off { border-width: 6px 13px !important; border-image-width: 6px 13px !important; }
+.v2-tab.on {
+  border-image-source: url('/assets/ui-pixel/btn_tab_on.png') !important;
+  color: #f6dc96;
+  text-shadow: 0 1px 0 #000, 0 0 6px rgba(241, 212, 138, 0.45);
+}
+.v2-tab-icon { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; flex: 0 0 auto; opacity: 0.78; }
+.v2-tab.on .v2-tab-icon { opacity: 1; filter: drop-shadow(0 0 3px rgba(241, 212, 138, 0.6)); }
 
 .v2-pager { display: flex; align-items: center; justify-content: center; gap: 6px; height: 22px; flex: 0 0 auto; }
 .v2-pager-arrow { width: 22px; height: 22px; border: 0; cursor: pointer; }

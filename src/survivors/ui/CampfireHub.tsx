@@ -511,14 +511,14 @@ export const CampfireHub: React.FC<HubProps> = ({
 
         {tab === 'armory' && (
           <div className="v2-view sv-enter-anim" key="tab-armory">
-            <V2Tabs value={armorySub} options={[['gear', 'Gear'], ['forge', 'Forge']]} onChange={setArmorySub} />
+            <V2Tabs value={armorySub} options={[['gear', 'Gear', '/assets/ui-pixel/icon_gear.png'], ['forge', 'Forge', '/assets/ui-pixel/icon_forge.png']]} onChange={setArmorySub} />
             <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} onSelectClass={pickClass} actions={armory} />
           </div>
         )}
 
         {tab === 'altar' && (
           <div className="v2-view sv-enter-anim" key="tab-altar">
-            <V2Tabs value={altarSub} options={[['talents', 'Talents'], ['seals', 'Seals']]} onChange={setAltarSub} />
+            <V2Tabs value={altarSub} options={[['talents', 'Talents', '/assets/ui-pixel/icon_talents.png'], ['seals', 'Seals', '/assets/ui-pixel/icon_seals.png']]} onChange={setAltarSub} />
             {altarSub === 'talents' && (
               <TalentsV2
                 save={save}

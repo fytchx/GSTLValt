@@ -1,0 +1,69 @@
+{
+  "topbar_frame": {
+    "file": "topbar_frame.png",
+    "size": [
+      240,
+      54
+    ],
+    "slice": [
+      14,
+      24,
+      14,
+      24
+    ]
+  },
+  "btn_tab_off": {
+    "file": "btn_tab_off.png",
+    "size": [
+      110,
+      54
+    ],
+    "slice": [
+      14,
+      18,
+      14,
+      18
+    ]
+  },
+  "btn_tab_on": {
+    "file": "btn_tab_on.png",
+    "size": [
+      110,
+      54
+    ],
+    "slice": [
+      14,
+      18,
+      14,
+      18
+    ]
+  },
+  "icon_gear": {
+    "file": "icon_gear.png",
+    "size": [
+      32,
+      32
+    ]
+  },
+  "icon_forge": {
+    "file": "icon_forge.png",
+    "size": [
+      32,
+      32
+    ]
+  },
+  "icon_talents": {
+    "file": "icon_talents.png",
+    "size": [
+      32,
+      32
+    ]
+  },
+  "icon_seals": {
+    "file": "icon_seals.png",
+    "size": [
+      32,
+      32
+    ]
+  }
+}

@@ -46,10 +46,10 @@ export const V2IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement
 );
 
 /** Segmented sub-tabs using the tab pill art. */
-export function V2Tabs<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+export function V2Tabs<T extends string>({ value, options, onChange }: { value: T; options: [T, string, string?][]; onChange: (v: T) => void }) {
   return (
     <div className="v2-tabs" role="tablist">
-      {options.map(([id, label]) => (
+      {options.map(([id, label, icon]) => (
         <button
           key={id}
           type="button"
@@ -58,7 +58,8 @@ export function V2Tabs<T extends string>({ value, options, onChange }: { value: 
           className={`v2-tab ${id === value ? 'v2-tab-pill-on on' : 'v2-tab-pill-off'}`}
           onClick={() => onChange(id)}
         >
-          {label}
+          {icon && <img src={icon} alt="" aria-hidden="true" className="v2-tab-icon" />}
+          <span>{label}</span>
         </button>
       ))}
     </div>
