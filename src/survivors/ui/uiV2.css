@@ -415,7 +415,7 @@
 .v2-doll-hero { flex: 1 1 auto; }
 
 /* sub-tabs readable over busy backdrops */
-.v2-tabs { background: linear-gradient(180deg, rgba(6, 7, 10, 0.88), rgba(6, 7, 10, 0.7)); border-radius: 6px; padding: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+.v2-tabs { background: transparent; padding: 0; box-shadow: none; gap: 6px; }
 .v2-tab { color: #9aa7b8; text-shadow: 0 1px 2px #000; }
 .v2-tab.on { color: #e9f6ff; text-shadow: 0 0 8px rgba(95, 200, 255, 0.65), 0 1px 2px #000; }
 .v2-np-portrait .sv-kit-portrait::after { display: none; }
@@ -636,4 +636,88 @@
 }
 .v2-start-btn .v2-start-sub, .mn-camp-start .v2-start-sub {
   color: #9ec8e6 !important;
+}
+
+/* ---- Batch C: Unify Select Descent, Armory, Altar, and Merchant ---- */
+.v2-frame-nameplate-portrait {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 8px 14px !important;
+  border-image: url('/assets/ui-pixel/topbar_frame.png?v=2') 26 44 26 44 fill / 8px 14px stretch !important;
+  background: transparent !important;
+  padding: 2px 6px !important;
+  min-height: 48px !important;
+}
+.v2-frame-list-row {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 7px 10px !important;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png?v=2') 26 42 26 42 fill / 7px 10px stretch !important;
+  background: transparent !important;
+}
+.v2-btn-small-dark,
+.v2-btn-small-disabled,
+.v2-btn-wide-dark,
+.v2-btn-wide-disabled {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 6px 10px !important;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png?v=2') 26 42 26 42 fill / 6px 10px stretch !important;
+  background: transparent !important;
+  font-family: 'Cinzel', serif !important;
+  color: #cbd5e1 !important;
+}
+.v2-btn-small-disabled,
+.v2-btn-wide-disabled {
+  opacity: 0.55;
+  color: #7c8798 !important;
+}
+.v2-btn-small-gold,
+.v2-btn-wide-gold {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 6px 10px !important;
+  border-image: url('/assets/ui-pixel/btn_tab_on.png?v=2') 26 42 26 42 fill / 6px 10px stretch !important;
+  background: transparent !important;
+  font-family: 'Cinzel', serif !important;
+  color: #e9f6ff !important;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(95, 200, 255, 0.55) !important;
+}
+.ui-act-modal-card {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 14px !important;
+  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 fill / 14px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88) !important;
+}
+.ui-subscreen-banner {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 8px 14px !important;
+  border-image: url('/assets/ui-pixel/topbar_frame.png?v=2') 26 44 26 44 fill / 8px 14px stretch !important;
+  background: transparent !important;
+  color: #e9f6ff !important;
+  font-family: 'Cinzel', serif !important;
+}
+.ui-act-option {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 7px 10px !important;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png?v=2') 26 42 26 42 fill / 7px 10px stretch !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+.ui-act-option.selected {
+  border-image-source: url('/assets/ui-pixel/btn_tab_on.png?v=2') !important;
+  box-shadow: none !important;
+}
+.v2-begin-btn {
+  background: url('/assets/title-pixel/btn_play.png') center / contain no-repeat !important;
+  border: 0 !important;
+  border-image: none !important;
+  min-height: 48px !important;
+  font-family: 'Cinzel', serif !important;
+  color: #e9f6ff !important;
+  text-shadow: 0 2px 4px #04080f, 0 0 10px rgba(95, 200, 255, 0.55) !important;
 }

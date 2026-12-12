@@ -29,7 +29,7 @@
 
 /* ---- specialization buttons: old 3-across size, spec art behind (specart_<spec>.webp) or emblem beside the name */
 .mn-spec.has-art { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; border-image: none !important; border: 1px solid #5a4a30 !important; border-radius: 3px; box-shadow: inset 0 -22px 18px -6px rgba(0, 0, 0, 0.85); }
-.mn-spec.has-art.on { border-color: #e9c46a !important; box-shadow: inset 0 -22px 18px -6px rgba(0, 0, 0, 0.85), 0 0 8px rgba(233, 196, 106, 0.55); }
+.mn-spec.has-art.on { border-color: #5fc8ff !important; box-shadow: inset 0 -22px 18px -6px rgba(0, 0, 0, 0.85), 0 0 10px rgba(95, 200, 255, 0.55); }
 .mn-spec.locked { filter: grayscale(0.55) brightness(0.62); pointer-events: none; }
 .mn-spec .sv-spec-name { display: flex; align-items: center; justify-content: center; gap: 3px; text-shadow: 0 1px 2px #000; }
 .mn-spec-emb { width: 18px; height: 18px; flex: 0 0 auto; }
@@ -63,7 +63,7 @@
 .mn-camp-start .v2-start-title { font-size: clamp(15px, 4.4vw, 19px); }
 .mn-camp-start .v2-start-sub { font-size: 9px; }
 .mn-lbl-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.mn-rec-btn { flex: 0 0 auto; font: 700 9px/1 'Cinzel', serif; letter-spacing: 0.06em; color: #e9c46a; background: rgba(20, 14, 8, 0.85); border: 1px solid #6a5434; border-radius: 3px; padding: 4px 7px; }
+.mn-rec-btn { flex: 0 0 auto; font: 700 9px/1 'Cinzel', serif; letter-spacing: 0.06em; color: #9ec8e6; background: rgba(10, 14, 20, 0.88); border: 1px solid #3c4a5c; border-radius: 3px; padding: 4px 7px; }
 .mn-rec-btn:active { filter: brightness(1.3); }
 .mn-spec-wrap { position: relative; min-width: 0; flex: 1 1 0; display: flex; }
 .mn-spec-wrap > .mn-spec { flex: 1 1 auto; width: 100%; }
