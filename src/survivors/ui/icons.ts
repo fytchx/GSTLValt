@@ -68,6 +68,7 @@ const ALIAS: Record<string, string> = {
 /** URL of the icon for an id (ability, stat, currency, slot, menu), or null to fall back to a glyph. */
 const PUBLIC_ICONS: Record<string, string> = {
   armor: '/assets/ui-pixel/icons/stats/stat_armor.png',
+  armorPct: '/assets/ui-pixel/icons/stats/stat_armor.png',
   weaponPower: '/assets/ui-pixel/icons/stats/stat_weapon_power.png',
   thorns: '/assets/ui-pixel/icons/stats/stat_thorns.png',
   critChance: '/assets/ui-pixel/icons/stats/stat_crit_chance.png',

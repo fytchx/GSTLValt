@@ -160,13 +160,14 @@ export const V2SkullSlot: React.FC<{
   rarity?: Rarity | null;
   label: string;
   selected?: boolean;
+  locked?: boolean;
   badge?: string | number;
   onClick?: () => void;
   children?: React.ReactNode;
-}> = ({ rarity, label, selected, badge, onClick, children }) => (
+}> = ({ rarity, label, selected, locked, badge, onClick, children }) => (
   <button
     type="button"
-    className={`v2-skull ${cls(`frame_slot_skull_${rarity ?? 'empty'}` as V2Key)}${selected ? ' sel' : ''}`}
+    className={`v2-skull ${cls(`frame_slot_skull_${rarity ?? 'empty'}` as V2Key)}${selected ? ' sel' : ''}${locked ? ' locked' : ''}`}
     onClick={onClick}
     disabled={!onClick}
     title={label}

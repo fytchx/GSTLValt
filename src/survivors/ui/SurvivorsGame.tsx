@@ -4,8 +4,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { playSfx, unlockAudio } from '../audio/sfx';
 import { playMusic, refreshMusic } from '../audio/music';
-import { CLASSES, SHOP, TALENT_TREES, type ClassId, type TalentNode } from '../data/index';
-import { enhance, generateGear, rerollAffix, rerollEnchant, rerollValue, rollRarity, runRewards, salvageValue, type GearItem, type RunRewards } from '../engine/lootAndCraft';
+import { CLASSES, GEAR_SLOTS, SHOP, TALENT_TREES, type ClassId, type GearSlot, type TalentNode } from '../data/index';
+import { attuneLegendary, enhance, generateGear, isOffhandLocked, rerollAffix, rerollAllValues, rollRarity, runRewards, salvageValue, type GearItem, type LootFilterConfig, type RunRewards } from '../engine/lootAndCraft';
 import { canEquip, claimSatchel, claimDaily, recordDailyProgress, rankUpTalent, refundTalents, activeSpecIds, checkAltarDiscoveries, recordClassRun, syncProgressionUnlocks, equippedItems, itemId, loadSave, offerAtAltar, writeSave, type SaveData } from '../engine/persistence';
 import type { SurvivorsSim } from '../engine/sim';
 import { activeEnhancers, gearBonus, talentBonus } from '../engine/statCalc';
@@ -239,13 +239,30 @@ export const SurvivorsGame: React.FC = () => {
   );
 
   const armory: ArmoryActions = {
-    equip: (classId, item) =>
+    equip: (classId, item, targetSlot, specIds) =>
       update((s) => {
-        if (canEquip(s, classId, item)) s.equipped[classId][item.slot] = item.id;
+        const slot: GearSlot = targetSlot ?? item.slot;
+        const specs = specIds ?? activeSpecIds(s, classId, undefined);
+        if (slot === 'offhand') {
+          const mh = s.inventory.find((i) => i.id === s.equipped[classId].weapon);
+          if (isOffhandLocked(mh)) return;
+          if (!canEquip(s, classId, { ...item, slot: 'offhand' }, specs)) return;
+        } else if (!canEquip(s, classId, item, specs)) {
+          return;
+        }
+        for (const k of GEAR_SLOTS) {
+          if (s.equipped[classId][k] === item.id) s.equipped[classId][k] = null;
+        }
+        if (slot === 'weapon' && isOffhandLocked(item)) {
+          s.equipped[classId].offhand = null;
+        }
+        s.equipped[classId][slot] = item.id;
       }),
     unequip: (classId, item) =>
       update((s) => {
-        if (s.equipped[classId][item.slot] === item.id) s.equipped[classId][item.slot] = null;
+        for (const k of GEAR_SLOTS) {
+          if (s.equipped[classId][k] === item.id) s.equipped[classId][k] = null;
+        }
       }),
     enhance: (item) =>
       update((s) => {
@@ -257,12 +274,15 @@ export const SurvivorsGame: React.FC = () => {
           s.scrap = w.scrap;
         }
       }),
-    rerollValue: (item, statIndex) =>
+    rerollValues: (item) =>
       update((s) => {
         const it = s.inventory.find((i) => i.id === item.id);
         if (!it) return;
-        const left = rerollValue(it, statIndex, s.gold, Math.random);
-        if (left !== null) s.gold = left;
+        const w = rerollAllValues(it, { gold: s.gold, scrap: s.scrap }, Math.random);
+        if (w) {
+          s.gold = w.gold;
+          s.scrap = w.scrap;
+        }
       }),
     rerollAffix: (item, statIndex) =>
       update((s) => {
@@ -274,12 +294,19 @@ export const SurvivorsGame: React.FC = () => {
           s.scrap = w.scrap;
         }
       }),
-    rerollEnchant: (item) =>
+    attune: (item, targetClassId) =>
       update((s) => {
         const it = s.inventory.find((i) => i.id === item.id);
         if (!it) return;
-        const left = rerollEnchant(it, s.leyGems, Math.random);
-        if (left !== null) s.leyGems = left;
+        const w = attuneLegendary(it, targetClassId, { gold: s.gold, scrap: s.scrap }, Math.random);
+        if (w) {
+          s.gold = w.gold;
+          s.scrap = w.scrap;
+        }
+      }),
+    setLootFilter: (filter: LootFilterConfig) =>
+      update((s) => {
+        s.lootFilter = filter;
       }),
     salvage: (item) =>
       update((s) => {

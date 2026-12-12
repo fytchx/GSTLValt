@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { iconFor } from './icons';
 import { getAtlas } from '../canvas/atlas';
 import { ATLAS } from '../canvas/art/atlasData';
+import { OFFHAND_ARCHETYPES, WEAPON_ARCHETYPES, type ArmorFamily, type OffhandType, type WeaponType } from '../data/index';
 import { CURRENCY_ICONS } from './uiTheme';
 
 /** Ornate dark-iron & aged-gold panel with filigree corner SVGs. */
@@ -57,14 +58,14 @@ export const UiGlyph: React.FC<{
 };
 
 
-const WEAPON_ARCHETYPES = [
+const WEAPON_ICON_FILES = [
   'weapon_2h_greatsword',
   'weapon_1h_mace',
   'weapon_1h_dagger',
   'weapon_bow',
 ] as const;
 
-const OFFHAND_ARCHETYPES = [
+const OFFHAND_ICON_FILES = [
   'offhand_shield',
   'offhand_tome',
   'offhand_quiver',
@@ -81,16 +82,22 @@ function hashStr(s: string): number {
   return h >>> 0;
 }
 
-export function gearArchetypeIcon(slot: string, seedKey: string): string {
+export function gearArchetypeIcon(
+  slot: string,
+  seedKey: string,
+  meta?: { armorFamily?: ArmorFamily; weaponType?: WeaponType; offhandType?: OffhandType },
+): string {
   const base = '/assets/ui-pixel/icons';
   const h = hashStr(seedKey);
-  if (slot === 'ring') return `${base}/jewelry/jewelry_ring.png`;
+  if (slot === 'ring' || slot === 'ring1' || slot === 'ring2') return `${base}/jewelry/jewelry_ring.png`;
   if (slot === 'relic') return `${base}/jewelry/jewelry_relic.png`;
-  if (slot === 'weapon') return `${base}/weapons/${WEAPON_ARCHETYPES[h % WEAPON_ARCHETYPES.length]}.png`;
-  if (slot === 'offhand') return `${base}/offhands/${OFFHAND_ARCHETYPES[h % OFFHAND_ARCHETYPES.length]}.png`;
+  if (meta?.weaponType && WEAPON_ARCHETYPES[meta.weaponType]) return WEAPON_ARCHETYPES[meta.weaponType].icon;
+  if (meta?.offhandType && OFFHAND_ARCHETYPES[meta.offhandType]) return OFFHAND_ARCHETYPES[meta.offhandType].icon;
+  if (slot === 'weapon') return `${base}/weapons/${WEAPON_ICON_FILES[h % WEAPON_ICON_FILES.length]}.png`;
+  if (slot === 'offhand') return `${base}/offhands/${OFFHAND_ICON_FILES[h % OFFHAND_ICON_FILES.length]}.png`;
   const part = slot === 'armor' ? 'chest' : slot;
   if (part === 'helm' || part === 'chest' || part === 'gloves' || part === 'boots') {
-    const w = ARMOR_WEIGHTS[h % ARMOR_WEIGHTS.length];
+    const w = meta?.armorFamily ?? ARMOR_WEIGHTS[h % ARMOR_WEIGHTS.length];
     return `${base}/armor/armor_${w}_${part}.png`;
   }
   return `${base}/jewelry/jewelry_relic.png`;
@@ -103,10 +110,13 @@ export const GearIcon: React.FC<{
   size?: number;
   className?: string;
   iconSrc?: string;
-}> = ({ slot, seedKey, size = 24, className = '', iconSrc }) => {
+  armorFamily?: ArmorFamily;
+  weaponType?: WeaponType;
+  offhandType?: OffhandType;
+}> = ({ slot, seedKey, size = 24, className = '', iconSrc, armorFamily, weaponType, offhandType }) => {
   return (
     <img
-      src={iconSrc ?? gearArchetypeIcon(slot, seedKey)}
+      src={iconSrc ?? gearArchetypeIcon(slot, seedKey, { armorFamily, weaponType, offhandType })}
       alt=""
       aria-hidden="true"
       width={size}
