@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cut pixel-art UI frames, buttons, and tab icons into public/assets/ui-pixel/ (Pillow only)."""
+"""Cut obsidian-iron & cyan Ley-crystal UI frames, tab icons, and Campfire sanctum background into public/assets/ui-pixel/ (Pillow only)."""
 
 import json
 from pathlib import Path
@@ -11,7 +11,7 @@ OUT = ROOT / 'public' / 'assets' / 'ui-pixel'
 
 
 def is_magenta(r: int, g: int, b: int) -> bool:
-    return r > 170 and b > 170 and g < 120 and (r - g) > 75 and (b - g) > 75
+    return r > 165 and b > 165 and g < 125 and (r - g) > 70 and (b - g) > 70
 
 
 def key_magenta(im: Image.Image) -> Image.Image:
@@ -23,9 +23,8 @@ def key_magenta(im: Image.Image) -> Image.Image:
             r, g, b, a = px[x, y]
             if is_magenta(r, g, b):
                 px[x, y] = (0, 0, 0, 0)
-            elif r > 120 and b > 120 and g < min(r, b) - 35:
-                # Despill purple/magenta halo on edge pixels
-                cap = g + 20
+            elif r > 115 and b > 115 and g < min(r, b) - 30:
+                cap = g + 18
                 px[x, y] = (min(r, cap), g, min(b, cap), a)
     return im
 
@@ -35,8 +34,32 @@ def trim_alpha(im: Image.Image) -> Image.Image:
     return im.crop(bbox) if bbox else im
 
 
-def downscale_nearest(im: Image.Image, target_w: int, target_h: int) -> Image.Image:
-    return im.resize((target_w, target_h), Image.NEAREST)
+def find_horizontal_bands(im: Image.Image) -> list[tuple[int, int]]:
+    px = im.load()
+    w, h = im.size
+    bands: list[tuple[int, int]] = []
+    in_band = False
+    start = 0
+    for y in range(h):
+        has_fg = any(not is_magenta(*px[x, y][:3]) for x in range(0, w, 4))
+        if has_fg and not in_band:
+            in_band = True
+            start = y
+        elif not has_fg and in_band:
+            in_band = False
+            if y - start > 24:
+                bands.append((start, y))
+    if in_band and h - start > 24:
+        bands.append((start, h))
+    return bands
+
+
+def resize_width(im: Image.Image, target_w: int) -> Image.Image:
+    w, h = im.size
+    if w <= target_w:
+        return im
+    target_h = max(1, round(h * (target_w / w)))
+    return im.resize((target_w, target_h), Image.LANCZOS)
 
 
 def fit_square(im: Image.Image, size: int) -> Image.Image:
@@ -52,24 +75,27 @@ def fit_square(im: Image.Image, size: int) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    frames_im = Image.open(SRC / 'ui_frames_sheet.jpg').convert('RGBA')
-    fw, fh = frames_im.size
+    frames_im = Image.open(SRC / 'obsidian_frames_sheet.jpg').convert('RGBA')
+    fw, _ = frames_im.size
+    bands = find_horizontal_bands(frames_im)
+    assert len(bands) == 4, f'Expected 4 UI frame bands, found {len(bands)}: {bands}'
 
-    frame_crops = {
-        'topbar_frame': (0, 0, fw, fh // 2, (240, 54), [14, 24, 14, 24]),
-        'btn_tab_off': (0, fh // 2, fw // 2, fh, (110, 54), [14, 18, 14, 18]),
-        'btn_tab_on': (fw // 2, fh // 2, fw, fh, (110, 54), [14, 18, 14, 18]),
-    }
+    specs = [
+        ('topbar_frame', 480, [26, 44, 26, 44]),
+        ('panel_frame', 520, [56, 56, 56, 56]),
+        ('btn_tab_off', 360, [26, 42, 26, 42]),
+        ('btn_tab_on', 360, [26, 42, 26, 42]),
+    ]
 
     manifest: dict[str, dict] = {}
-    for name, (x0, y0, x1, y1, (tw, th), sl) in frame_crops.items():
-        piece = trim_alpha(key_magenta(frames_im.crop((x0, y0, x1, y1))))
-        piece = downscale_nearest(piece, tw, th)
+    for (name, target_w, sl), (y0, y1) in zip(specs, bands):
+        piece = trim_alpha(key_magenta(frames_im.crop((0, max(0, y0 - 2), fw, y1 + 2))))
+        piece = resize_width(piece, target_w)
         out_path = OUT / f'{name}.png'
         piece.save(out_path, 'PNG', optimize=True)
         manifest[name] = {
             'file': f'{name}.png',
-            'size': [tw, th],
+            'size': list(piece.size),
             'slice': sl,
         }
 
@@ -91,8 +117,17 @@ def main() -> None:
             'size': [32, 32],
         }
 
+    bg = Image.open(SRC / 'campfire_sanctum_raw.jpg').convert('RGB')
+    bg.save(OUT / 'campfire_bg.webp', 'WEBP', quality=92, method=6)
+    manifest['campfire_bg'] = {
+        'file': 'campfire_bg.webp',
+        'size': list(bg.size),
+    }
+
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'Wrote {len(manifest)} assets + manifest.json to {OUT}')
+    for k, v in manifest.items():
+        print(' ', k, v['size'], v.get('slice', ''))
 
 
 if __name__ == '__main__':

@@ -713,8 +713,7 @@
   border-style: solid;
   border-color: transparent;
   border-width: 7px 10px;
-  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 7px 10px stretch;
-  image-rendering: pixelated;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 26 42 26 42 fill / 7px 10px stretch;
   background: transparent;
   color: #ece3cf;
   font: 700 11px/1 'Cinzel', serif;
@@ -803,8 +802,7 @@
   border-style: solid;
   border-color: transparent;
   border-width: 10px 14px;
-  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 10px 14px stretch;
-  image-rendering: pixelated;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 26 42 26 42 fill / 10px 14px stretch;
   padding: 6px 8px;
   display: flex;
   flex-direction: column;

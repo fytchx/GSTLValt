@@ -43,8 +43,7 @@
   border-style: solid !important;
   border-color: transparent !important;
   border-width: 8px 14px !important;
-  border-image: url('/assets/ui-pixel/topbar_frame.png') 14 24 14 24 fill / 8px 14px stretch !important;
-  image-rendering: pixelated;
+  border-image: url('/assets/ui-pixel/topbar_frame.png') 26 44 26 44 fill / 8px 14px stretch !important;
   box-shadow: none !important;
   display: flex !important;
   align-items: center !important;
@@ -106,11 +105,10 @@
   border-style: solid;
   border-color: transparent;
   border-width: 7px 9px;
-  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 7px 9px stretch;
-  image-rendering: pixelated;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 26 42 26 42 fill / 7px 9px stretch;
   background: transparent;
-  color: var(--v2-muted);
-  font: 700 9px/1 'Pixelify Sans', 'Cinzel', serif;
+  color: #9aa7b8;
+  font: 700 9.5px/1 'Cinzel', serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   display: flex;
@@ -123,8 +121,8 @@
 }
 .v2-dock-btn.on {
   border-image-source: url('/assets/ui-pixel/btn_tab_on.png');
-  color: #f6dc96;
-  text-shadow: 0 1px 0 #000, 0 0 6px rgba(241, 212, 138, 0.45);
+  color: #e9f6ff;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(95, 200, 255, 0.65);
 }
 .v2-dock-btn img { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; }
 .v2-dock-btn.on img { filter: drop-shadow(0 0 4px rgba(120, 190, 255, 0.85)); }
@@ -157,10 +155,9 @@
   border-style: solid !important;
   border-color: transparent !important;
   border-width: 7px 10px !important;
-  border-image: url('/assets/ui-pixel/btn_tab_off.png') 14 18 14 18 fill / 7px 10px stretch !important;
-  image-rendering: pixelated;
-  color: var(--v2-muted);
-  font: 700 12px/1 'Pixelify Sans', 'Cinzel', serif;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png') 26 42 26 42 fill / 7px 10px stretch !important;
+  color: #9aa7b8;
+  font: 700 11.5px/1 'Cinzel', serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   background-color: transparent;
@@ -173,8 +170,8 @@
 }
 .v2-tab.on {
   border-image-source: url('/assets/ui-pixel/btn_tab_on.png') !important;
-  color: #f6dc96;
-  text-shadow: 0 1px 0 #000, 0 0 6px rgba(241, 212, 138, 0.45);
+  color: #e9f6ff;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(95, 200, 255, 0.65);
 }
 .v2-tab-icon { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; flex: 0 0 auto; opacity: 0.78; }
 .v2-tab.on .v2-tab-icon { opacity: 1; filter: drop-shadow(0 0 3px rgba(241, 212, 138, 0.6)); }
@@ -419,8 +416,8 @@
 
 /* sub-tabs readable over busy backdrops */
 .v2-tabs { background: linear-gradient(180deg, rgba(6, 7, 10, 0.88), rgba(6, 7, 10, 0.7)); border-radius: 6px; padding: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
-.v2-tab { color: #b9ae98; text-shadow: 0 1px 2px #000; }
-.v2-tab.on { color: #ffe3a0; text-shadow: 0 0 8px rgba(255, 200, 110, 0.55), 0 1px 2px #000; }
+.v2-tab { color: #9aa7b8; text-shadow: 0 1px 2px #000; }
+.v2-tab.on { color: #e9f6ff; text-shadow: 0 0 8px rgba(95, 200, 255, 0.65), 0 1px 2px #000; }
 .v2-np-portrait .sv-kit-portrait::after { display: none; }
 .v2-req { color: #c9b98f; } .v2-req.bad { color: #ff6a5a; font-weight: 700; }
 .v2-tcost { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; } .v2-tcost img { width: 12px; height: 12px; }
@@ -612,3 +609,31 @@
 .v2-car-cell img { width: 56px; height: 56px; object-fit: cover; border-radius: 2px; }
 .v2-car-cell span { font: 700 11px 'Cinzel', serif; }
 .v2-car-cell small { font-size: 9px; color: #9a927f; }
+
+/* ---- Unified Obsidian-Iron & Cyan Ley-Crystal Theme (Batch A) ---- */
+.v2-bg-campfire {
+  background: url('/assets/ui-pixel/campfire_bg.webp') center / cover no-repeat !important;
+}
+.v2-panel, .v2-sheet, .v2-pop {
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 14px !important;
+  border-image: url('/assets/ui-pixel/panel_frame.png') 56 fill / 14px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78) !important;
+}
+.v2-start-btn, .mn-camp-start {
+  background: url('/assets/title-pixel/btn_play.png') center / contain no-repeat !important;
+  border: 0 !important;
+  border-image: none !important;
+  aspect-ratio: 640 / 163;
+  box-shadow: none !important;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 10px rgba(72, 192, 255, 0.25));
+}
+.v2-start-btn .v2-start-title, .mn-camp-start .v2-start-title {
+  color: #e9f6ff !important;
+  text-shadow: 0 2px 4px #04080f, 0 0 10px rgba(95, 200, 255, 0.55) !important;
+}
+.v2-start-btn .v2-start-sub, .mn-camp-start .v2-start-sub {
+  color: #9ec8e6 !important;
+}

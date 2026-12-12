@@ -2,40 +2,53 @@
   "topbar_frame": {
     "file": "topbar_frame.png",
     "size": [
-      240,
-      54
+      480,
+      107
     ],
     "slice": [
-      14,
-      24,
-      14,
-      24
+      26,
+      44,
+      26,
+      44
+    ]
+  },
+  "panel_frame": {
+    "file": "panel_frame.png",
+    "size": [
+      520,
+      259
+    ],
+    "slice": [
+      56,
+      56,
+      56,
+      56
     ]
   },
   "btn_tab_off": {
     "file": "btn_tab_off.png",
     "size": [
-      110,
-      54
+      360,
+      92
     ],
     "slice": [
-      14,
-      18,
-      14,
-      18
+      26,
+      42,
+      26,
+      42
     ]
   },
   "btn_tab_on": {
     "file": "btn_tab_on.png",
     "size": [
-      110,
-      54
+      360,
+      91
     ],
     "slice": [
-      14,
-      18,
-      14,
-      18
+      26,
+      42,
+      26,
+      42
     ]
   },
   "icon_gear": {
@@ -64,6 +77,13 @@
     "size": [
       32,
       32
+    ]
+  },
+  "campfire_bg": {
+    "file": "campfire_bg.webp",
+    "size": [
+      756,
+      1344
     ]
   }
 }
