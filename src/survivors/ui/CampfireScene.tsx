@@ -138,7 +138,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
 };
 
 /** Hero master art (public/assets/heroes, from scripts/art/cut_masters.py). */
-export const heroFull = (id: string) => `/assets/heroes/${id}_full.webp`;
+export const heroFull = (id: string) => `/assets/heroes/${id}_full.webp?v=2`;
 /** Frameless Campfire pose (Gemini); falls back to the master full art until it exists. */
 export const heroCamp = (id: string) => `/assets/heroes/${id}_camp.webp`;
 const campMissing = new Set<string>();
