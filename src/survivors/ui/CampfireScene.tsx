@@ -159,7 +159,8 @@ export const CampfireShowcase: React.FC<{
   selectedClass: ClassId;
   onSelectClass: (id: ClassId) => void;
   onOpen: () => void;
-}> = ({ selectedClass, onSelectClass, onOpen }) => {
+  hideTopStrip?: boolean;
+}> = ({ selectedClass, onSelectClass, onOpen, hideTopStrip = false }) => {
   const [role, setRole] = React.useState<ClassRole | 'all'>('all');
   const [grid, setGrid] = React.useState(false);
   const track = React.useRef<HTMLDivElement>(null);
@@ -221,7 +222,7 @@ export const CampfireShowcase: React.FC<{
 
   return (
     <section className="v2-show v2-car" aria-label="Choose your hero">
-      <div className="v2-car-top">
+      {!hideTopStrip && (<div className="v2-car-top">
         {showTools && (
           <div className="v2-car-filters" role="tablist" aria-label="Filter heroes">
             {(['all', ...roles] as const).map((r) => (
@@ -249,7 +250,7 @@ export const CampfireShowcase: React.FC<{
             </button>
           ))}
         </div>
-      </div>
+      </div>)}
 
       <div className="v2-car-track" ref={track} onScroll={onScroll}>
         {list.map((id, i) => {

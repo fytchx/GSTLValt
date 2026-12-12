@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ABILITIES,
+  CLASS_ORDER,
   CLASSES,
   GEAR_SLOTS,
   MOVEMENT,
@@ -29,7 +30,8 @@ import {
 } from '../engine/statCalc';
 import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
-import { CampfireShowcase } from './CampfireScene';
+import { CampfireShowcase, heroBust } from './CampfireScene';
+import { DEV_MENU } from './DevMenu';
 import { fmtDelta, fmtStat, fmtTime } from './format';
 import { classBanner, iconFor } from './icons';
 import { GearIcon, UiGlyph } from './OrnateUI';
@@ -181,6 +183,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [altarSub, setAltarSub] = useState<AltarSub>('talents');
   const [lockedIn, setLockedIn] = useState<boolean>(false);
   const kitRef = React.useRef<HTMLDivElement>(null);
+  const classStripRef = React.useRef<HTMLDivElement>(null);
   const [showSettings, setShowSettings] = useState<boolean>(initialTab === 'settings');
   const [quickSlot, setQuickSlot] = useState<GearSlot | null>(null);
   const [showActModal, setShowActModal] = useState<boolean>(false);
@@ -372,14 +375,64 @@ export const CampfireHub: React.FC<HubProps> = ({
               </span>
             </button>
             <div className="mn-camp-hero">
-              <CampfireShowcase selectedClass={setup.classId} onSelectClass={pickClass} onOpen={() => kitRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
-              <div className="mn-camp-plate">
-                <HeroNameplate
-                  classId={setup.classId}
-                  sub={specSyn ? specSyn.name : spec ? `${spec.name} · ${cls.title}` : cls.title}
-                  onSelectClass={pickClass}
-                  right={<span className="v2-lv">Lv {xpProg.level}</span>}
-                />
+              <CampfireShowcase
+                selectedClass={setup.classId}
+                onSelectClass={pickClass}
+                onOpen={() => kitRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                hideTopStrip
+              />
+            </div>
+            <V2Frame frame="frame_window_thin" className="mn-camp-kit">
+              <div className="mn-class-bar">
+                <button
+                  type="button"
+                  className="mn-class-arrow"
+                  aria-label="Scroll classes left"
+                  onClick={() => classStripRef.current?.scrollBy({ left: -140, behavior: 'smooth' })}
+                >
+                  ‹
+                </button>
+                <div className="mn-class-scroll" ref={classStripRef} role="tablist" aria-label="Select class">
+                  {CLASS_ORDER.length === 0 ? (
+                    <div className="mn-class-empty">No classes available</div>
+                  ) : (
+                    CLASS_ORDER.map((cid) => {
+                      const c = CLASSES[cid];
+                      const active = cid === setup.classId;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          className={`mn-class-chip${active ? ' on' : ''}`}
+                          onClick={(e) => {
+                            pickClass(cid);
+                            e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+                          }}
+                        >
+                          <img src={heroBust(cid)} alt="" aria-hidden="true" draggable={false} />
+                          <span>{c.name}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="mn-class-arrow"
+                  aria-label="Scroll classes right"
+                  onClick={() => classStripRef.current?.scrollBy({ left: 140, behavior: 'smooth' })}
+                >
+                  ›
+                </button>
+              </div>
+              <div className="mn-class-meta">
+                <div className="mn-class-head">
+                  <b style={{ color: cls.color }}>{cls.name}</b>
+                  <span className="mn-class-sub">{specSyn ? specSyn.name : spec ? `${spec.name} · ${cls.title}` : cls.title}</span>
+                  <span className="mn-class-lv">Lv {xpProg.level}</span>
+                </div>
                 <div className="v2-cc-xp" title={`${xpProg.current} / ${xpProg.needed} Class XP`}>
                   <i style={{ width: `${Math.round(xpProg.pct * 100)}%` }} />
                   <span>
@@ -387,8 +440,6 @@ export const CampfireHub: React.FC<HubProps> = ({
                   </span>
                 </div>
               </div>
-            </div>
-            <V2Frame frame="frame_window_thin" className="mn-camp-kit">
               <div className="mn-camp-scroll" ref={kitRef}>
                 <div className="v2-sheet-lbl mn-lbl-row">
                   <span>Specialization · {synergyOpen ? 'Synergy: last 2 picked' : 'pick 1'}</span>
@@ -493,17 +544,21 @@ export const CampfireHub: React.FC<HubProps> = ({
                   </div>
                 </div>
 
-                <div className="v2-sheet-lbl">Run Seed</div>
-                <div className="ui-seed-reroll-row">
-                  <UiInput
-                    wrapClassName="ui-seed-field"
-                    type="text"
-                    maxLength={16}
-                    placeholder="Seed (e.g. LEY-94K)"
-                    value={setup.seed ?? ''}
-                    onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
-                  />
-                </div>
+                {DEV_MENU && (
+                  <>
+                    <div className="v2-sheet-lbl">Run Seed</div>
+                    <div className="ui-seed-reroll-row">
+                      <UiInput
+                        wrapClassName="ui-seed-field"
+                        type="text"
+                        maxLength={16}
+                        placeholder="Seed (e.g. LEY-94K)"
+                        value={setup.seed ?? ''}
+                        onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </V2Frame>
           </div>
@@ -742,15 +797,18 @@ export const CampfireHub: React.FC<HubProps> = ({
               ))}
             </div>
 
-            <UiDivider variant="ironBar" />
-
-            <UiInput
-              type="text"
-              maxLength={16}
-              placeholder="Optional Run Seed (e.g. LEY-94K)"
-              value={setup.seed ?? ''}
-              onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
-            />
+            {DEV_MENU && (
+              <>
+                <UiDivider variant="ironBar" />
+                <UiInput
+                  type="text"
+                  maxLength={16}
+                  placeholder="Optional Run Seed (e.g. LEY-94K)"
+                  value={setup.seed ?? ''}
+                  onChange={(e) => setSetup({ ...setup, seed: e.target.value.toUpperCase() })}
+                />
+              </>
+            )}
 
             <V2Button
               size="wide"

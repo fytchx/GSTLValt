@@ -56,7 +56,7 @@
 /* ---- Campfire dock: 4 separate pixel buttons (ui-pixel/btn_tab_off / _on) */
 .v2-dock.v2-dock-strip { border: 0; border-image: none; padding: 4px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
 .v2-dock-strip .v2-dock-btn { height: 52px; background: transparent; padding: 0; }
-.v2-dock-strip .v2-dock-btn.on { border-image-source: url('/assets/ui-pixel/btn_tab_on.png'); }
+.v2-dock-strip .v2-dock-btn.on { border-image-source: url('/assets/ui-pixel/btn_tab_on.png?v=2'); }
 
 /* Campfire v4 (2026-12-11): START on top, spec tabs, Synergy, Records popup */
 .mn-camp-start { flex: 0 0 auto; align-self: center; width: min(72%, 250px); margin: 2px 0 0; }
@@ -77,3 +77,140 @@
 .mn-syn.on { border-style: solid; color: #f0e4c4; box-shadow: 0 0 8px rgba(233, 196, 106, 0.25) inset; }
 .mn-syn-hint { margin-top: 4px; font-size: 10px; color: #a89670; font-style: italic; }
 .mn-rec-card { max-width: min(92vw, 360px); }
+
+/* ---- Combined Class Card + Side-Scroll Selector + Larger Hero (Batch B) ---- */
+.mn-camp-hero {
+  flex: 1.15 1 0;
+  min-height: 155px;
+}
+.mn-camp-hero .v2-car-card .v2-hero-art {
+  transform: scale(1.16);
+  transform-origin: 50% 92%;
+}
+.mn-camp-kit {
+  flex: 1.12 1 0;
+  padding: 10px 12px 8px !important;
+  gap: 5px;
+}
+.mn-class-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.mn-class-arrow {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 32px;
+  border: 1px solid #3c4654;
+  background: rgba(10, 14, 20, 0.88);
+  color: #9ec8e6;
+  font: 700 16px/1 'Cinzel', serif;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.mn-class-arrow:active {
+  color: #e9f6ff;
+  border-color: #5fc8ff;
+}
+.mn-class-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 1px;
+}
+.mn-class-scroll::-webkit-scrollbar {
+  display: none;
+}
+.mn-class-chip {
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  height: 34px;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 10px;
+  border-image: url('/assets/ui-pixel/btn_tab_off.png?v=2') 26 42 26 42 fill / 6px 10px stretch;
+  background: transparent;
+  color: #9aa7b8;
+  font: 700 11px/1 'Cinzel', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mn-class-chip img {
+  width: 20px;
+  height: 20px;
+  object-fit: cover;
+  border-radius: 2px;
+  border: 1px solid #3b4452;
+}
+.mn-class-chip.on {
+  border-image-source: url('/assets/ui-pixel/btn_tab_on.png?v=2');
+  color: #e9f6ff;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(95, 200, 255, 0.65);
+}
+.mn-class-chip.on img {
+  border-color: #5fc8ff;
+  box-shadow: 0 0 6px rgba(95, 200, 255, 0.55);
+}
+.mn-class-empty {
+  width: 100%;
+  text-align: center;
+  font: 600 11px/28px 'Cinzel', serif;
+  color: #8b95a5;
+}
+.mn-class-meta {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mn-class-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: 'Cinzel', serif;
+}
+.mn-class-head b {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mn-class-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: #9aa7b8;
+}
+.mn-class-lv {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #9ec8e6;
+}
+.mn-class-meta .v2-cc-xp {
+  height: 13px;
+  border-color: rgba(95, 200, 255, 0.4);
+}
+.mn-class-meta .v2-cc-xp span {
+  font-size: 9.5px;
+  line-height: 13px;
+}
