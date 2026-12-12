@@ -73,7 +73,7 @@
   border-image-source: url(/assets/ui-pack/ui/panels_buttons/panel_dark.png);
   border-image-slice: 18 fill;
   border-image-width: 6px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 11px;
   font-weight: 700;
   color: #f0e6d2;
@@ -332,7 +332,7 @@
   border: 0;
   outline: none;
   color: #f2e8d4;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 12px;
   padding: 2px 4px;
 }
@@ -667,7 +667,7 @@
   display: flex;
   gap: 8px;
   font-size: 11px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .ui-drawer-stats span {
   display: inline-flex;
@@ -909,7 +909,7 @@
 }
 .ui-qs-pdiff {
   font-size: 10.5px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .ui-qs-pdiff.pos,
 .ui-qs-deltas .pos {
@@ -924,7 +924,7 @@
   flex-wrap: wrap;
   gap: 6px;
   font-size: 10px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .ui-qs-equip-btn {
   padding: 4px 10px !important;
@@ -1128,7 +1128,7 @@
 }
 .ui-quest-prog {
   color: #8cc9ff;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 10.5px;
 }
 

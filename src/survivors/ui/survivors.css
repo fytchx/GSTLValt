@@ -160,7 +160,7 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 13px;
   font-weight: 700;
@@ -258,7 +258,7 @@ input:focus-visible {
 .sv-dev-chip {
   min-height: 36px;
   padding: 6px 12px;
-  font: 700 12px/1 'JetBrains Mono', monospace;
+  font: 700 12px/1 'Pixelify Sans', 'Silkscreen', monospace;
   color: #f4e4c1;
   background: rgba(20, 22, 28, 0.9);
   border: 1px dashed var(--sv-gold);
@@ -429,7 +429,7 @@ input:focus-visible {
 }
 
 .sv-record-val {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 18px;
   font-weight: 800;
@@ -693,7 +693,7 @@ input:focus-visible {
 }
 .sv-hero-stats b {
   color: var(--sv-text);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .sv-sep {
   color: #555b6d;
@@ -785,7 +785,7 @@ input:focus-visible {
   color: var(--sv-gold);
 }
 .sv-pick-count {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 12px;
   font-weight: 700;
   color: var(--sv-muted);
@@ -853,7 +853,7 @@ input:focus-visible {
   font-size: 14px;
 }
 .sv-starter-cd {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 12px;
   color: var(--sv-muted);
 }
@@ -1225,7 +1225,7 @@ input:focus-visible {
   font-size: 12px;
 }
 .sv-node-rank {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 11px;
   color: var(--sv-te);
   font-weight: 800;
@@ -1316,7 +1316,7 @@ input:focus-visible {
 .sv-set-row b {
   margin-left: 8px;
   color: var(--sv-gold-hi);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .sv-set-slider {
   flex-direction: column;
@@ -1452,12 +1452,12 @@ input:focus-visible {
 .sv-lv {
   color: var(--sv-gold-hi);
   min-width: 46px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .sv-time {
   flex: 1;
   text-align: center;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 21px;
   color: #f4e4c1;
@@ -1466,7 +1466,7 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-variant-numeric: tabular-nums;
 }
 .sv-kills { color: #e3e6ee; }
@@ -1517,7 +1517,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 11px;
   color: #fff;
 }
@@ -1535,7 +1535,7 @@ input:focus-visible {
   margin-top: 4px;
   font-size: 12px;
   color: #6fd182;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 
 .sv-chips {
@@ -1781,7 +1781,7 @@ input:focus-visible {
   font-style: normal;
   font-size: 11px;
   color: var(--sv-gold-hi);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
 }
 .sv-card-text {
   font-size: 13px;
@@ -1843,7 +1843,7 @@ input:focus-visible {
   font-weight: 700;
 }
 .sv-build-row b {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 13px;
   color: var(--sv-gold-hi);
 }
@@ -1884,7 +1884,7 @@ input:focus-visible {
   color: var(--sv-muted);
 }
 .sv-summary b {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 18px;
 }
@@ -1952,7 +1952,7 @@ input:focus-visible {
 .sv-dev-info {
   color: var(--sv-muted);
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   text-align: center;
 }
 .sv-dev-toast {
@@ -2237,7 +2237,7 @@ input:focus-visible {
   border: 1px solid #2d3140;
   padding: 8px 10px;
   margin-bottom: 8px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 11px;
 }
 .sv-pause-stats > div {
@@ -2545,7 +2545,7 @@ input:focus-visible {
   border: 1px solid #353949;
   background: var(--sv-surface-2);
   color: var(--sv-text);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   font-size: 12px;
   letter-spacing: 0.04em;
 }
@@ -2567,7 +2567,7 @@ input:focus-visible {
 .sv-seed-tag {
   font-size: 12px;
   color: var(--sv-muted);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Pixelify Sans', 'Silkscreen', monospace;
   letter-spacing: 0.04em;
 }
 .sv-seed-tag b {

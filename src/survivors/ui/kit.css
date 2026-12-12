@@ -149,7 +149,7 @@
   content: '';
   position: absolute;
   inset: -18%;
-  background: url('/assets/ui-pack/frames/ring_states/ring_frame_gold.png') center / contain no-repeat;
+  background: url('/assets/hud/ring_slot.png') center / contain no-repeat;
   pointer-events: none;
   z-index: 2;
 }
@@ -250,7 +250,7 @@
   content: '';
   position: absolute;
   inset: -9%;
-  background: url('/assets/ui-pack/frames/ring_states/ring_frame_gold.png') center / 100% 100% no-repeat;
+  background: url('/assets/hud/ring_slot.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
 }

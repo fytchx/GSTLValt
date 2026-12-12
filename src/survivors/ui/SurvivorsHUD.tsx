@@ -541,11 +541,10 @@ export const SurvivorsHUD: React.FC<{
         style={{ borderColor: sim.move.color, color: sim.move.color }}
       >
         {!isMedallionIcon(sim.move.id) && (
-          <img src="/assets/ui-pack/frames/ring_states/ring_frame_gold.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
+          <img src="/assets/hud/ring_slot.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
         )}
         <div ref={chargeFill} className="sv-charge-cd" />
         {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}
-        <span>{sim.move.name.toUpperCase()}</span>
       </button>
 
       {banner && <div className="sv-banner">{banner}</div>}
@@ -651,7 +650,7 @@ export const SurvivorsHUD: React.FC<{
               ))}
               {[...sim.synergies].map((id) => (
                 <div key={id} className="v2-runend-syn">
-                  Synergy: {SYNERGIES.find((x) => x.id === id)?.name}
+                  Fusion: {SYNERGIES.find((x) => x.id === id)?.name}
                 </div>
               ))}
             </div>
