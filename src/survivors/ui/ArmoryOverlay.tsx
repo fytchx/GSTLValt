@@ -5,7 +5,6 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  CLASS_ORDER,
   CLASSES,
   ENHANCERS,
   GEAR_SLOTS,
@@ -33,7 +32,8 @@ import { enhancedValue, estimateItemPower } from '../engine/statCalc';
 import { fmtDelta, fmtStat } from './format';
 import { iconFor } from './icons';
 import { heroFull } from './CampfireScene';
-import { GearIcon, HeroPortrait, UiGlyph } from './OrnateUI';
+import { GearIcon, UiGlyph } from './OrnateUI';
+import { ClassSelectorBar } from './ClassSelectorBar';
 import { kit } from './screenArt';
 import { CURRENCY_ICONS } from './uiTheme';
 import { V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Popover, V2SkullSlot } from './V2';
@@ -135,12 +135,6 @@ export const ArmoryOverlay: React.FC<{
     if (!forge) setInspect(true);
   };
 
-  const cycleClass = (dir: number) => {
-    if (!onSelectClass) return;
-    const i = CLASS_ORDER.indexOf(classId);
-    onSelectClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
-  };
-
   const icon = (it: GearItem) => <GearIcon slot={it.slot} seedKey={it.name + it.rarity} size={40} />;
 
   const slotEl = (slot: GearSlot) => {
@@ -161,19 +155,18 @@ export const ArmoryOverlay: React.FC<{
   };
 
   const nameplate = (
-    <V2Frame frame="frame_nameplate_portrait" className="v2-nameplate">
-      <span className="v2-np-portrait">
-        <HeroPortrait classId={classId} size={40} />
-      </span>
-      <div className="v2-np-text">
-        {onSelectClass && <button type="button" className="v2-np-arrow v2-page-arrow-left" aria-label="Previous hero" onClick={() => cycleClass(-1)} />}
-        <div>
-          <div className="v2-np-name" style={{ color: CLASSES[classId].color }}>{CLASSES[classId].name}</div>
-          <div className="v2-np-sub">{forge ? 'The Forge' : 'The Reliquary'} · gear is shared</div>
-        </div>
-        <div className="v2-np-right">
-          {onSelectClass && <button type="button" className="v2-np-arrow v2-page-arrow-right" aria-label="Next hero" onClick={() => cycleClass(1)} />}
-        </div>
+    <V2Frame frame="frame_window_thin" className="mn-selector-panel">
+      {onSelectClass && (
+        <ClassSelectorBar
+          save={save}
+          selectedClassId={classId}
+          onSelectClass={onSelectClass}
+          compact
+        />
+      )}
+      <div className="mn-selector-meta">
+        <b style={{ color: CLASSES[classId].color }}>{CLASSES[classId].name}</b>
+        <span className="mn-selector-sub">{forge ? 'The Forge' : 'The Reliquary'} · gear is shared</span>
       </div>
     </V2Frame>
   );

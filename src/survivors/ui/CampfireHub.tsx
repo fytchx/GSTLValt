@@ -30,7 +30,8 @@ import {
 } from '../engine/statCalc';
 import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
-import { CampfireShowcase, heroBust } from './CampfireScene';
+import { CampfireShowcase } from './CampfireScene';
+import { ClassSelectorBar } from './ClassSelectorBar';
 import { DEV_MENU } from './DevMenu';
 import { fmtDelta, fmtStat, fmtTime } from './format';
 import { classBanner, iconFor } from './icons';
@@ -50,7 +51,7 @@ import {
 } from './UiPrimitives';
 import { CURRENCY_ICONS, SUB_NAV_ITEMS, UI_PACK } from './uiTheme';
 import { MerchantTab } from './MerchantTab';
-import { HeroNameplate, TalentsV2 } from './TalentsV2';
+import { TalentsV2 } from './TalentsV2';
 import { V2Button, V2Frame, V2ItemSquare, V2Sheet, V2Tabs } from './V2';
 
 export interface RunPick {
@@ -183,7 +184,6 @@ export const CampfireHub: React.FC<HubProps> = ({
   const [altarSub, setAltarSub] = useState<AltarSub>('talents');
   const [lockedIn, setLockedIn] = useState<boolean>(false);
   const kitRef = React.useRef<HTMLDivElement>(null);
-  const classStripRef = React.useRef<HTMLDivElement>(null);
   const [showSettings, setShowSettings] = useState<boolean>(initialTab === 'settings');
   const [quickSlot, setQuickSlot] = useState<GearSlot | null>(null);
   const [showActModal, setShowActModal] = useState<boolean>(false);
@@ -383,50 +383,11 @@ export const CampfireHub: React.FC<HubProps> = ({
               />
             </div>
             <V2Frame frame="frame_window_thin" className="mn-camp-kit">
-              <div className="mn-class-bar">
-                <button
-                  type="button"
-                  className="mn-class-arrow"
-                  aria-label="Scroll classes left"
-                  onClick={() => classStripRef.current?.scrollBy({ left: -140, behavior: 'smooth' })}
-                >
-                  ‹
-                </button>
-                <div className="mn-class-scroll" ref={classStripRef} role="tablist" aria-label="Select class">
-                  {CLASS_ORDER.length === 0 ? (
-                    <div className="mn-class-empty">No classes available</div>
-                  ) : (
-                    CLASS_ORDER.map((cid) => {
-                      const c = CLASSES[cid];
-                      const active = cid === setup.classId;
-                      return (
-                        <button
-                          key={cid}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          className={`mn-class-chip${active ? ' on' : ''}`}
-                          onClick={(e) => {
-                            pickClass(cid);
-                            e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-                          }}
-                        >
-                          <img src={heroBust(cid)} alt="" aria-hidden="true" draggable={false} />
-                          <span>{c.name}</span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="mn-class-arrow"
-                  aria-label="Scroll classes right"
-                  onClick={() => classStripRef.current?.scrollBy({ left: 140, behavior: 'smooth' })}
-                >
-                  ›
-                </button>
-              </div>
+              <ClassSelectorBar
+                save={save}
+                selectedClassId={setup.classId}
+                onSelectClass={pickClass}
+              />
               <div className="mn-class-meta">
                 <div className="mn-class-head">
                   <b style={{ color: cls.color }}>{cls.name}</b>

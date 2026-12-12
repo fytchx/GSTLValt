@@ -2,43 +2,12 @@
 // four class nodes), Gold + Ley Gems per rank; tap a node for its popover.
 
 import React, { useState } from 'react';
-import { CLASSES, CLASS_ORDER, TALENT_TREES, nextRankCost, type ClassId, type TalentNode } from '../data/index';
+import { CLASSES, TALENT_TREES, nextRankCost, type ClassId, type TalentNode } from '../data/index';
 import { canRankUp, classLevel, type SaveData } from '../engine/persistence';
 import { iconFor } from './icons';
-import { HeroPortrait } from './OrnateUI';
+import { ClassSelectorBar } from './ClassSelectorBar';
 import { CURRENCY_ICONS } from './uiTheme';
 import { V2Button, V2Frame, V2IconButton, V2ItemSquare, V2Popover } from './V2';
-
-export const HeroNameplate: React.FC<{
-  classId: ClassId;
-  sub: string;
-  onSelectClass?: (id: ClassId) => void;
-  right?: React.ReactNode;
-}> = ({ classId, sub, onSelectClass, right }) => {
-  const cycle = (dir: number) => {
-    if (!onSelectClass) return;
-    const i = CLASS_ORDER.indexOf(classId);
-    onSelectClass(CLASS_ORDER[(i + dir + CLASS_ORDER.length) % CLASS_ORDER.length]);
-  };
-  return (
-    <V2Frame frame="frame_nameplate_portrait" className="v2-nameplate">
-      <span className="v2-np-portrait">
-        <HeroPortrait classId={classId} size={40} />
-      </span>
-      <div className="v2-np-text">
-        {onSelectClass && <button type="button" className="v2-np-arrow v2-page-arrow-left" aria-label="Previous hero" onClick={() => cycle(-1)} />}
-        <div>
-          <div className="v2-np-name" style={{ color: CLASSES[classId].color }}>{CLASSES[classId].name}</div>
-          <div className="v2-np-sub">{sub}</div>
-        </div>
-        <div className="v2-np-right">
-          {right}
-          {onSelectClass && <button type="button" className="v2-np-arrow v2-page-arrow-right" aria-label="Next hero" onClick={() => cycle(1)} />}
-        </div>
-      </div>
-    </V2Frame>
-  );
-};
 
 export const TalentsV2: React.FC<{
   save: SaveData;
@@ -65,19 +34,24 @@ export const TalentsV2: React.FC<{
 
   return (
     <div className="v2-altar">
-      <HeroNameplate
-        classId={classId}
-        sub={`Lv ${classLevel(save, classId)} · ${totalSpent} ranks`}
-        onSelectClass={(id) => {
-          setConfirmReset(false);
-          onSelectClass?.(id);
-        }}
-        right={
-          <span className="v2-gold">
+      <V2Frame frame="frame_window_thin" className="mn-selector-panel">
+        <ClassSelectorBar
+          save={save}
+          selectedClassId={classId}
+          onSelectClass={(id) => {
+            setConfirmReset(false);
+            onSelectClass?.(id);
+          }}
+          compact
+        />
+        <div className="mn-selector-meta">
+          <b style={{ color: CLASSES[classId].color }}>{CLASSES[classId].name}</b>
+          <span className="mn-selector-sub">Lv {classLevel(save, classId)} · {totalSpent} ranks</span>
+          <span className="v2-gold mn-selector-right">
             <img src={CURRENCY_ICONS.leyGems.src} alt="" width={12} height={12} className="ui-px" /> {save.leyGems}
           </span>
-        }
-      />
+        </div>
+      </V2Frame>
       <V2Frame frame="frame_window_thin" className="v2-window">
         <div className="v2-tlist">
           {([1, 2] as const).map((tier) => (

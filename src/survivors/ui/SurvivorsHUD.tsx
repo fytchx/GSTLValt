@@ -63,6 +63,7 @@ export const SurvivorsHUD: React.FC<{
   const hpRef = useRef<HTMLDivElement>(null);
   const hpText = useRef<HTMLSpanElement>(null);
   const xpRef = useRef<HTMLDivElement>(null);
+  const xpTextRef = useRef<HTMLSpanElement>(null);
   const resRef = useRef<HTMLDivElement>(null);
   const resWrap = useRef<HTMLDivElement>(null);
   const lvRef = useRef<HTMLSpanElement>(null);
@@ -220,6 +221,10 @@ export const SurvivorsHUD: React.FC<{
         hudT = 0;
         if (hpText.current) hpText.current.textContent = `${Math.ceil(sim.hp)} / ${sim.maxHp}`;
         if (lvRef.current) lvRef.current.textContent = `Lv ${sim.level}`;
+        if (xpTextRef.current) {
+          const pct = Math.min(100, Math.round((sim.xp / Math.max(1, sim.xpNext)) * 100));
+          xpTextRef.current.textContent = `Lv ${sim.level} · ${sim.xp}/${sim.xpNext} XP (${pct}%)`;
+        }
         if (timeRef.current) {
           timeRef.current.textContent = sim.wardenSpawned ? 'THE WARDEN' : fmtTime(sim.act.duration - sim.time);
         }
@@ -493,6 +498,7 @@ export const SurvivorsHUD: React.FC<{
         <div className="sv-xp-wrap">
           <div className="sv-xp">
             <div ref={xpRef} className="sv-xp-fill" />
+            <span ref={xpTextRef} className="sv-xp-text">Lv {sim.level} · 0%</span>
           </div>
         </div>
 

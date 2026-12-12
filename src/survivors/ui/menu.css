@@ -214,3 +214,173 @@
   font-size: 9.5px;
   line-height: 13px;
 }
+
+/* ---- Polished Round Class Emblems + Glowing Class XP Ring (Batch D) ---- */
+.mn-class-bar {
+  gap: 6px;
+}
+.mn-class-arrow {
+  width: 24px;
+  height: 44px;
+  border: 1px solid #364252;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(20, 27, 37, 0.92), rgba(9, 13, 19, 0.96));
+  color: #9ec8e6;
+  box-shadow: inset 0 1px 0 rgba(160, 210, 255, 0.14);
+}
+.mn-class-bar.is-compact .mn-class-arrow {
+  height: 38px;
+}
+.mn-class-scroll {
+  gap: 8px;
+  padding: 2px 4px 4px;
+}
+.mn-emblem-btn {
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.mn-emblem-btn.on {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+.mn-emblem-ring {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  display: block;
+}
+.mn-class-bar.is-compact .mn-emblem-ring {
+  width: 42px;
+  height: 42px;
+}
+.mn-emblem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.mn-emblem-track {
+  fill: rgba(8, 12, 18, 0.94);
+  stroke: rgba(120, 150, 185, 0.25);
+  stroke-width: 3.4;
+}
+.mn-emblem-prog {
+  fill: none;
+  stroke: #49c2ff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(73, 194, 255, 0.7));
+  transition: stroke-dashoffset 0.25s ease, stroke 0.2s ease;
+}
+.mn-emblem-btn.on .mn-emblem-prog {
+  stroke: #8ff0ff;
+  filter: drop-shadow(0 0 7px rgba(120, 232, 255, 0.95));
+}
+.mn-emblem-portrait {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid #2e3847;
+  background: #090d14;
+  display: grid;
+  place-items: center;
+}
+.mn-class-bar.is-compact .mn-emblem-portrait {
+  inset: 5px;
+}
+.mn-emblem-btn.on .mn-emblem-portrait {
+  border-color: #70dcff;
+  box-shadow: 0 0 10px rgba(95, 200, 255, 0.55);
+}
+.mn-emblem-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mn-emblem-lv {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #0a0f16;
+  border: 1px solid #3f5268;
+  color: #9ec8e6;
+  font: 700 8px/1.1 'Cinzel', serif;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px #000;
+}
+.mn-emblem-btn.on .mn-emblem-lv {
+  border-color: #70dcff;
+  color: #e9f6ff;
+  box-shadow: 0 0 6px rgba(95, 200, 255, 0.55);
+}
+.mn-emblem-name {
+  font: 700 9.5px/1.1 'Cinzel', serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8f9cad;
+  white-space: nowrap;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mn-emblem-btn.on .mn-emblem-name {
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(95, 200, 255, 0.55);
+}
+.mn-class-bar.is-compact .mn-emblem-btn {
+  gap: 3px;
+}
+.mn-class-bar.is-compact .mn-emblem-name {
+  font-size: 9px;
+}
+.mn-selector-panel {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 5px !important;
+}
+.mn-selector-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Cinzel', serif;
+  padding: 0 4px;
+}
+.mn-selector-meta b {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mn-selector-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: #9aa7b8;
+}
+.mn-selector-right {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}

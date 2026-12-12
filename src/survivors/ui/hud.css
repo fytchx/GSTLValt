@@ -62,46 +62,66 @@
   line-height: 1;
 }
 
-/* ---- XP bar: frame 740x120, slice 33 114 33 115, window x 63..677, y 31..88 ---- */
-.sv-hud-top .sv-xp-wrap {
-  --h: 22px;
-  position: relative;
-  width: 100%;
-  height: var(--h);
-  margin: 4px auto 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  overflow: visible;
-}
-.sv-hud-top .sv-xp-wrap::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
+/* ---- Obsidian-Iron & Ley-Crystal Top HUD Header (Batch D) ---- */
+.sv-hud-top {
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+  left: 6px;
+  right: 6px;
+  padding: 6px 10px 8px;
+  background: rgba(8, 11, 17, 0.88);
   border-style: solid;
   border-color: transparent;
-  border-width: calc(var(--h) * 33 / 120) calc(var(--h) * 114 / 120);
-  border-image: url(/assets/hud/bar_xp_frame.png) 33 114 33 115 stretch;
-  pointer-events: none;
-  z-index: 2;
+  border-width: 12px;
+  border-image: url('/assets/ui-pixel/panel_frame.png?v=2') 56 56 56 56 stretch;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72);
+  border-radius: 6px;
+}
+
+/* ---- Clear Glowing In-Run Level XP Bar (Batch D) ---- */
+.sv-hud-top .sv-xp-wrap {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  margin: 5px auto 0;
+  background: #060910;
+  border: 1px solid #3c4d63;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(72, 198, 255, 0.16);
+  overflow: hidden;
+}
+.sv-hud-top .sv-xp-wrap::after {
+  display: none;
 }
 .sv-hud-top .sv-xp {
-  position: absolute;
-  top: calc(var(--h) * 31 / 120);
-  bottom: calc(var(--h) * 31 / 120);
-  left: calc(var(--h) * 63 / 120);
-  right: calc(var(--h) * 63 / 120);
-  width: auto;
-  height: auto;
-  background: #080b12;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: transparent;
 }
 .sv-hud-top .sv-xp-fill {
-  background: none;
-  box-shadow: none;
-  border-style: solid;
-  border-width: 0;
-  border-image: url(/assets/hud/bar_xp_fill.png) 6 12 fill / 1px 2px stretch;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #1b72b8 0%, #45c3ff 72%, #9df2ff 100%);
+  box-shadow: 0 0 10px rgba(72, 198, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border: 0;
+  border-image: none;
+  transition: width 0.08s linear;
+}
+.sv-hud-top .sv-xp-text {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px/1 'Cinzel', serif;
+  letter-spacing: 0.05em;
+  color: #edf7ff;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
 }
 
 /* ---- Resource bar: frame 740x120, same window as XP; class colour tints the gold fill ---- */
