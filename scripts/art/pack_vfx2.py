@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Split, scale (NEAREST), crop, shelf-pack, and export Dreadspire VFX Batch 1 (Pillow only, no numpy).
+Split, scale (NEAREST), crop, shelf-pack, and export Dreadspire VFX Batches 1 & 2 (Pillow only, no numpy).
 
 Inputs (art/vfx2/<family>__<name>.png):
-  16 horizontal sprite strips on pure #000000 black background.
+  40 horizontal sprite strips on pure #000000 black background.
 
 Outputs:
   - src/survivors/canvas/art/vfx2.png (RGBA, black kept as black, max width 1024)
@@ -21,6 +21,7 @@ OUT_TS = ROOT / 'src' / 'survivors' / 'canvas' / 'art' / 'vfxData2.ts'
 
 # (key, frames, cell_size, dur_ms, loop, bottom_pivot)
 SPECS: list[tuple[str, int, int, int, bool, bool]] = [
+    # Batch 1 (16)
     ('melee/axe-smear', 8, 128, 70, False, False),
     ('melee/greatsword-sweep', 10, 128, 70, False, False),
     ('impacts/hit-spark', 6, 64, 70, False, False),
@@ -37,6 +38,31 @@ SPECS: list[tuple[str, int, int, int, bool, bool]] = [
     ('holy/holy-smite', 10, 120, 75, False, True),
     ('holy/holy-nova', 12, 128, 70, False, False),
     ('shadow/blood-nova', 10, 96, 70, False, False),
+    # Batch 2 (24)
+    ('movement/air-dash-burst', 8, 80, 70, False, False),
+    ('melee/sword-combo', 10, 104, 70, False, False),
+    ('shadow/blood-slash', 10, 80, 70, False, False),
+    ('shadow/soul-drain', 12, 96, 70, False, False),
+    ('impacts/block-guard', 8, 64, 70, False, False),
+    ('impacts/metal-clang', 8, 60, 70, False, False),
+    ('lightning/static-burst', 10, 112, 70, False, False),
+    ('fire/fire-breath', 12, 160, 70, False, False),
+    ('fire/ground-flames', 8, 64, 70, True, False),
+    ('ice/freeze-encase', 12, 64, 70, False, False),
+    ('arcane/blink-out', 10, 80, 70, False, False),
+    ('arcane/teleport-in', 10, 64, 70, False, False),
+    ('arcane/magic-circle', 12, 96, 70, False, False),
+    ('holy/sanctuary', 12, 132, 70, True, False),
+    ('holy/shield-bubble', 8, 88, 70, True, False),
+    ('explosions/holy-explosion', 12, 112, 70, False, False),
+    ('projectiles/bone-spear-flight', 6, 72, 70, True, False),
+    ('projectiles/bone-spear-impact', 10, 72, 70, False, False),
+    ('projectiles/holy-lance-flight', 6, 72, 70, True, False),
+    ('projectiles/ice-shard-flight', 6, 68, 70, True, False),
+    ('projectiles/ice-shard-impact', 10, 70, 70, False, False),
+    ('telegraphs/aoe-circle-warn', 10, 96, 100, False, False),
+    ('telegraphs/aoe-line-warn', 10, 128, 100, False, False),
+    ('telegraphs/aoe-ring-donut', 10, 112, 100, False, False),
 ]
 
 
@@ -94,7 +120,7 @@ def non_black_bbox(im: Image.Image, thresh: int = 8) -> tuple[int, int, int, int
 def main() -> None:
     OUT_IMG.parent.mkdir(parents=True, exist_ok=True)
 
-    # Extract all frames across all 16 clips
+    # Extract all frames across all 40 clips
     # Each entry: (clip_key, frame_idx, crop_rgba, ox, oy)
     all_frames: list[tuple[str, int, Image.Image, int, int]] = []
     clip_meta: dict[str, dict] = {}
