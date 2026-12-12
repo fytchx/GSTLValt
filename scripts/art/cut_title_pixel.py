@@ -42,13 +42,15 @@ def downscale_width(im: Image.Image, target_w: int) -> Image.Image:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
 
-    bg = Image.open(SRC / 'bg_dungeon_raw.jpg').convert('RGB')
+    bg = Image.open(SRC / 'bg_spire_raw.jpg').convert('RGB')
     bg_px = downscale_width(bg, 378)
-    bg_px.save(OUT / 'bg_dungeon.webp', 'WEBP', lossless=True)
+    bg_px.save(OUT / 'bg_spire.webp', 'WEBP', lossless=True)
+    old_bg = OUT / 'bg_dungeon.webp'
+    if old_bg.exists():
+        old_bg.unlink()
 
     sheet = Image.open(SRC / 'logo_play_sheet.jpg').convert('RGBA')
     sw, sh = sheet.size
-    # Find split row (row with most magenta around middle 40%-65%)
     px = sheet.load()
     best_y, best_cnt = sh // 2, -1
     for y in range(int(sh * 0.42), int(sh * 0.65)):

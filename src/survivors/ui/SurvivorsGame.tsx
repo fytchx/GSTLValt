@@ -14,6 +14,9 @@ import { CampfireHub, type HubTab, type RunPick, type RunSetup } from './Campfir
 import { DEV_MENU, HubDevMenu } from './DevMenu';
 import { SettingsModal } from './SettingsModal';
 import { SurvivorsHUD } from './SurvivorsHUD';
+import { getAtlas, getFxAtlas } from '../canvas/atlas';
+import { getFloorArt } from '../canvas/floorAssets';
+import { RunLoadingScreen } from './RunLoadingScreen';
 import { TitleScreen } from './TitleScreen';
 import './survivors.css';
 import './kit.css';
@@ -77,6 +80,13 @@ export const SurvivorsGame: React.FC = () => {
   const [runKey, setRunKey] = useState(0);
   const [titleSettings, setTitleSettings] = useState(false);
   const [showDev, setShowDev] = useState(false);
+  const [loadingRun, setLoadingRun] = useState<ClassId | null>(null);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const loadTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (loadTimerRef.current !== null) window.clearInterval(loadTimerRef.current);
+  }, []);
 
   /** Mutate a copy of the save, persist it, re-render. */
   const update = useCallback((fn: (s: SaveData) => void) => {
@@ -89,9 +99,59 @@ export const SurvivorsGame: React.FC = () => {
   }, []);
 
   const start = useCallback((pick: RunPick) => {
-    setSetup(buildRunSetup(saveRef.current, pick));
+    if (loadTimerRef.current !== null) {
+      window.clearInterval(loadTimerRef.current);
+      loadTimerRef.current = null;
+    }
+    const nextSetup = buildRunSetup(saveRef.current, pick);
+    setSetup(nextSetup);
     setRunKey((k) => k + 1);
-    setScreen('run');
+    setLoadingRun(nextSetup.classId);
+    setLoadProgress(0.15);
+
+    const atlas = getAtlas();
+    const fx = getFxAtlas();
+    const floor = getFloorArt();
+    const startedAt = performance.now();
+
+    const finishLoad = () => {
+      if (loadTimerRef.current !== null) {
+        window.clearInterval(loadTimerRef.current);
+        loadTimerRef.current = null;
+      }
+      setLoadProgress(1);
+      setLoadingRun(null);
+      setScreen('run');
+    };
+
+    const tick = () => {
+      const elapsed = performance.now() - startedAt;
+      const readyCount =
+        (atlas.ready ? 1 : 0) +
+        (fx.ready ? 1 : 0) +
+        (floor.ready || floor.failed ? 1 : 0);
+      const allReady = readyCount === 3;
+      const pct = allReady ? 1 : Math.min(0.92, 0.15 + readyCount * 0.24 + (elapsed / 3500) * 0.15);
+      setLoadProgress(pct);
+      if ((allReady && elapsed >= 380) || elapsed >= 3500) {
+        finishLoad();
+      }
+    };
+
+    tick();
+    loadTimerRef.current = window.setInterval(tick, 45);
+  }, []);
+
+  const reloadToTitle = useCallback(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update())
+        .catch(() => {})
+        .finally(() => window.location.reload());
+    } else {
+      window.location.reload();
+    }
   }, []);
 
   const finish = useCallback(
@@ -252,6 +312,10 @@ export const SurvivorsGame: React.FC = () => {
       refundTalents(s, classId);
     });
 
+  if (loadingRun) {
+    return <RunLoadingScreen classId={loadingRun} progress={loadProgress} />;
+  }
+
   if (screen === 'run' && setup) {
     return (
       <SurvivorsHUD
@@ -283,7 +347,7 @@ export const SurvivorsGame: React.FC = () => {
         <CampfireHub
           save={save}
           initialTab={hubTab}
-          onBackTitle={() => setScreen('title')}
+          onBackTitle={reloadToTitle}
           onStart={start}
           armory={armory}
           onRankTalent={rankUp}

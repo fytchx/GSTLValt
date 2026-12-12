@@ -61,7 +61,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ save, onEnter, onSetti
       <div className="px-title-bg-wrap" aria-hidden="true">
         <div
           className="px-title-bg"
-          style={{ backgroundImage: "url('/assets/title-pixel/bg_dungeon.webp')" }}
+          style={{ backgroundImage: "url('/assets/title-pixel/bg_spire.webp')" }}
         />
         <div className="px-title-glow" />
         <div className="px-title-vignette" />
