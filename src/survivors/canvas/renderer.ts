@@ -4,6 +4,7 @@
 // few numbers.
 
 import { ENEMIES, LANDMARKS, RUN, type ClassId, type EnemyKind } from '../data/index';
+import { COMPANIONS } from '../data/companions';
 import { iconFor } from '../ui/icons';
 import { POWER_UPS } from '../data/crates';
 import { Lighting } from './lighting';
@@ -160,7 +161,8 @@ function splatBaseLayer(
 // small clusters instead of an even sprinkle.
 
 /** World size multipliers for atlas art (source px -> world units). */
-const FLOOR_SCALE = { island: [0.3, 0.42], decal: [0.26, 0.42], prop: [0.36, 0.5] } as const;
+const WORLD_TO_PX = 0.625; // 270 virtual px = 432 world units (01_ART_BIBLE §2.1)
+const FLOOR_SCALE = { island: [0.5, 0.5], decal: [0.5, 0.5], prop: [0.5, 0.5] } as const;
 const FLOOR_GLOOM = 0.36;
 
 type Region = 'earth' | 'stone' | 'ash';
@@ -912,6 +914,10 @@ export class SurvivorsRenderer {
   camY = 0;
   /** World units visible across the narrow screen axis. */
   zoom = 1;
+  private pix: HTMLCanvasElement | null = null;
+  private pixCtx: CanvasRenderingContext2D | null = null;
+  private glowBuf: HTMLCanvasElement | null = null;
+  private glowCtx: CanvasRenderingContext2D | null = null;
 
   constructor() {
     this.floor = buildFloor();
@@ -928,35 +934,66 @@ export class SurvivorsRenderer {
     this.digits = digitSprite();
   }
 
-  draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
-    // World scale: show ~430 world px across the short side, so portrait
-    // phones see a little more vertically.
-    const short = Math.min(cssW, cssH);
-    this.zoom = short / 430;
-    const viewW = cssW / this.zoom;
-    const viewH = cssH / this.zoom;
-    // camera follows the player, clamped to the room
+  draw(outCtx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
+    const devW = Math.max(1, Math.round(cssW * dpr));
+    const devH = Math.max(1, Math.round(cssH * dpr));
+    // Fixed 270 px-wide virtual buffer with whole-number upscale (01_ART_BIBLE §2.1)
+    const intK = Math.max(1, Math.floor(devW / 270));
+    const virtualW = Math.max(270, Math.min(320, Math.floor(devW / intK)));
+    const virtualH = Math.max(1, Math.floor(devH / intK));
+    if (!this.pix) {
+      this.pix = document.createElement('canvas');
+      this.pixCtx = this.pix.getContext('2d', { alpha: false })!;
+    }
+    if (!this.glowBuf) {
+      this.glowBuf = document.createElement('canvas');
+      this.glowCtx = this.glowBuf.getContext('2d')!;
+    }
+    if (this.pix.width !== virtualW || this.pix.height !== virtualH) {
+      this.pix.width = virtualW;
+      this.pix.height = virtualH;
+    }
+    const glowDiv = this.quality === 'low' ? 4 : 2;
+    const gw = Math.max(1, Math.floor(virtualW / glowDiv));
+    const gh = Math.max(1, Math.floor(virtualH / glowDiv));
+    if (this.glowBuf.width !== gw || this.glowBuf.height !== gh) {
+      this.glowBuf.width = gw;
+      this.glowBuf.height = gh;
+    }
+    const ctx = this.pixCtx!;
+    const gctx = this.glowCtx!;
+    gctx.setTransform(1, 0, 0, 1, 0, 0);
+    gctx.clearRect(0, 0, gw, gh);
+
+    this.zoom = (intK * WORLD_TO_PX) / dpr;
+    const viewW = virtualW / WORLD_TO_PX;
+    const viewH = virtualH / WORLD_TO_PX;
+    // camera follows the player
     const tx = sim.px - viewW / 2;
     const ty = sim.py - viewH / 2;
     // frame-rate independent follow (same feel at 60, 90 or 120 Hz)
     const k = 1 - Math.exp(-Math.min(0.1, frameDt) * 18);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
-    let cx = this.camX;
-    let cy = this.camY;
-    // small shake while the player's hurt flash is on
+    let camPx = Math.round(this.camX * WORLD_TO_PX);
+    let camPy = Math.round(this.camY * WORLD_TO_PX);
+    // Integer virtual-px screen shake, capped at 3 vpx (01_ART_BIBLE §2.3)
     if (this.shake && sim.hurtFlash > 0) {
-      const a = sim.hurtFlash * 14;
-      cx += Math.sin(sim.time * 97) * a;
-      cy += Math.cos(sim.time * 83) * a;
+      const mag = Math.min(3, Math.ceil(sim.hurtFlash * 10));
+      camPx += (Math.sin(sim.time * 97) >= 0 ? 1 : -1) * mag;
+      camPy += (Math.cos(sim.time * 83) >= 0 ? 1 : -1) * mag;
     }
-    const s = this.zoom * dpr;
+    const cx = camPx / WORLD_TO_PX;
+    const cy = camPy / WORLD_TO_PX;
+    const s = WORLD_TO_PX;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b0c10';
-    ctx.fillRect(0, 0, cssW * dpr, cssH * dpr);
-    ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+    ctx.fillRect(0, 0, virtualW, virtualH);
+    ctx.setTransform(s, 0, 0, s, -camPx, -camPy);
     ctx.imageSmoothingEnabled = false;
+    gctx.imageSmoothingEnabled = true;
+    gctx.setTransform(s / glowDiv, 0, 0, s / glowDiv, -camPx / glowDiv, -camPy / glowDiv);
     const art = this.atlas.ready;
     if (art && !this.floorIsArt) {
       this.chunks.clear();
@@ -1028,19 +1065,8 @@ export class SurvivorsRenderer {
       const spanH = viewH + 520;
       const fogCount = this.quality === 'high' ? 5 : 3;
       const leyCount = this.quality === 'high' ? 3 : 2;
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-
-      if (this.quality === 'high' && this.floorArt.shadowBlob) {
-        const sh = this.floorArt.shadowBlob;
-        const sx = cx - 260 + (((190 + sim.time * 4.5 - cx) % spanW + spanW) % spanW);
-        const sy = cy - 260 + (((240 + sim.time * 2.5 - cy) % spanH + spanH) % spanH);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = 0.14;
-        ctx.drawImage(sh, sx - 210, sy - 210, 420, 420);
-      }
-
-      ctx.globalCompositeOperation = 'lighter';
+      gctx.save();
+      gctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < fogCount; i++) {
         const blob = this.floorArt.fogBlobs[i % this.floorArt.fogBlobs.length];
         if (!blob) continue;
@@ -1051,8 +1077,8 @@ export class SurvivorsRenderer {
         const fx = cx - 260 + (((ox + sim.time * vx - cx) % spanW + spanW) % spanW);
         const fy = cy - 260 + (((oy + sim.time * vy - cy) % spanH + spanH) % spanH);
         const sz = 280 + (i % 3) * 70;
-        ctx.globalAlpha = this.quality === 'high' ? 0.11 : 0.08;
-        ctx.drawImage(blob, fx - sz / 2, fy - sz / 2, sz, sz);
+        gctx.globalAlpha = this.quality === 'high' ? 0.11 : 0.08;
+        gctx.drawImage(blob, fx - sz / 2, fy - sz / 2, sz, sz);
       }
 
       if (this.floorArt.leyGlow) {
@@ -1065,11 +1091,11 @@ export class SurvivorsRenderer {
           const lx = cx - 260 + (((ox + sim.time * vx - cx) % spanW + spanW) % spanW);
           const ly = cy - 260 + (((oy + sim.time * vy - cy) % spanH + spanH) % spanH);
           const sz = 260 + i * 50;
-          ctx.globalAlpha = 0.10 + 0.03 * Math.sin(sim.time * 1.4 + i * 2.1);
-          ctx.drawImage(lg, lx - sz / 2, ly - sz / 2, sz, sz);
+          gctx.globalAlpha = 0.10 + 0.03 * Math.sin(sim.time * 1.4 + i * 2.1);
+          gctx.drawImage(lg, lx - sz / 2, ly - sz / 2, sz, sz);
         }
       }
-      ctx.restore();
+      gctx.restore();
     }
 
     // telegraphs (under everything) — PVFX Foundry lit telegraphs with crisp fallback
@@ -1157,7 +1183,6 @@ export class SurvivorsRenderer {
         loop: true,
         add: z.kind !== 'fissure',
         alpha: Math.min(1, 0.45 + 0.45 * lifeRatio),
-        squashY: 0.78,
       })) {
         continue;
       }
@@ -1239,9 +1264,7 @@ export class SurvivorsRenderer {
         }
         const h = 58;
         const w = (lmr.w / lmr.h) * h;
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(this.disc.image, lmr.x, lmr.y, lmr.w, lmr.h, lm.x - w / 2, lm.y + 14 - h, w, h);
-        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(this.disc.image, lmr.x, lmr.y, lmr.w, lmr.h, Math.round(lm.x - w / 2), Math.round(lm.y + 14 - h), Math.round(w), Math.round(h));
       } else if (alt) {
         this.atlas.draw(ctx, alt[((sim.time * 6) | 0) % alt.length], lm.x, lm.y + 12, ART_HEIGHT.altar, false, false, 'altar');
       } else {
@@ -1265,7 +1288,7 @@ export class SurvivorsRenderer {
       const fr = art ? this.atlas.frames('pickups', 'chest') : null;
       for (const c of sim.chests) {
         if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
-        const bob = Math.sin(sim.time * 4) * 2;
+        const bob = 0;
         ctx.globalAlpha = 0.35 + 0.15 * Math.sin(sim.time * 6);
         ctx.fillStyle = c.mimic ? '#d48cff' : '#e0a040';
         ctx.beginPath();
@@ -1294,9 +1317,7 @@ export class SurvivorsRenderer {
         if (dcr && this.disc.image) {
           const h = 28;
           const w = (dcr.w / dcr.h) * h;
-          ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(this.disc.image, dcr.x, dcr.y, dcr.w, dcr.h, c.x - w / 2, c.y + 11 - h, w, h);
-          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(this.disc.image, dcr.x, dcr.y, dcr.w, dcr.h, Math.round(c.x - w / 2), Math.round(c.y + 11 - h), Math.round(w), Math.round(h));
         } else if (cr && this.atlas.image) {
           // the prop is stored at floor scale (2x); a crate reads best at half that
           const cw = cr[2] / 2;
@@ -1311,7 +1332,7 @@ export class SurvivorsRenderer {
         if (pu.x < left || pu.x > right || pu.y < top || pu.y > bottom) continue;
         if (pu.life < 3 && ((sim.time * 8) | 0) % 2 === 0) continue;
         const def = POWER_UPS[pu.id];
-        const bob = Math.sin(sim.time * 3 + pu.x) * 2;
+        const bob = 0;
         ctx.drawImage(this.shadow, pu.x - 8, pu.y + 6, 16, 5);
         const img = this.puIcon(def.icon);
         if (img) {
@@ -1319,9 +1340,7 @@ export class SurvivorsRenderer {
           const px = img.naturalHeight <= 32;
           const ih = px ? img.naturalHeight * 1.25 : 18;
           const iw = px ? img.naturalWidth * 1.25 : 18;
-          ctx.imageSmoothingEnabled = !px;
-          ctx.drawImage(img, pu.x - iw / 2, pu.y + 6 - ih + bob, iw, ih);
-          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, Math.round(pu.x - iw / 2), Math.round(pu.y + 6 - ih), Math.round(iw), Math.round(ih));
         } else {
           ctx.fillStyle = def.color;
           ctx.fillRect(pu.x - 5, pu.y - 8 + bob, 10, 10);
@@ -1334,7 +1353,7 @@ export class SurvivorsRenderer {
       const tr = sim.trader;
       if (tr.x >= left && tr.x <= right && tr.y >= top && tr.y <= bottom) {
         const pulse = 1 + 0.08 * Math.sin(sim.time * 4);
-        const bob = Math.sin(sim.time * 3) * 1.5;
+        const bob = 0;
         ctx.globalAlpha = 0.25;
         ctx.fillStyle = '#9c7bff';
         ctx.beginPath();
@@ -1403,21 +1422,19 @@ export class SurvivorsRenderer {
     // corpses: death frames on the floor, fading out
     this.drawCorpses(ctx, sim, frameDt, art, left, right, top, bottom);
 
-    // enemies: cheap y-sort by insertion into buckets would be nicer, but a
-    // plain sort on <=260 items is ~10µs, fine.
+    // player aura goes on the dedicated soft glow layer
+    const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
+    const pid = sim.cls.id;
+    const auraCol = sim.cls.auraColor;
+    const auraPulse = 1 + 0.08 * Math.sin(sim.time * 5);
+    gctx.save();
+    gctx.globalCompositeOperation = 'lighter';
+    gctx.globalAlpha = 0.38;
+    gctx.drawImage(this.light.glow(auraCol), sim.px - 26 * auraPulse, sim.py + 13 - 10 * auraPulse, 52 * auraPulse, 20 * auraPulse);
+    gctx.restore();
+
+    // status rings, batched underneath actors
     const list = sim.enemies;
-    list.sort(byY);
-    for (const e of list) {
-      if (e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
-      if (art && this.drawEnemyArt(ctx, sim, e)) {
-        // drawn from the atlas
-      } else {
-        const spr = e.flash > 0 ? this.enemyFlash[e.kind] : this.enemySprites[e.kind];
-        ctx.drawImage(spr, e.x - spr.width / 2, e.y - spr.height / 2);
-      }
-    }
-    // status rings, batched: one path + one stroke per status instead of one
-    // per enemy (a Frost Nova used to mean 100+ separate strokes a frame)
     for (let k = 0; k < 5; k++) {
       ctx.beginPath();
       let any = false;
@@ -1439,73 +1456,87 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // pets (Companion Hound, Stampede beasts)
-    for (const pt of sim.pets) {
-      if (!pt.alive) continue;
-      if (pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) continue;
-      const petKey = pt.spriteKey ?? 'wolf';
-      const petAnim = pt.attackAnim && pt.attackAnim > 0 ? 'attack' : 'walk';
-      const petFrames = art ? (this.atlas.frames(petKey, petAnim) ?? this.atlas.frames(petKey, 'idle')) : null;
-      if (petFrames && petFrames.length) {
-        const fps = petAnim === 'attack' ? 12 : 8;
-        const fr = petFrames[((sim.time * fps) | 0) % petFrames.length];
-        const ph = (petKey === 'bear' ? 58 : 44) * pt.scale;
-        ctx.save();
-        if (pt.tempLife > 0) ctx.globalAlpha = 0.72;
-        this.atlas.draw(ctx, fr, pt.x, pt.y + pt.radius * 0.6, ph, pt.facing < 0, false, petKey);
-        ctx.restore();
-      } else {
-        ctx.save();
-        ctx.translate(pt.x, pt.y);
-        ctx.scale(pt.facing, 1);
-        ctx.fillStyle = pt.tempLife > 0 ? 'rgba(126, 230, 149, 0.65)' : '#7ee695';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, pt.radius, pt.radius * 0.72, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#18241d';
-        ctx.beginPath();
-        ctx.arc(pt.radius * 0.45, -2, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      if (pt.hp < pt.maxHp) {
-        const bw = 24;
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(pt.x - bw / 2, pt.y - pt.radius - 8, bw, 3);
-        ctx.fillStyle = '#5cd675';
-        ctx.fillRect(pt.x - bw / 2, pt.y - pt.radius - 8, bw * Math.max(0, pt.hp / pt.maxHp), 3);
-      }
+    // Unified y-sorted draw list for enemies, pets, and hero (keyed on foot-y)
+    let pArt = false;
+    type DrawItem = { fy: number; kind: 0 | 1 | 2; idx: number };
+    const drawList: DrawItem[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
+      drawList.push({ fy: e.y + e.radius * 0.9, kind: 0, idx: i });
     }
+    for (let i = 0; i < sim.pets.length; i++) {
+      const pt = sim.pets[i];
+      if (!pt.alive || pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) continue;
+      drawList.push({ fy: pt.y + pt.radius * 0.6, kind: 1, idx: i });
+    }
+    drawList.push({ fy: sim.py + 14, kind: 2, idx: 0 });
+    drawList.sort((a, b) => a.fy - b.fy);
 
-    // player aura + dash afterimages (artistic flare so hero always pops in swarms)
-    const blink = sim.hurtFlash > 0 && ((sim.hurtFlash * 30) | 0) % 2 === 0;
-    const pid = sim.cls.id;
-    const auraCol = sim.cls.auraColor;
-    const auraPulse = 1 + 0.08 * Math.sin(sim.time * 5);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.3;
-    ctx.drawImage(this.light.glow(auraCol), sim.px - 26 * auraPulse, sim.py + 13 - 10 * auraPulse, 52 * auraPulse, 20 * auraPulse);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-
-    if (art && sim.dashTime > 0) {
-      const a = this.atlas;
-      const dfr = a.frames(pid, 'charge')?.[0] ?? a.frames(pid, 'attack')?.[0] ?? a.frames(pid, 'walk')?.[0];
-      if (dfr) {
-        for (let g = 1; g <= 2; g++) {
-          ctx.globalAlpha = 0.34 - g * 0.11;
-          a.draw(ctx, dfr, sim.px - sim.dashDx * g * 18, sim.py + 14 - sim.dashDy * g * 18, ART_HEIGHT[pid] ?? 44, sim.faceX < 0, true, pid);
+    for (const item of drawList) {
+      if (item.kind === 0) {
+        const e = list[item.idx];
+        if (art && this.drawEnemyArt(ctx, sim, e)) {
+          // drawn from the atlas
+        } else {
+          const spr = e.flash > 0 ? this.enemyFlash[e.kind] : this.enemySprites[e.kind];
+          ctx.drawImage(spr, Math.round(e.x - spr.width / 2), Math.round(e.y - spr.height / 2));
+        }
+      } else if (item.kind === 1) {
+        const pt = sim.pets[item.idx];
+        const petKey = pt.spriteKey ?? 'wolf';
+        const petAnim = pt.attackAnim && pt.attackAnim > 0 ? 'attack' : 'walk';
+        const petFrames = art ? (this.atlas.frames(petKey, petAnim) ?? this.atlas.frames(petKey, 'idle')) : null;
+        if (petFrames && petFrames.length) {
+          const fps = petAnim === 'attack' ? 12 : 8;
+          const fr = petFrames[((sim.time * fps) | 0) % petFrames.length];
+          const ph = (COMPANIONS as Record<string, { height?: number }>)[petKey]?.height ?? 44;
+          ctx.save();
+          if (pt.tempLife > 0) ctx.globalAlpha = 0.72;
+          this.atlas.draw(ctx, fr, pt.x, pt.y + pt.radius * 0.6, ph, pt.facing < 0, false, petKey);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.translate(Math.round(pt.x), Math.round(pt.y));
+          ctx.scale(pt.facing, 1);
+          ctx.fillStyle = pt.tempLife > 0 ? 'rgba(126, 230, 149, 0.65)' : '#7ee695';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, pt.radius, pt.radius * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#18241d';
+          ctx.beginPath();
+          ctx.arc(pt.radius * 0.45, -2, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        if (pt.hp < pt.maxHp) {
+          const bw = 24;
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(Math.round(pt.x - bw / 2), Math.round(pt.y - pt.radius - 8), bw, 3);
+          ctx.fillStyle = '#5cd675';
+          ctx.fillRect(Math.round(pt.x - bw / 2), Math.round(pt.y - pt.radius - 8), Math.round(bw * Math.max(0, pt.hp / pt.maxHp)), 3);
+        }
+      } else {
+        if (art && sim.dashTime > 0) {
+          const a = this.atlas;
+          const dfr = a.frames(pid, 'charge')?.[0] ?? a.frames(pid, 'attack')?.[0] ?? a.frames(pid, 'walk')?.[0];
+          if (dfr) {
+            for (let g = 1; g <= 2; g++) {
+              ctx.globalAlpha = 0.34 - g * 0.11;
+              a.draw(ctx, dfr, Math.round(sim.px - sim.dashDx * g * 18), Math.round(sim.py + 14 - sim.dashDy * g * 18), ART_HEIGHT[pid] ?? 44, sim.faceX < 0, true, pid);
+            }
+            ctx.globalAlpha = 1;
+          }
+        }
+        if (sim.invuln > 0) ctx.globalAlpha = 0.55;
+        pArt = !!(art && this.drawPlayerArt(ctx, sim, blink));
+        if (!pArt) {
+          const pSpr = this.players[pid] ?? (this.players[pid] = playerSprite(pid));
+          if (!blink) ctx.drawImage(pSpr, Math.round(sim.px - pSpr.width / 2), Math.round(sim.py - pSpr.height / 2));
         }
         ctx.globalAlpha = 1;
       }
     }
-    if (sim.invuln > 0) ctx.globalAlpha = 0.55;
-    const pArt = art && this.drawPlayerArt(ctx, sim, blink);
-    if (!pArt) {
-      const pSpr = this.players[pid] ?? (this.players[pid] = playerSprite(pid));
-      if (!blink) ctx.drawImage(pSpr, sim.px - pSpr.width / 2, sim.py - pSpr.height / 2);
-    }
-    ctx.globalAlpha = 1;
     if (sim.shoutBuff > 0) {
       this.vfx.drawClipAt(ctx, 'holy/shield-bubble', sim.time, sim.px, sim.py, 44, { loop: true, add: true, alpha: 0.5 });
     }
@@ -1686,9 +1717,9 @@ export class SurvivorsRenderer {
         }
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      L.drawDarkness(ctx, (sim.px - cx) * this.zoom, (sim.py - cy) * this.zoom, cssW, cssH, dpr, this.reducedFx);
-      ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
-      L.drawLights(ctx, sim.time, sim.px, sim.py, cx, cy, viewW, viewH, sim.shots, SHOT_GLOW);
+      L.drawDarkness(ctx, (sim.px - cx) * WORLD_TO_PX, (sim.py - cy) * WORLD_TO_PX, virtualW, virtualH, 1, this.reducedFx);
+      ctx.setTransform(s, 0, 0, s, -camPx, -camPy);
+      L.drawLights(gctx, sim.time, sim.px, sim.py, cx, cy, viewW, viewH, sim.shots, SHOT_GLOW);
     }
 
     // elite nameplates + health bars (at most a few on screen)
@@ -1821,6 +1852,25 @@ export class SurvivorsRenderer {
 
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Present: integer-upscale crisp pixel buffer + additive soft glow layer (01_ART_BIBLE §2.2)
+    const drawW = virtualW * intK;
+    const drawH = virtualH * intK;
+    const offX = Math.floor((devW - drawW) / 2);
+    const offY = Math.floor((devH - drawH) / 2);
+    outCtx.setTransform(1, 0, 0, 1, 0, 0);
+    outCtx.globalCompositeOperation = 'source-over';
+    outCtx.globalAlpha = 1;
+    outCtx.fillStyle = '#000000';
+    outCtx.fillRect(0, 0, devW, devH);
+    outCtx.imageSmoothingEnabled = false;
+    outCtx.drawImage(this.pix, 0, 0, virtualW, virtualH, offX, offY, drawW, drawH);
+    if (this.quality !== 'low') {
+      outCtx.globalCompositeOperation = 'lighter';
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.drawImage(this.glowBuf, 0, 0, gw, gh, offX, offY, drawW, drawH);
+      outCtx.globalCompositeOperation = 'source-over';
+    }
+
   }
 
 
@@ -1840,7 +1890,6 @@ export class SurvivorsRenderer {
       ctx.drawImage(img, f.x, f.y, f.w, f.h, -w / 2, -h / 2, w, h);
       ctx.restore();
     };
-    ctx.imageSmoothingEnabled = true;
     const pad = 200;
     const tr = sim.trail;
     if (tr) {
@@ -1973,7 +2022,7 @@ export class SurvivorsRenderer {
     }
     if (f.kind === 'nova' || f.kind === 'synergy' || f.kind === 'shout') {
       const clip = f.kind === 'synergy' ? 'holy/holy-nova' : 'impacts/shockwave-ring';
-      if (this.vfx.drawClipAt(ctx, clip, t, f.x, f.y, f.radius * 2.1, { loop: false, add: true, alpha: Math.min(1, p * 1.25), squashY: 0.78 })) {
+      if (this.vfx.drawClipAt(ctx, clip, t, f.x, f.y, f.radius * 2.1, { loop: false, add: true, alpha: Math.min(1, p * 1.25) })) {
         return true;
       }
       const ease = 1 - (1 - t) * (1 - t);
@@ -2179,15 +2228,9 @@ export class SurvivorsRenderer {
       rot = t < 0.35 ? 0.3 + (back - 0.3) * e : back + (through - back) * (1 - Math.pow(1 - (t - 0.35) / 0.65, 3));
       hy -= t < 0.35 ? 6 * e : 6 * (1 - (t - 0.35) / 0.65);
     }
-    const ws = (ART_HEIGHT[sheet] ?? 44) / (ATLAS_REF[sheet] ?? 56);
-    const wx = sim.px + (flip ? -hx : hx) * ws;
-    const wy = foot - hy * ws;
-    // a raised weapon sits behind the body, a lowered one in front
-    const behind = weapon && rot < -0.6;
-    if (weapon && behind) a.drawHeld(ctx, weapon[0], wx, wy, ws, 0.5, hold!.grip, rot, flip);
-    if (!dead) a.drawOutline(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, sim.cls.color, 0.8, 0.85, sheet);
+    void weapon; void hold; void hx; void hy; void rot;
+    if (!dead) a.drawOutline(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, sim.cls.color, 1 / WORLD_TO_PX, 0.75, sheet);
     a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, false, sheet);
-    if (weapon && !behind) a.drawHeld(ctx, weapon[0], wx, wy, ws, 0.5, hold!.grip, rot, flip);
     if (blink) {
       ctx.globalAlpha = 0.4;
       a.draw(ctx, fr, sim.px, foot, ART_HEIGHT[sheet] ?? 44, flip, true, sheet);
@@ -2245,12 +2288,15 @@ export class SurvivorsRenderer {
 
   /** Snap the camera to the player (run start). */
   snap(sim: SurvivorsSim, cssW: number, cssH: number): void {
-    const short = Math.min(cssW, cssH);
-    this.zoom = short / 430;
-    const viewW = cssW / this.zoom;
-    const viewH = cssH / this.zoom;
-    this.camX = sim.px - viewW / 2;
-    this.camY = sim.py - viewH / 2;
+    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const devW = Math.max(1, Math.round(cssW * dpr));
+    const intK = Math.max(1, Math.floor(devW / 270));
+    const virtualW = Math.max(270, Math.min(320, Math.floor(devW / intK)));
+    const devH = Math.max(1, Math.round(cssH * dpr));
+    const virtualH = Math.max(1, Math.floor(devH / intK));
+    this.zoom = (intK * WORLD_TO_PX) / dpr;
+    this.camX = sim.px - virtualW / WORLD_TO_PX / 2;
+    this.camY = sim.py - virtualH / WORLD_TO_PX / 2;
   }
 }
 
@@ -2263,11 +2309,11 @@ export class SurvivorsRenderer {
 // Retired for the three heroes: the master pack bakes their weapons into every frame.
 // A future empty-handed sheet can opt back in here.
 const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> = {};
-const ATLAS_REF: Record<string, number> = { warrior: 64, mage: 56, paladin: 60 };
+// ATLAS_REF retired: atlas.ts reads ATLAS.ref / ATLAS.cells directly (01_ART_BIBLE §0 D3).
 
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = {
-  warrior: 44, mage: 44, paladin: 47, thrall: 36, stalker: 30, hexer: 36, warden: 84,
+  warrior: 44, mage: 44, paladin: 47, hunter: 44, thrall: 36, stalker: 30, hexer: 36, warden: 84,
   // elites with their own bodies (about their old scaled-base size), the Mimic and the Dark Trader
   krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44, altar: 44,
 };

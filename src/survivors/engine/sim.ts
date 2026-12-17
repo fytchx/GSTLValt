@@ -4329,13 +4329,24 @@ export class SurvivorsSim {
           this.pushFx('arc', pt.x, pt.y, Math.atan2(dy, dx), 0.7, 34 * pt.scale, '#7ee695', 0.14);
         }
       } else {
-        // Orbit/follow near player
-        const dx = this.px - 28 - pt.x;
-        const dy = this.py - pt.y;
+        // Follow behind hero relative to facing, offset slightly down so sprites don't stack
+        const fx = Math.abs(this.faceX) > 0.2 ? Math.sign(this.faceX) : 1;
+        const tx = this.px - fx * 30;
+        const ty = this.py + 8;
+        const dx = tx - pt.x;
+        const dy = ty - pt.y;
         const d = Math.hypot(dx, dy);
-        if (d > 24) {
+        if (d > 6) {
           pt.x += (dx / d) * petSpeed * dt;
           pt.y += (dy / d) * petSpeed * dt;
+        }
+        // Keep pet at least 22u from hero center
+        const hx = pt.x - this.px;
+        const hy = pt.y - this.py;
+        const hd = Math.hypot(hx, hy);
+        if (hd > 0.01 && hd < 22) {
+          pt.x = this.px + (hx / hd) * 22;
+          pt.y = this.py + (hy / hd) * 22;
         }
       }
 

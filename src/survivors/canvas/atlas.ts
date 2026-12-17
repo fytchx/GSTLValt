@@ -91,58 +91,55 @@ export class Atlas {
    * With `sheet`, `h` is the height of that character's STANDING frame and
    * every frame uses the same px scale, so a crouch is shorter than a walk.
    */
+  private sheetRef(sheet?: string): number {
+    if (sheet && ATLAS.ref?.[sheet]) return ATLAS.ref[sheet];
+    const cell = sheet ? ATLAS.cells?.[sheet] : undefined;
+    if (cell) return Math.max(1, cell[1] - 2 * OUTLINE);
+    const pCell = ATLAS.cells?.pickups;
+    return pCell ? Math.max(1, pCell[1] - 2 * OUTLINE) : 24;
+  }
+
   draw(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, white: boolean, sheet?: string): void {
     const src = this.srcs[(flip ? 1 : 0) + (white ? 2 : 0)];
     if (!r || !src) return;
     const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
-    // Frames carry OUTLINE px of baked outline on each side: scale so the
-    // body itself is still `h` tall and the feet (not the outline) sit on footY.
-    const ref = sheet ? ATLAS.ref?.[sheet] : undefined;
-    const px = ref ? h / ref : h / (r[3] - 2 * OUTLINE);
+    // Fixed-cell sheet scale: never normalize per frame so crouch/swing poses keep true proportions.
+    const ref = this.sheetRef(sheet);
+    const px = h / ref;
     const dh = r[3] * px;
     const w = r[2] * px;
-    ctx.drawImage(src, sx, r[1], r[2], r[3], x - w / 2, footY - dh + OUTLINE * px, w, dh);
+    const piv = sheet ? ATLAS.pivots?.[sheet] : ATLAS.pivots?.pickups;
+    const pivX = piv ? (flip ? r[2] - piv[0] : piv[0]) : r[2] / 2;
+    const pivY = piv ? piv[1] : r[3] - OUTLINE;
+    ctx.drawImage(src, sx, r[1], r[2], r[3], Math.round(x - pivX * px), Math.round(footY - pivY * px), Math.round(w), Math.round(dh));
   }
 
   /**
-   * Draw a super-thin colored silhouette outline behind a character frame
+   * Draw a crisp colored silhouette rim behind a character frame
    * (4 cardinal offsets at `thickness` world px).
    */
-  drawOutline(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, color: string, thickness = 0.8, alpha = 0.85, sheet?: string): void {
+  drawOutline(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, color: string, thickness = 1.6, alpha = 0.75, sheet?: string): void {
     const src = this.tint(color, flip);
     if (!r || !src) return;
     const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
-    const ref = sheet ? ATLAS.ref?.[sheet] : undefined;
-    const px = ref ? h / ref : h / (r[3] - 2 * OUTLINE);
+    const ref = this.sheetRef(sheet);
+    const px = h / ref;
     const dh = r[3] * px;
     const w = r[2] * px;
-    const dx = x - w / 2;
-    const dy = footY - dh + OUTLINE * px;
+    const piv = sheet ? ATLAS.pivots?.[sheet] : ATLAS.pivots?.pickups;
+    const pivX = piv ? (flip ? r[2] - piv[0] : piv[0]) : r[2] / 2;
+    const pivY = piv ? piv[1] : r[3] - OUTLINE;
+    const dx = Math.round(x - pivX * px);
+    const dy = Math.round(footY - pivY * px);
+    const rw = Math.round(w);
+    const rh = Math.round(dh);
     const prev = ctx.globalAlpha;
     ctx.globalAlpha = prev * alpha;
-    ctx.drawImage(src, sx, r[1], r[2], r[3], dx - thickness, dy, w, dh);
-    ctx.drawImage(src, sx, r[1], r[2], r[3], dx + thickness, dy, w, dh);
-    ctx.drawImage(src, sx, r[1], r[2], r[3], dx, dy - thickness, w, dh);
-    ctx.drawImage(src, sx, r[1], r[2], r[3], dx, dy + thickness, w, dh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx - thickness, dy, rw, rh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx + thickness, dy, rw, rh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx, dy - thickness, rw, rh);
+    ctx.drawImage(src, sx, r[1], r[2], r[3], dx, dy + thickness, rw, rh);
     ctx.globalAlpha = prev;
-  }
-
-  /**
-   * Draw a held item (weapon overlay) rotated about its grip. `px` = world px
-   * per art px, (gx, gy) = grip as a fraction of the frame, `rot` radians
-   * (0 = head straight up). flip mirrors the whole thing around the hand.
-   */
-  drawHeld(ctx: CanvasRenderingContext2D, r: Rect, x: number, y: number, px: number, gx: number, gy: number, rot: number, flip: boolean, white = false): void {
-    const src = this.srcs[white ? 2 : 0];
-    if (!r || !src) return;
-    const w = r[2] * px;
-    const h = r[3] * px;
-    ctx.save();
-    ctx.translate(x, y);
-    if (flip) ctx.scale(-1, 1);
-    ctx.rotate(rot);
-    ctx.drawImage(src, r[0], r[1], r[2], r[3], -w * gx, -h * gy, w, h);
-    ctx.restore();
   }
 }
 

@@ -14,7 +14,7 @@ import { ReliquaryModal } from './ReliquaryModal';
 import { RunEndModal } from './RunEndModal';
 import type { RunSetup } from './CampfireHub';
 import type { RunRewards } from '../engine/lootAndCraft';
-import { buzz, getSettings, onSettings, QUALITY_DPR, stickVector } from '../settings';
+import { buzz, getSettings, onSettings, stickVector } from '../settings';
 import { SettingsModal } from './SettingsModal';
 import { DEV_MENU, RunDevMenu } from './DevMenu';
 import { useSettings } from './useSettings';
@@ -121,7 +121,7 @@ export const SurvivorsHUD: React.FC<{
       renderer.shake = st.screenShake;
     };
     const resize = () => {
-      dpr = Math.min(QUALITY_DPR[getSettings().quality], window.devicePixelRatio || 1);
+      dpr = window.devicePixelRatio || 1;
       cssW = canvas.clientWidth;
       cssH = canvas.clientHeight;
       canvas.width = Math.round(cssW * dpr);
