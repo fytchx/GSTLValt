@@ -113,3 +113,4 @@ Zane (phone test on the Pages build): Armory, Altar and Merchant get vertical sc
 - Zane 15:46: spec 1 is auto-selected at Lv 1. The old in-run ability "synergies" are renamed to Fusions.
 - Spec Synergies draft landed (docs/SPEC_SYNERGIES.md, Gemini). Hark review: adopt the Vindication 0.25s Judgment ICD (A15 perf) and the Sentinel tweak. Trim Retaliation Tempest (two-way trigger loop risk) and the Iron Ward size when tuning.
 - 2026-12-17 (Zane): order is polish Hunter, then Rogue, then polish all classes, then gameplay + content. Gemini does art only; Hark does code and everything else. New classes are built to CLASS_ANIM_SPEC from day one.
+- 2026-12-17 (Zane): Gemini also cuts its art and wires it into the game. Hark keeps gameplay, systems, balance, saves and tests.

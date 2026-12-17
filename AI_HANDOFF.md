@@ -28,12 +28,12 @@ Start every session like this:
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
 ### Roles (owner, 2026-12-17)
-- **Gemini = art only**: sprites, animation strips, icons, UI frames, VFX. Each art drop ships with its Pillow-only cut/pack script and manifest, then STOPS. No gameplay, UI or engine code.
-- **Hark = everything else**: wiring art into the game, gameplay, UI code, balance, saves, tests.
+- **Gemini = art, end to end**: sprites, animation strips, icons, UI frames and VFX. It cuts and packs them (Pillow-only scripts + manifests) and wires them into the game (atlas/pack, ATLAS_REF/ART_HEIGHT, pose maps, icon ids, CSS skins). It changes no gameplay, balance, save or system logic. After each drop it sends a contact sheet + bundle and STOPS.
+- **Hark = everything else**: gameplay, systems, UI behaviour/layout logic, balance, saves, tests, and review of Gemini's wiring.
 - The owner pulls bundles from both. Gemini: always `git fetch && git reset --hard origin/main` before starting.
 
 ### What's Left (owner order, 2026-12-17)
-1. **Polish Hunter.** Gemini: Hunter animation set to `docs/CLASS_ANIM_SPEC.md` (ranged bow attack), plus Wolf/Bear walk/attack/hit/death on the same 96px cell rules, and missing level-up card icons. Hark: companion offset/y-sort (the wolf currently draws on top of the hero), class outline thickness, empty level-up icon fallback, arrow readability.
+1. **Polish Hunter.** Gemini: Hunter animation set to `docs/CLASS_ANIM_SPEC.md` (ranged bow attack), plus Wolf/Bear walk/attack/hit/death on the same 96px cell rules, and missing level-up card icons. Gemini also wires these in (new frames, icons, arrow sprite). Hark: companion offset/y-sort (the wolf currently draws on top of the hero), class outline thickness, empty-icon fallback.
 2. **Rogue class.** Hark: kit, specs, talents and code (medium armor, 1H dagger + tome, dual-wield 2nd dagger at Spec 3, shares the `poison` tag). Gemini: Rogue master/camp/bust art and the full animation set to spec from day one.
 3. **Polish all classes.** Gemini: Mage and Paladin redo like the Warrior (8ec4419), then a Warrior check against the spec. Hark: wiring and pose maps.
 4. **Gameplay + content expansion** (Acts 2+, Warden phases, Altar Tree, secrets).
