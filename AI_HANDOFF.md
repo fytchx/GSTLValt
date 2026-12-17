@@ -27,6 +27,12 @@ Start every session like this:
   - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
+### Perf & Style Direction Update (2026-12-17, base `faaecbc`)
+- **Single direct canvas + `QUALITY_DPR` restored** (`renderer.ts`, `SurvivorsHUD.tsx`): removed `pix`/`glowBuf` double buffers and full-screen 2.53M px additive blit that stalled the Galaxy A15. Kept all Phase 1 structural wins (fixed-cell foot pivots, recovered `hunter`/`wolf`/`bear`, Pillow-only `pack.py`, uniform `0.5` `FLOOR_SCALE`, unified foot-y sort, pet follow offset, no pickup/chest bob or `squashY`).
+- **Zero-GC y-sort pool:** replaced per-frame `{ fy, kind, idx }` allocations and `Array.sort` with a reused `drawPool` + insertion sort.
+- **Style 2B + outline kept:** removed `image-rendering: pixelated` on `.sv-canvas`, enabled `imageSmoothingEnabled = true` / `imageSmoothingQuality = 'high'` for crisp Emberhilt / Halls of Torment / VS style; kept the current hero outline; lowered fog/ley blob counts on `medium` (`2 fog / 1 ley`) and `high` (`4 fog / 2 ley`).
+- **App-switch / native stability:** added `ResizeObserver`, `visibilitychange`, `pageshow`, and `0×0` guards + hidden-tab draw skip in `SurvivorsHUD.tsx`. Native target: Capacitor (Android + iOS).
+
 ### Phases 1 & 2 Complete (2026-12-17, base `b60da7b`)
 - **Decisions logged (`docs/DECISIONS.md`):** Recorded approved recommendations from `docs/master/08_OWNER_DECISIONS.md`.
 - **Phase 1 — Render Foundation:**

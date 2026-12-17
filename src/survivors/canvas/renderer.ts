@@ -914,10 +914,8 @@ export class SurvivorsRenderer {
   camY = 0;
   /** World units visible across the narrow screen axis. */
   zoom = 1;
-  private pix: HTMLCanvasElement | null = null;
-  private pixCtx: CanvasRenderingContext2D | null = null;
-  private glowBuf: HTMLCanvasElement | null = null;
-  private glowCtx: CanvasRenderingContext2D | null = null;
+  /** Reusable y-sort buffer (avoids per-frame object allocations). */
+  private drawPool: { fy: number; kind: 0 | 1 | 2; idx: number }[] = [];
 
   constructor() {
     this.floor = buildFloor();
@@ -934,40 +932,13 @@ export class SurvivorsRenderer {
     this.digits = digitSprite();
   }
 
-  draw(outCtx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
-    const devW = Math.max(1, Math.round(cssW * dpr));
-    const devH = Math.max(1, Math.round(cssH * dpr));
-    // Fixed 270 px-wide virtual buffer with whole-number upscale (01_ART_BIBLE §2.1)
-    const intK = Math.max(1, Math.floor(devW / 270));
-    const virtualW = Math.max(270, Math.min(320, Math.floor(devW / intK)));
-    const virtualH = Math.max(1, Math.floor(devH / intK));
-    if (!this.pix) {
-      this.pix = document.createElement('canvas');
-      this.pixCtx = this.pix.getContext('2d', { alpha: false })!;
-    }
-    if (!this.glowBuf) {
-      this.glowBuf = document.createElement('canvas');
-      this.glowCtx = this.glowBuf.getContext('2d')!;
-    }
-    if (this.pix.width !== virtualW || this.pix.height !== virtualH) {
-      this.pix.width = virtualW;
-      this.pix.height = virtualH;
-    }
-    const glowDiv = this.quality === 'low' ? 4 : 2;
-    const gw = Math.max(1, Math.floor(virtualW / glowDiv));
-    const gh = Math.max(1, Math.floor(virtualH / glowDiv));
-    if (this.glowBuf.width !== gw || this.glowBuf.height !== gh) {
-      this.glowBuf.width = gw;
-      this.glowBuf.height = gh;
-    }
-    const ctx = this.pixCtx!;
-    const gctx = this.glowCtx!;
-    gctx.setTransform(1, 0, 0, 1, 0, 0);
-    gctx.clearRect(0, 0, gw, gh);
-
-    this.zoom = (intK * WORLD_TO_PX) / dpr;
-    const viewW = virtualW / WORLD_TO_PX;
-    const viewH = virtualH / WORLD_TO_PX;
+  draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
+    if (cssW < 1 || cssH < 1) return;
+    // Consistent portrait framing (~430 world units across narrow axis) on web & native Android/iOS
+    const short = Math.min(cssW, cssH);
+    this.zoom = short / 430;
+    const viewW = cssW / this.zoom;
+    const viewH = cssH / this.zoom;
     // camera follows the player
     const tx = sim.px - viewW / 2;
     const ty = sim.py - viewH / 2;
@@ -975,25 +946,24 @@ export class SurvivorsRenderer {
     const k = 1 - Math.exp(-Math.min(0.1, frameDt) * 18);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
-    let camPx = Math.round(this.camX * WORLD_TO_PX);
-    let camPy = Math.round(this.camY * WORLD_TO_PX);
-    // Integer virtual-px screen shake, capped at 3 vpx (01_ART_BIBLE §2.3)
+    let cx = this.camX;
+    let cy = this.camY;
+    // Snappy capped hurt shake
     if (this.shake && sim.hurtFlash > 0) {
-      const mag = Math.min(3, Math.ceil(sim.hurtFlash * 10));
-      camPx += (Math.sin(sim.time * 97) >= 0 ? 1 : -1) * mag;
-      camPy += (Math.cos(sim.time * 83) >= 0 ? 1 : -1) * mag;
+      const mag = Math.min(5, sim.hurtFlash * 14);
+      cx += (Math.sin(sim.time * 97) >= 0 ? 1 : -1) * mag;
+      cy += (Math.cos(sim.time * 83) >= 0 ? 1 : -1) * mag;
     }
-    const cx = camPx / WORLD_TO_PX;
-    const cy = camPy / WORLD_TO_PX;
-    const s = WORLD_TO_PX;
+    const s = this.zoom * dpr;
+    const gctx = ctx;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b0c10';
-    ctx.fillRect(0, 0, virtualW, virtualH);
-    ctx.setTransform(s, 0, 0, s, -camPx, -camPy);
-    ctx.imageSmoothingEnabled = false;
-    gctx.imageSmoothingEnabled = true;
-    gctx.setTransform(s / glowDiv, 0, 0, s / glowDiv, -camPx / glowDiv, -camPy / glowDiv);
+    ctx.fillRect(0, 0, Math.round(cssW * dpr), Math.round(cssH * dpr));
+    ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+    // Crisp slight smoothing (Emberhilt / Halls of Torment / VS look, choice 2B)
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     const art = this.atlas.ready;
     if (art && !this.floorIsArt) {
       this.chunks.clear();
@@ -1063,8 +1033,8 @@ export class SurvivorsRenderer {
     if (this.quality !== 'low' && this.floorArt.atmoReady) {
       const spanW = viewW + 520;
       const spanH = viewH + 520;
-      const fogCount = this.quality === 'high' ? 5 : 3;
-      const leyCount = this.quality === 'high' ? 3 : 2;
+      const fogCount = this.quality === 'high' ? 4 : 2;
+      const leyCount = this.quality === 'high' ? 2 : 1;
       gctx.save();
       gctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < fogCount; i++) {
@@ -1456,24 +1426,46 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Unified y-sorted draw list for enemies, pets, and hero (keyed on foot-y)
+    // Unified y-sorted draw list for enemies, pets, and hero using a reused pool (zero per-frame allocs)
     let pArt = false;
-    type DrawItem = { fy: number; kind: 0 | 1 | 2; idx: number };
-    const drawList: DrawItem[] = [];
+    const pool = this.drawPool;
+    let n = 0;
+    const pushItem = (fy: number, kind: 0 | 1 | 2, idx: number) => {
+      let slot = pool[n];
+      if (!slot) {
+        slot = { fy, kind, idx };
+        pool[n] = slot;
+      } else {
+        slot.fy = fy;
+        slot.kind = kind;
+        slot.idx = idx;
+      }
+      n++;
+    };
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.x < left || e.x > right || e.y < top || e.y > bottom) continue;
-      drawList.push({ fy: e.y + e.radius * 0.9, kind: 0, idx: i });
+      pushItem(e.y + e.radius * 0.9, 0, i);
     }
     for (let i = 0; i < sim.pets.length; i++) {
       const pt = sim.pets[i];
       if (!pt.alive || pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) continue;
-      drawList.push({ fy: pt.y + pt.radius * 0.6, kind: 1, idx: i });
+      pushItem(pt.y + pt.radius * 0.6, 1, i);
     }
-    drawList.push({ fy: sim.py + 14, kind: 2, idx: 0 });
-    drawList.sort((a, b) => a.fy - b.fy);
+    pushItem(sim.py + 14, 2, 0);
+    // Insertion sort is faster than Array.sort on nearly-sorted small arrays and allocates nothing
+    for (let i = 1; i < n; i++) {
+      const cur = pool[i];
+      let j = i - 1;
+      while (j >= 0 && pool[j].fy > cur.fy) {
+        pool[j + 1] = pool[j];
+        j--;
+      }
+      pool[j + 1] = cur;
+    }
 
-    for (const item of drawList) {
+    for (let di = 0; di < n; di++) {
+      const item = pool[di];
       if (item.kind === 0) {
         const e = list[item.idx];
         if (art && this.drawEnemyArt(ctx, sim, e)) {
@@ -1717,9 +1709,9 @@ export class SurvivorsRenderer {
         }
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      L.drawDarkness(ctx, (sim.px - cx) * WORLD_TO_PX, (sim.py - cy) * WORLD_TO_PX, virtualW, virtualH, 1, this.reducedFx);
-      ctx.setTransform(s, 0, 0, s, -camPx, -camPy);
-      L.drawLights(gctx, sim.time, sim.px, sim.py, cx, cy, viewW, viewH, sim.shots, SHOT_GLOW);
+      L.drawDarkness(ctx, (sim.px - cx) * this.zoom, (sim.py - cy) * this.zoom, cssW, cssH, dpr, this.reducedFx);
+      ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+      L.drawLights(ctx, sim.time, sim.px, sim.py, cx, cy, viewW, viewH, sim.shots, SHOT_GLOW);
     }
 
     // elite nameplates + health bars (at most a few on screen)
@@ -1852,25 +1844,6 @@ export class SurvivorsRenderer {
 
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // Present: integer-upscale crisp pixel buffer + additive soft glow layer (01_ART_BIBLE §2.2)
-    const drawW = virtualW * intK;
-    const drawH = virtualH * intK;
-    const offX = Math.floor((devW - drawW) / 2);
-    const offY = Math.floor((devH - drawH) / 2);
-    outCtx.setTransform(1, 0, 0, 1, 0, 0);
-    outCtx.globalCompositeOperation = 'source-over';
-    outCtx.globalAlpha = 1;
-    outCtx.fillStyle = '#000000';
-    outCtx.fillRect(0, 0, devW, devH);
-    outCtx.imageSmoothingEnabled = false;
-    outCtx.drawImage(this.pix, 0, 0, virtualW, virtualH, offX, offY, drawW, drawH);
-    if (this.quality !== 'low') {
-      outCtx.globalCompositeOperation = 'lighter';
-      outCtx.imageSmoothingEnabled = true;
-      outCtx.drawImage(this.glowBuf, 0, 0, gw, gh, offX, offY, drawW, drawH);
-      outCtx.globalCompositeOperation = 'source-over';
-    }
-
   }
 
 
@@ -2288,15 +2261,13 @@ export class SurvivorsRenderer {
 
   /** Snap the camera to the player (run start). */
   snap(sim: SurvivorsSim, cssW: number, cssH: number): void {
-    const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-    const devW = Math.max(1, Math.round(cssW * dpr));
-    const intK = Math.max(1, Math.floor(devW / 270));
-    const virtualW = Math.max(270, Math.min(320, Math.floor(devW / intK)));
-    const devH = Math.max(1, Math.round(cssH * dpr));
-    const virtualH = Math.max(1, Math.floor(devH / intK));
-    this.zoom = (intK * WORLD_TO_PX) / dpr;
-    this.camX = sim.px - virtualW / WORLD_TO_PX / 2;
-    this.camY = sim.py - virtualH / WORLD_TO_PX / 2;
+    if (cssW < 1 || cssH < 1) return;
+    const short = Math.min(cssW, cssH);
+    this.zoom = short / 430;
+    const viewW = cssW / this.zoom;
+    const viewH = cssH / this.zoom;
+    this.camX = sim.px - viewW / 2;
+    this.camY = sim.py - viewH / 2;
   }
 }
 

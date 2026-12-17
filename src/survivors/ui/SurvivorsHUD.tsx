@@ -14,7 +14,7 @@ import { ReliquaryModal } from './ReliquaryModal';
 import { RunEndModal } from './RunEndModal';
 import type { RunSetup } from './CampfireHub';
 import type { RunRewards } from '../engine/lootAndCraft';
-import { buzz, getSettings, onSettings, stickVector } from '../settings';
+import {buzz, getSettings, onSettings, stickVector, QUALITY_DPR } from '../settings';
 import { SettingsModal } from './SettingsModal';
 import { DEV_MENU, RunDevMenu } from './DevMenu';
 import { useSettings } from './useSettings';
@@ -121,11 +121,19 @@ export const SurvivorsHUD: React.FC<{
       renderer.shake = st.screenShake;
     };
     const resize = () => {
-      dpr = window.devicePixelRatio || 1;
-      cssW = canvas.clientWidth;
-      cssH = canvas.clientHeight;
-      canvas.width = Math.round(cssW * dpr);
-      canvas.height = Math.round(cssH * dpr);
+      const nextW = canvas.clientWidth;
+      const nextH = canvas.clientHeight;
+      // Ignore transient 0x0 sizes when backgrounded on Android/iOS (prevents black screen on resume)
+      if (nextW < 1 || nextH < 1) return;
+      dpr = Math.min(QUALITY_DPR[getSettings().quality], window.devicePixelRatio || 1);
+      cssW = nextW;
+      cssH = nextH;
+      const bw = Math.round(cssW * dpr);
+      const bh = Math.round(cssH * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
       renderer.snap(sim, cssW, cssH);
     };
     resize();
@@ -134,8 +142,19 @@ export const SurvivorsHUD: React.FC<{
       applySettings();
       resize();
     });
+    const onVisible = () => {
+      if (!document.hidden) {
+        last = performance.now();
+        resize();
+        if (cssW >= 1 && cssH >= 1) renderer.draw(ctx, sim, cssW, cssH, dpr, 0);
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(canvas);
     window.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('resize', resize);
+    window.addEventListener('pageshow', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
 
     let raf = 0;
     let bannerTimer = 0;
@@ -191,7 +210,7 @@ export const SurvivorsHUD: React.FC<{
         sim.sfxQueue.length = 0;
       }
 
-      renderer.draw(ctx, sim, cssW, cssH, dpr, dt);
+      if (!document.hidden && cssW >= 1 && cssH >= 1) renderer.draw(ctx, sim, cssW, cssH, dpr, dt);
 
       // HUD writes (cheap; no React)
       const hpPct = (sim.hp / sim.maxHp) * MAX_HP_W;
@@ -295,8 +314,11 @@ export const SurvivorsHUD: React.FC<{
       cancelAnimationFrame(raf);
       window.clearTimeout(bannerTimer);
       offSettings();
+      ro?.disconnect();
       window.removeEventListener('resize', resize);
       window.visualViewport?.removeEventListener('resize', resize);
+      window.removeEventListener('pageshow', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [sim]);
 

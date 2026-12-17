@@ -2,6 +2,12 @@
 
 The owner's decisions, newest first. When a decision changes, rewrite its entry instead of adding a contradicting line. Specs (CLASS_ITEM_ECONOMY_SPEC, SURVIVORS_MASTER_HANDOFF) say what was proposed. This file says what was chosen.
 
+## 2026-12-17 (Post-phone-test pivot): Crisp Pixel-Art *Style*, Performance First
+- **Performance over strict 270 px pixel-for-pixel:** Dropped the double offscreen buffers (`pix` + `glowBuf`) and full-screen bilinear additive blit that lagged the Galaxy A15 Mali GPU. Back to a **single direct canvas** capped by `QUALITY_DPR` (`low: 1.0`, `medium: 1.5`, `high: 2.0`) with a zero-GC reused insertion-sort pool for the unified foot-y draw order.
+- **Visual direction (choice 2B):** Pixel-art *style* with slight high-quality smoothing (`imageSmoothingEnabled = true`, `imageSmoothingQuality = 'high'`) inspired by Emberhilt, Halls of Torment, and Vampire Survivors—letting master-style art and animations shine without forced chunkiness.
+- **Outline kept:** Owner likes the current class-colored hero outline behind the fixed-cell sprite.
+- **Consistent resolution & native path:** Added `ResizeObserver`, `visibilitychange`, `pageshow`, and `0×0` background guards in `SurvivorsHUD.tsx` to eliminate black-screen/resolution bugs on app switch. **Capacitor** is the planned wrapper for native Android + iOS builds.
+
 ## 2026-12-17: Master Spec (`docs/master/08_OWNER_DECISIONS.md`) — approved recommendations
 All recommendations in `docs/master/08_OWNER_DECISIONS.md` are adopted as approved unless changed by the owner. Key decisions relied on in Phases 1–2:
 - **#1 World buffer width:** 270 px virtual width for the world (×4 integer upscale on Galaxy A15 1080 px); UI layer stays 360 (×3). `WORLD_TO_PX = 0.625` (270 vpx = 432 world units).

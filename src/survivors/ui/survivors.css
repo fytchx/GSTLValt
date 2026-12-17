@@ -1404,8 +1404,6 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .sv-touch {
   position: absolute;
@@ -2165,8 +2163,6 @@ input:focus-visible {
 
 /* ==================== PIXEL-ART RPG UI OVERHAUL ==================== */
 .sv-sprite-canvas {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 .sv-pixel-simple {
   border-color: #3a3f50 !important;
@@ -2258,8 +2254,6 @@ input:focus-visible {
 .sv-chip img,
 .sv-charge-icon,
 .sv-ui-glyph {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 
 .sv-pixel-panel {
@@ -2447,8 +2441,6 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 
 /* Forged Gothic Cards & Buttons (replaces flat plastic look) */
