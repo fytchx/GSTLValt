@@ -910,6 +910,9 @@ export class SurvivorsRenderer {
   private vfx = new VfxPlayer();
   /** Darkness + light pass (settings: quality). */
   lighting = true;
+  cameraZoom = 500;
+  smoothing: 'crisp' | 'smooth' = 'smooth';
+  fog: 'off' | 'low' | 'high' = 'low';
   camX = 0;
   camY = 0;
   /** World units visible across the narrow screen axis. */
@@ -936,7 +939,7 @@ export class SurvivorsRenderer {
     if (cssW < 1 || cssH < 1) return;
     // Consistent portrait framing (~430 world units across narrow axis) on web & native Android/iOS
     const short = Math.min(cssW, cssH);
-    this.zoom = short / 430;
+    this.zoom = short / this.cameraZoom;
     const viewW = cssW / this.zoom;
     const viewH = cssH / this.zoom;
     // camera follows the player
@@ -961,9 +964,8 @@ export class SurvivorsRenderer {
     ctx.fillStyle = '#0b0c10';
     ctx.fillRect(0, 0, Math.round(cssW * dpr), Math.round(cssH * dpr));
     ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
-    // Crisp slight smoothing (Emberhilt / Halls of Torment / VS look, choice 2B)
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingEnabled = this.smoothing === 'smooth';
+    if (this.smoothing === 'smooth') ctx.imageSmoothingQuality = 'high';
     const art = this.atlas.ready;
     if (art && !this.floorIsArt) {
       this.chunks.clear();
@@ -1030,11 +1032,11 @@ export class SurvivorsRenderer {
     const bottom = cy + viewH + 60;
 
     // Slow-drifting additive fog and ley glow over the floor, under entities (scaled by quality)
-    if (this.quality !== 'low' && this.floorArt.atmoReady) {
+    if (this.fog !== 'off' && this.floorArt.atmoReady) {
       const spanW = viewW + 520;
       const spanH = viewH + 520;
-      const fogCount = this.quality === 'high' ? 4 : 2;
-      const leyCount = this.quality === 'high' ? 2 : 1;
+      const fogCount = this.fog === 'high' ? 4 : 2;
+      const leyCount = this.fog === 'high' ? 2 : 1;
       gctx.save();
       gctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < fogCount; i++) {
@@ -2263,7 +2265,7 @@ export class SurvivorsRenderer {
   snap(sim: SurvivorsSim, cssW: number, cssH: number): void {
     if (cssW < 1 || cssH < 1) return;
     const short = Math.min(cssW, cssH);
-    this.zoom = short / 430;
+    this.zoom = short / this.cameraZoom;
     const viewW = cssW / this.zoom;
     const viewH = cssH / this.zoom;
     this.camX = sim.px - viewW / 2;

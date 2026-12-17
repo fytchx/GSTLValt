@@ -2,6 +2,10 @@
 // the run save, so wiping progress never resets your controls).
 
 export type StickMode = 'floating' | 'dynamic' | 'fixed';
+export type GraphicsPreset = 'battery' | 'balanced' | 'crisp' | 'ultra' | 'custom';
+export type CameraZoom = 430 | 500 | 560;
+export type DprScale = 1 | 1.25 | 1.5 | 2;
+export type FogLevel = 'off' | 'low' | 'high';
 
 export interface Settings {
   /** floating: appears where you touch. dynamic: also follows your thumb.
@@ -30,6 +34,18 @@ export interface Settings {
   showFps: boolean;
   /** Pause when you switch apps or lock the phone. */
   autoPause: boolean;
+  /** Performance preset; editing an individual display control switches to 'custom'. */
+  preset: GraphicsPreset;
+  /** World units visible across the narrow screen axis (430 close, 500 normal, 560 wide). */
+  cameraZoom: CameraZoom;
+  /** Logical DPR cap for the single direct canvas. */
+  dprScale: DprScale;
+  /** 'smooth' uses high-quality bilinear filtering (2B); 'crisp' uses nearest-neighbor. */
+  smoothing: 'crisp' | 'smooth';
+  /** Drifting floor fog and ley-glow blobs. */
+  fog: FogLevel;
+  /** Decorative additive lights & glow layer (enemy telegraphs always stay visible). */
+  glow: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +66,19 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.45,
   showFps: false,
   autoPause: true,
+  preset: 'balanced',
+  cameraZoom: 500,
+  dprScale: 1.5,
+  smoothing: 'smooth',
+  fog: 'low',
+  glow: true,
+};
+
+export const GRAPHICS_PRESETS: Record<Exclude<GraphicsPreset, 'custom'>, Pick<Settings, 'quality' | 'effects' | 'dprScale' | 'smoothing' | 'fog' | 'glow' | 'damageNumbers' | 'screenShake'>> = {
+  battery:  { quality: 'low',    effects: 'reduced', dprScale: 1,    smoothing: 'crisp',  fog: 'off',  glow: false, damageNumbers: false, screenShake: false },
+  balanced: { quality: 'medium', effects: 'full',    dprScale: 1.5,  smoothing: 'smooth', fog: 'low',  glow: true,  damageNumbers: true,  screenShake: true },
+  crisp:    { quality: 'high',   effects: 'full',    dprScale: 1.5,  smoothing: 'smooth', fog: 'high', glow: true,  damageNumbers: true,  screenShake: true },
+  ultra:    { quality: 'high',   effects: 'full',    dprScale: 2,    smoothing: 'smooth', fog: 'high', glow: true,  damageNumbers: true,  screenShake: true },
 };
 
 export const QUALITY_DPR: Record<Settings['quality'], number> = { low: 1, medium: 1.5, high: 2 };
@@ -82,6 +111,12 @@ function sanitize(s: Settings): Settings {
     sfxVolume: clamp(s.sfxVolume, 0, 1, DEFAULT_SETTINGS.sfxVolume),
     music: typeof s.music === 'boolean' ? s.music : DEFAULT_SETTINGS.music,
     musicVolume: clamp(s.musicVolume, 0, 1, DEFAULT_SETTINGS.musicVolume),
+    preset: ['battery', 'balanced', 'crisp', 'ultra', 'custom'].includes(s.preset) ? s.preset : DEFAULT_SETTINGS.preset,
+    cameraZoom: ([430, 500, 560].includes(s.cameraZoom) ? s.cameraZoom : DEFAULT_SETTINGS.cameraZoom) as CameraZoom,
+    dprScale: ([1, 1.25, 1.5, 2].includes(s.dprScale) ? s.dprScale : DEFAULT_SETTINGS.dprScale) as DprScale,
+    smoothing: s.smoothing === 'crisp' ? 'crisp' : 'smooth',
+    fog: (['off', 'low', 'high'].includes(s.fog) ? s.fog : DEFAULT_SETTINGS.fog) as FogLevel,
+    glow: typeof s.glow === 'boolean' ? s.glow : DEFAULT_SETTINGS.glow,
   };
 }
 
@@ -98,6 +133,10 @@ export function setSettings(patch: Partial<Settings>): Settings {
   }
   listeners.forEach((l) => l(current));
   return current;
+}
+
+export function applyGraphicsPreset(preset: Exclude<GraphicsPreset, 'custom'>): Settings {
+  return setSettings({ ...GRAPHICS_PRESETS[preset], preset });
 }
 
 export function resetSettings(): Settings {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { resetSettings, setSettings, type Settings } from '../settings';
+import { applyGraphicsPreset, resetSettings, setSettings, type CameraZoom, type DprScale, type FogLevel, type GraphicsPreset, type Settings } from '../settings';
 import { UiButton, UiCard, UiDivider, UiHeader, UiSlider, UiToggle, UiWindow } from './UiPrimitives';
 import { useSettings } from './useSettings';
 
@@ -136,17 +136,68 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
       <UiCard variant="medium" className="ui-set-card">
         <h3 className="ui-card-h3">Display</h3>
         <div className="ui-set-label">
-          <span>Graphics quality</span>
-          <small>Lower = smoother on older phones.</small>
+          <span>Performance preset</span>
+          <small>Manual edits below switch to Custom.</small>
         </div>
-        <Seg
-          value={s.quality}
+        <Seg<Exclude<GraphicsPreset, 'custom'>>
+          value={(s.preset === 'custom' ? 'balanced' : s.preset) as Exclude<GraphicsPreset, 'custom'>}
           options={[
+            ['battery', 'Battery'],
+            ['balanced', 'Balanced'],
+            ['crisp', 'Crisp'],
+            ['ultra', 'Ultra'],
+          ]}
+          onChange={(v) => applyGraphicsPreset(v)}
+        />
+        <div className="ui-set-label">
+          <span>Camera zoom</span>
+          <small>Wider gives spells &amp; warnings more room.</small>
+        </div>
+        <Seg<string>
+          value={String(s.cameraZoom)}
+          options={[
+            ['430', 'Close'],
+            ['500', 'Normal'],
+            ['560', 'Wide'],
+          ]}
+          onChange={(v) => setSettings({ cameraZoom: Number(v) as CameraZoom })}
+        />
+        <div className="ui-set-label">
+          <span>Resolution scale</span>
+          <small>Lower = smoother on budget GPUs.</small>
+        </div>
+        <Seg<string>
+          value={String(s.dprScale)}
+          options={[
+            ['1', '1.0×'],
+            ['1.25', '1.25×'],
+            ['1.5', '1.5×'],
+            ['2', '2.0×'],
+          ]}
+          onChange={(v) => setSettings({ dprScale: Number(v) as DprScale, preset: 'custom' })}
+        />
+        <div className="ui-set-label">
+          <span>Sprite filter</span>
+        </div>
+        <Seg<'crisp' | 'smooth'>
+          value={s.smoothing}
+          options={[
+            ['crisp', 'Crisp'],
+            ['smooth', 'Smooth'],
+          ]}
+          onChange={(v) => setSettings({ smoothing: v, preset: 'custom' })}
+        />
+        <div className="ui-set-label">
+          <span>Floor fog</span>
+        </div>
+        <Seg<FogLevel>
+          value={s.fog}
+          options={[
+            ['off', 'Off'],
             ['low', 'Low'],
-            ['medium', 'Medium'],
             ['high', 'High'],
           ]}
-          onChange={(v) => setSettings({ quality: v })}
+          onChange={(v) => setSettings({ fog: v, preset: 'custom' })}
         />
         <div className="ui-set-label">
           <span>Ability effects</span>
@@ -157,8 +208,9 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
             ['full', 'Full'],
             ['reduced', 'Reduced'],
           ]}
-          onChange={(v) => setSettings({ effects: v })}
+          onChange={(v) => setSettings({ effects: v, preset: 'custom' })}
         />
+        <ToggleRow label="Spell glow &amp; lights" hint="Dynamic glow blobs (warnings stay visible)." k="glow" s={s} />
         <ToggleRow label="Damage numbers" k="damageNumbers" s={s} />
         <ToggleRow label="Screen shake" k="screenShake" s={s} />
         <ToggleRow label="Show FPS" k="showFps" s={s} />
