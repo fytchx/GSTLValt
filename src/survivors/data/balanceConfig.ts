@@ -65,7 +65,6 @@ export const BALANCE_CONFIG = {
   } as Record<ClassId, ClassBalanceScalar>,
   enemyCurve: {
     hpScalePerMinute: 0.28,
-    dmgScalePerMinute: 0.16,
     spawnBase: 0.6,
     spawnLinear: 0.45,
     spawnQuad: 0.04,

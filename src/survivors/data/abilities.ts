@@ -295,6 +295,13 @@ export const ABILITY_LEVEL_EFFECTS: Record<string, LevelEffect[]> = {
   snareTrap: [{ damage: 1.3 }, { radius: 1.25 }, { count: 1 }, { cooldown: 0.8 }],
   multiShot: [{ count: 2 }, { damage: 1.25 }, { pierce: 1 }, { cooldown: 0.8 }],
   serpentSting: [{ damage: 1.3 }, { count: 1 }, { duration: 1.4 }, { cooldown: 0.8 }],
+  // Paladin (03_CLASSES.md §6.4)
+  zealotStrike: [{ damage: 1.3 }, { cooldown: 0.85 }, { damage: 1.3, radius: 1.25 }, { cooldown: 0.8 }],
+  purgingFlame: [{ damage: 1.3 }, { range: 1.15, arc: 1.15 }, { cooldown: 0.8 }, { damage: 1.35, arc: 1.12 }],
+  judgment: [{ damage: 1.3 }, { radius: 1.25 }, { count: 1 }, { duration: 1.4 }],
+  hallowedGround: [{ damage: 1.3 }, { radius: 1.3 }, { duration: 1.4 }, { damage: 1.3 }],
+  blessedBanner: [{ range: 1.25 }, { duration: 1.4 }, { cooldown: 0.8 }, { damage: 1.5, range: 1.25 }],
+  brandOfFaith: [{ damage: 1.3 }, { arc: 1.25 }, { duration: 1.5 }, { cooldown: 0.8 }],
   explosiveShot: [{ damage: 1.25 }, { radius: 1.25 }, { count: 1 }, { cooldown: 0.8 }],
   boneVolley: [{ count: 2 }, { damage: 1.25 }, { pierce: 1 }, { cooldown: 0.8 }],
   ironAegis: [{ range: 1.25 }, { damage: 1.3 }, { cooldown: 0.8 }, { damage: 1.3, range: 1.2 }],

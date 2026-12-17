@@ -22,6 +22,7 @@ export interface AltarContext {
   mimicSlain: boolean;
   wardenSlain: boolean;
   maxRunLevel: number;
+  secretsFound?: string[];
 }
 
 export interface AltarSeal {
@@ -176,6 +177,51 @@ export const ALTAR_SEALS: AltarSeal[] = [
     rewardText: 'Unlocks Shared Vault Skill (All Classes): Ley-Snare.',
     cost: { gold: 140, scrap: 35, leyGems: 2 },
     secretCheck: (c) => c.bestTime >= 450 || classLevelForXp(c.classXp.warrior) >= 3 || classLevelForXp(c.classXp.mage) >= 3,
+  },
+
+  {
+    id: 'firstMartyr',
+    title: 'Seal of the First Martyr',
+    kind: 'shared',
+    targetId: 'soulHarvest',
+    whisper: 'Follow the crimson drag marks to the Sacrifice Ring and feed it twenty-five souls.',
+    lore: 'The first prisoner to bleed willingly inside the Oubliette taught the chains to drink back.',
+    rewardText: 'Unlocks Shared Vault Skill (All Classes): Soul Harvest.',
+    cost: { gold: 180, scrap: 35, leyGems: 3 },
+    secretCheck: (c) => (c.secretsFound ?? []).includes('crimsonTrail'),
+  },
+  {
+    id: 'sunkenCell',
+    title: 'Seal of the Sunken Cell',
+    kind: 'shared',
+    targetId: 'chainFrost',
+    whisper: 'Step over the Whispering Grate and break every chain that closes in.',
+    lore: 'Frost gathers in the iron shafts below the drains where no lantern stays lit.',
+    rewardText: 'Unlocks Shared Vault Skill (All Classes): Chain Frost.',
+    cost: { gold: 180, scrap: 35, leyGems: 3 },
+    secretCheck: (c) => (c.secretsFound ?? []).includes('whisperingGrate'),
+  },
+  {
+    id: 'ashenPenance',
+    title: 'Seal of Ashen Penance',
+    kind: 'shared',
+    targetId: 'cinderRing',
+    whisper: 'Carry the dying candle flame to the Gallows braziers and face what rises.',
+    lore: 'Pyre-Apostate Kael burned the ledger of sins, only for the embers to ring his bones forever.',
+    rewardText: 'Unlocks Shared Vault Skill (All Classes): Cinder Ring.',
+    cost: { gold: 200, scrap: 40, leyGems: 3 },
+    secretCheck: (c) => (c.secretsFound ?? []).includes('penitentBrazier'),
+  },
+  {
+    id: 'blindJailer',
+    title: 'Seal of the Blind Jailer',
+    kind: 'shared',
+    targetId: 'spireBolt',
+    whisper: 'Break the final guard of the Oubliette to pry loose the spire-light within.',
+    lore: 'The Iron Warden welded his visor shut after staring too long into the first white bolt.',
+    rewardText: 'Unlocks Shared Vault Skill (All Classes): Spire Bolt.',
+    cost: { gold: 220, scrap: 45, leyGems: 4 },
+    secretCheck: (c) => c.wardenSlain,
   },
 
   // ------------------------------------------------------------- Gothic Lore Chapters

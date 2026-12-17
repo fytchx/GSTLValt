@@ -114,7 +114,7 @@
     "px": 768,
     "py": 768,
     "kills": 94,
-    "damageDealt": 5033,
+    "damageDealt": 5048,
     "abilities": [
       "zealotStrike:1",
       "purgingFlame:2",
@@ -158,5 +158,56 @@
     ],
     "synergies": [],
     "enemies": 7
+  },
+  "hunter/1": {
+    "state": "playing",
+    "time": 90,
+    "hp": 184.074,
+    "maxHp": 210,
+    "px": 768,
+    "py": 768,
+    "kills": 94,
+    "damageDealt": 5001,
+    "abilities": [
+      "companionHound:1",
+      "aimedShot:1",
+      "explosiveShot:1"
+    ],
+    "synergies": [],
+    "enemies": 7
+  },
+  "hunter/7": {
+    "state": "playing",
+    "time": 90,
+    "hp": 57.76,
+    "maxHp": 210,
+    "px": 768,
+    "py": 768,
+    "kills": 92,
+    "damageDealt": 4940,
+    "abilities": [
+      "companionHound:1",
+      "aimedShot:1",
+      "serpentSting:1"
+    ],
+    "synergies": [],
+    "enemies": 9
+  },
+  "hunter/42": {
+    "state": "playing",
+    "time": 90,
+    "hp": 178.049,
+    "maxHp": 210,
+    "px": 768,
+    "py": 768,
+    "kills": 84,
+    "damageDealt": 4562,
+    "abilities": [
+      "companionHound:1",
+      "aimedShot:1",
+      "explosiveShot:1"
+    ],
+    "synergies": [],
+    "enemies": 8
   }
 }

@@ -670,7 +670,7 @@ runTest('hunter: companion hound, snare trap, serpent sting poison, and disengag
   crowd(bm, 6, 45);
   steps(bm, 2.5);
   assert.ok(bm.pets.length >= 1, 'companionHound spawned at least 1 pet');
-  assert.ok(Math.abs(bm.pets[0].hpInherit - 0.5) < 1e-6, 'pet HP inherit is 50%');
+  assert.ok(Math.abs(bm.pets[0].hpInherit - 0.75) < 1e-6, 'pet HP inherit is 75%');
   assert.ok(Math.abs(bm.pets[0].damageInherit - 0.6) < 1e-6, 'pet damage inherit is 60%');
   assert.ok(bm.stats.damageDealt > 0, 'hound dealt damage');
 

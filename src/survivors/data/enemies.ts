@@ -39,7 +39,6 @@ export const RUN = {
   maxEnemies: 260,
   baseMagnet: 115,
   hpScalePerMinute: 0.28,
-  dmgScalePerMinute: 0.16,
   contactCooldown: 1.0,
   regenPerSecond: 0.65,
   baseCrit: 0.08,

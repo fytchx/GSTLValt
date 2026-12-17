@@ -126,7 +126,7 @@ export function migrate(raw: unknown): SaveData {
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<SaveData> & { talentEssence?: number; leyEmbers?: number };
   // Overhaul reset (SAVE_VERSION 5): drop legacy 8-slot / Defense % saves cleanly
-  if (typeof r.version !== 'number' || r.version < SAVE_VERSION) return base;
+  if (typeof r.version !== 'number' || r.version < 5) return base;
   const num = (v: unknown, d: number) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
   const s: SaveData = {
     ...base,
@@ -320,6 +320,7 @@ export function checkAltarDiscoveries(save: SaveData): AltarSeal[] {
     wins: save.record.wins,
     bestTime: save.record.bestTime,
     ...save.milestones,
+    secretsFound: save.secretsFound,
   };
   const found: AltarSeal[] = [];
   for (const seal of ALTAR_SEALS) {

@@ -1617,6 +1617,10 @@ export class SurvivorsSim {
       this.pushFx('nova', this.px, this.py, 0, 0, 56, '#fff2c2', 0.28);
       return;
     }
+    // Enemy damage scaling (08 #40): flat in Act 1; x(1 + 0.06 * min past act duration) in Endless
+    if (this.endless && this.time > this.act.duration && !attacker?.boss) {
+      dmg *= 1 + 0.06 * ((this.time - this.act.duration) / 60);
+    }
     if (this.enrageTime > 0) dmg *= 1.25;
     const effectiveThorns = Math.min(2.0, this.base.thorns * (this.doubleThornsTime > 0 ? 2 : 1));
     if (effectiveThorns > 0 && attacker && attacker.alive && !this.inProc) {
@@ -2074,7 +2078,7 @@ export class SurvivorsSim {
         const by = near ? this.py + (near.y - this.py) * 0.45 : this.py + this.faceY * 48;
         for (let k = 0; k < drops; k++) {
           const off = drops > 1 ? (k - (drops - 1) / 2) * 90 : 0;
-          this.placeTrap(bx + off, by, a.damage, a.radius, a.duration, d.id);
+          this.placeTrap(bx + off, by, a.damage, a.radius, undefined, d.id);
         }
         this.emitVfx(d.id, 'cast', bx, by, 0, a.radius);
         return true;
@@ -2932,7 +2936,7 @@ export class SurvivorsSim {
     this.leyStormTime = 25;
     this.sfxQueue.push('power');
     this.pushFx('nova', this.px, this.py, 0, 0, 110, '#5fc8ff', 0.45);
-    this.banners.push({ text: 'LEY-STORM SURGE', sub: '25s of +60% Swarms & 2x XP/Gold!', color: '#5fc8ff' });
+    this.banners.push({ text: 'LEY-STORM SURGE', sub: '25s of +60% Swarms & 2x XP!', color: '#5fc8ff' });
   }
 
   /** Discovery Director: fill the hidden luck meter and roll for an off-screen find. */
@@ -3491,7 +3495,7 @@ export class SurvivorsSim {
 
   private stepSpawning(dt: number): void {
     this.stepTimeline();
-    if (this.wardenSpawned) return;
+    if (this.wardenSpawned && this.warden?.alive) return;
     if (this.time >= this.nextFormationTime) {
       this.nextFormationTime += 75;
       const kind = this.rng.spawnRng() < 0.5 ? 'breachRing' : 'stalkerPhalanx';
@@ -3749,7 +3753,7 @@ export class SurvivorsSim {
     this.stepLandmarks();
     this.stepCrates(dt);
     this.stepTrader();
-    if (!this.echoSpawned && !this.wardenSpawned && this.time >= 180) {
+    if (!this.echoSpawned && !this.wardenSpawned && this.echoConfig && this.time >= 180) {
       this.spawnSoulEcho();
     }
     this.flushBlasts();
@@ -4197,7 +4201,7 @@ export class SurvivorsSim {
     const mod = ownedSummon ? this.abilityModMap[ownedSummon.def.id] : undefined;
     const count = Math.max(1, (baseCfg?.count ?? 1) + (mod?.petCountAdd ?? 0));
     const dmgInh = Math.max(0.2, (mod?.petDamageInherit ?? baseCfg?.damageInherit ?? 0.6) + (mod?.petDamageInheritDelta ?? 0));
-    const hpInh = mod?.petHpInherit ?? baseCfg?.hpInherit ?? 0.5;
+    const hpInh = mod?.petHpInherit ?? baseCfg?.hpInherit ?? 0.75;
     const scale = mod?.petScale ?? 1.0;
 
     // Preserve existing permanent pets up to count
@@ -4263,7 +4267,7 @@ export class SurvivorsSim {
     if (this.pets.length === 0) return;
     const ownedSummon = this.abilities.find((a) => a.def.kind === 'summon');
     const mod = ownedSummon ? this.abilityModMap[ownedSummon.def.id] : undefined;
-    const respawnSec = mod?.petRespawnSec ?? 10;
+    const respawnSec = mod?.petRespawnSec ?? 12;
     const petSpeed = this.base.speed * (this.speedMul + this.burstStat('moveSpeed')) * 1.18;
     const biteDmgBase = ownedSummon ? ownedSummon.damage : 22;
     const biteCd = (ownedSummon ? ownedSummon.cooldown : 1.0) / (1 + this.haste);
@@ -4285,6 +4289,19 @@ export class SurvivorsSim {
           pt.x = this.px + 28;
           pt.y = this.py;
         }
+        nextPets.push(pt);
+        continue;
+      }
+
+      // Hard 320u leash: if pet wanders too far from hero, drop target and return fast
+      const leashDx = this.px - pt.x;
+      const leashDy = this.py - pt.y;
+      const leashDist = Math.hypot(leashDx, leashDy);
+      if (leashDist > 320) {
+        pt.x += (leashDx / leashDist) * petSpeed * 1.5 * dt;
+        pt.y += (leashDy / leashDist) * petSpeed * 1.5 * dt;
+        if (leashDx !== 0) pt.facing = leashDx > 0 ? 1 : -1;
+        pt.attackCd = Math.max(0, pt.attackCd - dt);
         nextPets.push(pt);
         continue;
       }
@@ -4387,7 +4404,7 @@ export class SurvivorsSim {
     const mod = this.abilityModMap[srcId];
     const baseDmg = dmg ?? owned?.damage ?? 26;
     const baseRad = rad ?? owned?.radius ?? 70;
-    const arm = (armSec ?? owned?.duration ?? 0.6) * (mod?.trapArmMul ?? 1);
+    const arm = (armSec ?? 0.6) * (mod?.trapArmMul ?? 1);
     let stunSec = 0;
     for (const hk of this.specHooks) if (hk.trapStunSec) stunSec = Math.max(stunSec, hk.trapStunSec);
     this.traps.push({

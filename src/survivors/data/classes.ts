@@ -439,7 +439,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
   },
   hunter: {
     id: 'hunter',
-    role: 'caster',
+    role: 'ranged',
     name: 'Hunter',
     title: 'Fang, Bow & Snare',
     flavor: 'Medium armor, bow and quiver. Hunts with loyal hounds, piercing arrows, or lethal traps.',
@@ -473,9 +473,9 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
         name: 'Beastmaster',
         startingAbilityId: 'companionHound',
         dashId: 'packRush',
-        passiveDescription: 'A hound fights beside you (inherits 60% damage, 50% Max HP, your armor DR, crit & haste; returns in 10s if slain).',
+        passiveDescription: 'A hound fights beside you (inherits 60% damage, 75% Max HP, your armor DR, crit & haste; returns in 12s if slain).',
         passiveHooks: {
-          petBaseConfig: { damageInherit: 0.60, hpInherit: 0.50, respawnSec: 10, count: 1 },
+          petBaseConfig: { damageInherit: 0.60, hpInherit: 0.75, respawnSec: 12, count: 1 },
         },
       },
       {
@@ -483,7 +483,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
         name: 'Marksman',
         startingAbilityId: 'aimedShot',
         dashId: 'disengage',
-        passiveDescription: 'Lone Wolf: +30% damage and +1 pierce on all arrows while you have no living pet.',
+        passiveDescription: 'Solitary Draw: +30% damage and +1 pierce on all arrows while you have no living pet.',
         passiveHooks: {
           noPetBonus: { damageBonus: 0.30, pierceAdd: 1, tag: 'projectile' },
         },

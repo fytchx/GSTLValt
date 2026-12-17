@@ -177,7 +177,7 @@ export const SurvivorsGame: React.FC = () => {
             actIndex: sim.act.index,
             actDuration: sim.act.duration,
           },
-          Math.random,
+          sim.rng.lootRng,
           () => itemId(s),
         );
         s.gold += rewards.gold;
