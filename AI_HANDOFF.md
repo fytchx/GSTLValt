@@ -27,6 +27,9 @@ Start every session like this:
   - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
+### MASTER SPEC (owner, 2026-12-17), read first
+`docs/master/` is now the source of truth (index in `00_INDEX.md`, roadmap in `07_ROADMAP.md`, open calls in `08_OWNER_DECISIONS.md`). It supersedes the Hunter-polish queue below. Goal: master and lock in the look and identity of what exists, no redo.
+
 ### Roles (owner, 2026-12-17)
 - **Gemini = art, end to end**: sprites, animation strips, icons, UI frames and VFX. It cuts and packs them (Pillow-only scripts + manifests) and wires them into the game (atlas/pack, ATLAS_REF/ART_HEIGHT, pose maps, icon ids, CSS skins). It changes no gameplay, balance, save or system logic. After each drop it sends a contact sheet + bundle and STOPS.
 - **Hark = everything else**: gameplay, systems, UI behaviour/layout logic, balance, saves, tests, and review of Gemini's wiring.
