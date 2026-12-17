@@ -919,6 +919,11 @@ export class SurvivorsRenderer {
   zoom = 1;
   /** Reusable y-sort buffer (avoids per-frame object allocations). */
   private drawPool: { fy: number; kind: 0 | 1 | 2; idx: number }[] = [];
+  private paladinVfx: { seal: HTMLImageElement; mace: HTMLImageElement; pillar: HTMLImageElement } | null = null;
+  private paladinStormT = -1;
+  private paladinStormDur = 1.15;
+  private paladinStormCooldown = 0;
+  private lastPaladinCaps = -1;
 
   constructor() {
     this.floor = buildFloor();
@@ -933,6 +938,19 @@ export class SurvivorsRenderer {
     this.shadow = shadowSprite();
     this.fxa = getFxAtlas();
     this.digits = digitSprite();
+    if (typeof Image !== 'undefined') {
+      const base = (import.meta.env?.BASE_URL ?? '/');
+      const loadImg = (name: string) => {
+        const im = new Image();
+        im.src = `${base}assets/vfx/${name}`;
+        return im;
+      };
+      this.paladinVfx = {
+        seal: loadImg('paladin_seal.png'),
+        mace: loadImg('paladin_mace.png'),
+        pillar: loadImg('paladin_pillar.png'),
+      };
+    }
   }
 
   draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
@@ -1698,6 +1716,7 @@ export class SurvivorsRenderer {
     // sprite VFX (cast / hit / blink clips queued by the sim)
     this.vfx.consume(sim, this.reducedFx);
     this.vfx.draw(ctx, Math.min(100, frameDt * 1000));
+    this.drawPaladinBurst(ctx, sim, frameDt);
     ctx.restore();
     ctx.globalAlpha = 1;
 
@@ -1848,6 +1867,78 @@ export class SurvivorsRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
+
+  /** Multilayered Paladin Zealotry / Tempest VFX: rotating seal + 4f slam pillar + 3 orbiting sun-maces. */
+  private drawPaladinBurst(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, frameDt: number): void {
+    const pv = this.paladinVfx;
+    if (!pv || sim.cls.id !== 'paladin') return;
+    if (this.paladinStormCooldown > 0) this.paladinStormCooldown = Math.max(0, this.paladinStormCooldown - frameDt);
+    if (this.lastPaladinCaps === -1) this.lastPaladinCaps = sim.resourceCaps;
+    const isFullBurst = sim.resourceCaps > this.lastPaladinCaps;
+    this.lastPaladinCaps = sim.resourceCaps;
+    if (isFullBurst) {
+      this.paladinStormT = 0;
+      this.paladinStormDur = 1.25;
+      this.paladinStormCooldown = 0.6;
+    } else if (this.paladinStormT < 0 && this.paladinStormCooldown <= 0 && sim.castFlash > 0.14) {
+      this.paladinStormT = 0;
+      this.paladinStormDur = 0.72;
+      this.paladinStormCooldown = 2.6;
+    }
+    if (this.paladinStormT < 0) return;
+    const t = this.paladinStormT;
+    const dur = this.paladinStormDur;
+    this.paladinStormT += frameDt;
+    if (this.paladinStormT >= dur) {
+      this.paladinStormT = -1;
+      return;
+    }
+    const p = t / dur;
+    const fade = p < 0.15 ? p / 0.15 : Math.max(0, 1 - (p - 0.15) / 0.85);
+    const fxAlpha = this.reducedFx ? 0.55 : 0.92;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Layer 1: rotating golden sun-seal ring under the Paladin
+    if (pv.seal.complete && pv.seal.naturalWidth > 0) {
+      const sz = 112 + p * 68;
+      ctx.save();
+      ctx.translate(sim.px, sim.py + 12);
+      ctx.scale(1, 0.58);
+      ctx.rotate(t * 1.4);
+      ctx.globalAlpha = fade * 0.72 * fxAlpha;
+      ctx.drawImage(pv.seal, -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    }
+
+    // Layer 2: 4-frame vertical golden slam pillar burst
+    if (pv.pillar.complete && pv.pillar.naturalWidth > 0 && t < 0.58) {
+      const fi = Math.min(3, Math.floor((t / 0.58) * 4));
+      const pw = 160;
+      const ph = 180;
+      ctx.globalAlpha = Math.min(1, (1 - t / 0.58) * 1.4) * fxAlpha;
+      ctx.drawImage(pv.pillar, fi * 256, 0, 256, 256, sim.px - pw / 2, sim.py + 18 - ph, pw, ph);
+    }
+
+    // Layer 3: 3 orbiting sun-maces spinning around the Paladin
+    if (pv.mace.complete && pv.mace.naturalWidth > 0 && t >= 0.06) {
+      const orbitR = 34 + Math.sin(Math.min(1, p * 1.6) * Math.PI * 0.5) * 42;
+      const count = dur > 1 ? 3 : 2;
+      const ms = dur > 1 ? 52 : 42;
+      ctx.globalAlpha = fade * fxAlpha;
+      for (let i = 0; i < count; i++) {
+        const ang = t * 7.2 + (i * Math.PI * 2) / count;
+        const mx = sim.px + Math.cos(ang) * orbitR;
+        const my = sim.py + 4 + Math.sin(ang) * orbitR * 0.58;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.drawImage(pv.mace, -ms / 2, -ms / 2, ms, ms);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
 
   /** Acts step 2: blood trail, Sacrifice Ring, grate glow + lockdown fence, lit braziers, kindled flame. */
   private drawSecrets(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, left: number, right: number, top: number, bottom: number): void {
