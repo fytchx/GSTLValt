@@ -12,35 +12,55 @@ export class Atlas {
   private tints = new Map<string, Src>();
   private listeners: (() => void)[] = [];
 
-  load(url: string): void {
+  load(url: string, attempt = 0): void {
     if (typeof Image === 'undefined') return; // tests / SSR
     const img = new Image();
     img.onload = () => {
-      const flip = document.createElement('canvas');
-      flip.width = img.width;
-      flip.height = img.height;
-      const fg = flip.getContext('2d')!;
-      fg.translate(img.width, 0);
-      fg.scale(-1, 1);
-      fg.drawImage(img, 0, 0);
-      const white = (src: Src) => {
-        const c = document.createElement('canvas');
-        c.width = img.width;
-        c.height = img.height;
-        const g = c.getContext('2d')!;
-        g.drawImage(src, 0, 0);
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, c.width, c.height);
-        return c;
-      };
-      this.srcs = [img, flip, white(img), white(flip)];
+      // Mark atlas ready immediately so real sprites render even if variant canvases are slow or OOM
+      this.srcs = [img];
       this.tints.clear();
       this.ready = true;
+      try {
+        const flip = document.createElement('canvas');
+        flip.width = img.width;
+        flip.height = img.height;
+        const fg = flip.getContext('2d');
+        if (fg) {
+          fg.translate(img.width, 0);
+          fg.scale(-1, 1);
+          fg.drawImage(img, 0, 0);
+          this.srcs[1] = flip;
+        }
+        const white = (src: Src): Src | null => {
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const g = c.getContext('2d');
+          if (!g) return null;
+          g.drawImage(src, 0, 0);
+          g.globalCompositeOperation = 'source-in';
+          g.fillStyle = '#ffffff';
+          g.fillRect(0, 0, c.width, c.height);
+          return c;
+        };
+        const w0 = white(img);
+        if (w0) this.srcs[2] = w0;
+        if (this.srcs[1]) {
+          const w1 = white(this.srcs[1]);
+          if (w1) this.srcs[3] = w1;
+        }
+      } catch {
+        // Keep base img active if mobile WebView refuses extra full-atlas canvases
+      }
       for (const f of this.listeners) f();
       this.listeners.length = 0;
     };
-    img.src = url;
+    img.onerror = () => {
+      if (attempt < 2) {
+        setTimeout(() => this.load(url, attempt + 1), 400);
+      }
+    };
+    img.src = attempt > 0 ? `${url}${url.includes('?') ? '&' : '?'}r=${attempt}` : url;
   }
 
   onReady(f: () => void): void {
@@ -100,9 +120,11 @@ export class Atlas {
   }
 
   draw(ctx: CanvasRenderingContext2D, r: Rect, x: number, footY: number, h: number, flip: boolean, white: boolean, sheet?: string): void {
-    const src = this.srcs[(flip ? 1 : 0) + (white ? 2 : 0)];
+    const wantIdx = (flip ? 1 : 0) + (white ? 2 : 0);
+    const src = this.srcs[wantIdx] ?? this.srcs[flip ? 1 : 0] ?? this.srcs[0];
     if (!r || !src) return;
-    const sx = flip ? ATLAS.w - r[0] - r[2] : r[0];
+    const useFlip = flip && src === this.srcs[flip ? (white && this.srcs[3] ? 3 : 1) : 0] && !!this.srcs[1];
+    const sx = useFlip ? ATLAS.w - r[0] - r[2] : r[0];
     // Fixed-cell sheet scale: never normalize per frame so crouch/swing poses keep true proportions.
     const ref = this.sheetRef(sheet);
     const px = h / ref;
