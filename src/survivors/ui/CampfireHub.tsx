@@ -143,6 +143,9 @@ const MOVE_INFO: Record<string, { kind: string; desc: string }> = {
   armsCharge: { kind: 'Manual Dash', desc: 'Invulnerable charge that slams and stuns foes for 1.0s.' },
   furyEnrage: { kind: 'Utility', desc: 'Enrage for 4s: +35% Attack Speed and +20% Move Speed.' },
   protectionBulwark: { kind: 'Defensive', desc: 'Shield Wall for 4s (+50% Defense) and knocks back nearby foes.' },
+  disengage: { kind: 'Manual Dash', desc: 'Leap backward ~200 px with brief invulnerability to escape danger.' },
+  packRush: { kind: 'Utility', desc: 'Surge forward with your pack: +30% Move Speed for 2s.' },
+  trapRoll: { kind: 'Manual Dash', desc: 'Invulnerable tumble that drops an armed Snare Trap at your destination.' },
   pyromancyToggle: { kind: 'Toggle', desc: 'Ignite Pyromancy Rush: +45% Move Speed, leaving Pyre flames behind.' },
   arcanistBlink: { kind: 'Manual Dash', desc: 'Arcane warp with 1.5s invulnerability and chilling blast at arrival.' },
   cryomancyIceBlock: { kind: 'Defensive', desc: 'Encase in ice for 3s: full invulnerability while freezing foes.' },
@@ -215,7 +218,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   const activeMoveId =
     setup.dashId && unlockedMoves.includes(setup.dashId) ? setup.dashId : unlockedMoves[0] ?? cls.dash.id;
   const move = MOVEMENT[activeMoveId as keyof typeof MOVEMENT] ?? MOVEMENT[cls.dash.id];
-  const moveInfo = MOVE_INFO[activeMoveId] ?? MOVE_INFO[cls.dash.id];
+  const moveInfo = MOVE_INFO[activeMoveId] ?? MOVE_INFO[cls.dash.id] ?? { kind: 'Manual Ability', desc: move.name };
 
   const pickClass = (id: ClassId) => {
     if (id === setup.classId) return;
