@@ -31,6 +31,7 @@ Start every session like this:
 - **Gemini = art, end to end**: sprites, animation strips, icons, UI frames and VFX. It cuts and packs them (Pillow-only scripts + manifests) and wires them into the game (atlas/pack, ATLAS_REF/ART_HEIGHT, pose maps, icon ids, CSS skins). It changes no gameplay, balance, save or system logic. After each drop it sends a contact sheet + bundle and STOPS.
 - **Hark = everything else**: gameplay, systems, UI behaviour/layout logic, balance, saves, tests, and review of Gemini's wiring.
 - The owner pulls bundles from both. Gemini: always `git fetch && git reset --hard origin/main` before starting.
+- **Delivery (both AIs):** hand over ONE file, a git bundle of `origin/main..main` (a .bundle, or a .zip with the .bundle inside). The owner downloads it and types `dsync` in Termux, which runs `scripts/dsync.sh`: it picks the newest .bundle/.zip in Downloads, pulls it into main, pushes, and files it away. Never ask the owner to run other git commands.
 
 ### What's Left (owner order, 2026-12-17)
 1. **Polish Hunter.** Gemini: Hunter animation set to `docs/CLASS_ANIM_SPEC.md` (ranged bow attack), plus Wolf/Bear walk/attack/hit/death on the same 96px cell rules, and missing level-up card icons. Gemini also wires these in (new frames, icons, arrow sprite). Hark: companion offset/y-sort (the wolf currently draws on top of the hero), class outline thickness, empty-icon fallback.
