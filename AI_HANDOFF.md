@@ -27,6 +27,29 @@ Start every session like this:
   - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
+### Phases 1 & 2 Complete (2026-12-17, base `b60da7b`)
+- **Decisions logged (`docs/DECISIONS.md`):** Recorded approved recommendations from `docs/master/08_OWNER_DECISIONS.md`.
+- **Phase 1 — Render Foundation:**
+  - `scripts/art/pack.py`: ported to Pillow-only (no numpy); recovered `hunter`, `wolf`, and `bear` source frames from `atlas.png` into `art/frames2/` & `pack.json`; re-padded all trimmed frames (Mage, Paladin, enemies, elites, NPCs, landmarks, pickups) into fixed cells with bottom-center foot pivots; emitted `cells`/`pivots` metadata in `atlasData.ts`.
+  - `src/survivors/canvas/atlas.ts`: fixed-cell sheet scaling (stopped per-frame height normalizing), foot-pivot alignment, removed dead `drawHeld`.
+  - `src/survivors/canvas/renderer.ts`: fixed 270 px-wide virtual buffer (`WORLD_TO_PX = 0.625`) with whole-number upscale `k = max(1, floor(devW / 270))`, separate half/quarter-res additive `glowBuf` for fog/ley glow/player aura/lights, integer virtual-px camera rounding & shake (capped at 3 vpx), removed bob/squash tweens (`squashY`, pickup/chest/trader bob), uniform `0.5` `FLOOR_SCALE`, unified y-sorted draw list (enemies, pets, hero), added `hunter: 44` to `ART_HEIGHT`, read pet height from `COMPANIONS`, removed duplicate `ATLAS_REF`, 1 vpx class-colored hero rim.
+  - `src/survivors/ui/SurvivorsHUD.tsx` & `survivors.css`: dropped `QUALITY_DPR` cap on world canvas backing store (full device DPR); added `image-rendering: pixelated; image-rendering: crisp-edges;` to `.sv-canvas`.
+  - `src/survivors/engine/sim.ts`: improved pet idle follow offset (`-faceX * 30`, `+8`, min 22u from hero).
+- **Phase 2 — Correctness Fixes (`tests/phase2Fixes.test.ts`, 11 tests):**
+  - Endless now keeps spawning enemies/elites after the Warden dies (`wardenSpawned && warden?.alive`).
+  - `migrate()` preserves v5+ saves (`r.version < 5` guard instead of `< SAVE_VERSION`).
+  - 4 shared abilities (`soulHarvest`, `chainFrost`, `cinderRing`, `spireBolt`) now unlock via secret seals (`firstMartyr`, `sunkenCell`, `ashenPenance`, `blindJailer`) with `secretsFound` passed into `AltarContext`.
+  - Added 4-step `ABILITY_LEVEL_EFFECTS` for all 6 Paladin abilities per `03_CLASSES.md` §6.4 (`classParity.json` regenerated; only Paladin `purgingFlame` changed 5033 -> 5048).
+  - Fixed 4 Hunter talent deltas (`heavy_draw`, `snipers_patience`, `wider_snare`, `fast_arming`) and renamed `Hunter's Mark` -> `Quarry Mark` and `Lone Wolf` -> `Solitary Draw`.
+  - Fixed Snare Trap arm time (0.6 s default instead of `duration` 2.0 s, including the cast caller in `sim.ts`).
+  - Enemy damage scaling per 08 #40: flat in Act 1, `×(1 + 0.06 × min past act duration)` in Endless; removed dead `dmgScalePerMinute: 0.16` from `enemies.ts` and `balanceConfig.ts`.
+  - Fixed Ley-Storm banner text (only promises 2x XP, not Gold).
+  - Soul-Echo no longer spawns on run 1 when `lastEcho` is absent.
+  - End-of-run loot (`runRewards`) now uses `sim.rng.lootRng` instead of `Math.random`.
+  - Pet stats updated to 75% HP inherit, 12 s respawn, and 320u hard leash; Hunter `role` set to `'ranged'`.
+- **Checks:** `npx tsc --noEmit`, `npm test` (including `phase2Fixes.test.ts` + `classParity.test.ts`), and `npx vite build` all green.
+- **What's Next (after owner phone check):** Phase 3 — master 64-color palette, `pixelize.py`, `artlint.py`, contact-sheet script, and the Warrior identity pilot.
+
 ### MASTER SPEC (owner, 2026-12-17), read first
 `docs/master/` is now the source of truth (index in `00_INDEX.md`, roadmap in `07_ROADMAP.md`, open calls in `08_OWNER_DECISIONS.md`). It supersedes the Hunter-polish queue below. Goal: master and lock in the look and identity of what exists, no redo.
 
