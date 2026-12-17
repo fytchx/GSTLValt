@@ -20,6 +20,22 @@ interface CampfireSceneProps {
  * automatically arranges them in an arc around the fire.
  */
 function slotPosition(index: number, total: number, v2 = false): { left: string; top: string } {
+  if (total === 4) {
+    const presets = v2
+      ? [
+          { left: '16%', top: '65%' },
+          { left: '38%', top: '44%' },
+          { left: '62%', top: '44%' },
+          { left: '84%', top: '65%' },
+        ]
+      : [
+          { left: '16%', top: '52%' },
+          { left: '38%', top: '30%' },
+          { left: '62%', top: '30%' },
+          { left: '84%', top: '52%' },
+        ];
+    return presets[index];
+  }
   if (total === 3) {
     // v2: heroes flank the fire painted into bg_campfire (fire at ~68% of the stage)
     const presets = v2

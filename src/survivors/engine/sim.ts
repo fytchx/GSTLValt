@@ -23,6 +23,7 @@ import {
   MIMIC_ELITE,
   TRADER_RULES,
   CLASSES,
+  companionDef,
   ENEMIES,
   MAX_ABILITIES,
   MAX_ABILITY_LEVEL,
@@ -229,6 +230,14 @@ export interface Pet {
   scale: number;
   facing: number;
   alive: boolean;
+  /** Data-driven companion definition id (e.g. 'wolf', 'bear'). */
+  companionId?: string;
+  /** Atlas sprite key for rendering animated frames. */
+  spriteKey?: string;
+  /** Remaining seconds to display the attack animation. */
+  attackAnim?: number;
+  /** Whether the pet moved this tick (walk vs idle anim). */
+  moving?: boolean;
 }
 
 export interface Trap {
@@ -401,6 +410,8 @@ export interface SimOptions {
   specIds?: string[];
   specTalents?: SpecTalentNode[];
   dashId?: string;
+  /** Optional override for companion roster ids (defaults to cls.defaultCompanions). */
+  companionIds?: string[];
   /** Optional snapshot from the player's previous run for Soul-Echo encounters. */
   lastEcho?: SoulEchoSnapshot;
   /** Endless Descent: the Warden's death doesn't end the run; scaling continues past the act. */
@@ -435,6 +446,7 @@ export class SurvivorsSim {
   killPos: number[] = [];
   killKind: string[] = [];
   readonly cls: ClassDef;
+  private readonly companionRoster: string[];
   readonly move: MovementDef;
   readonly base: RunStats;
   readonly endless: boolean;
@@ -646,6 +658,7 @@ export class SurvivorsSim {
 
   constructor(opts: SimOptions = {}) {
     this.cls = CLASSES[opts.classId ?? 'warrior'];
+    this.companionRoster = opts.companionIds?.length ? opts.companionIds : (this.cls.defaultCompanions ?? ['wolf']);
     this.rng = createRunRng(opts.seed ?? 1);
     this.seedCode = this.rng.code;
     this.rand = this.rng.combatRng;
@@ -1790,6 +1803,9 @@ export class SurvivorsSim {
             attackCd: 0.2, respawnTimer: 0, tempLife: ts.duration,
             damageInherit: ts.damageInherit, hpInherit: 0.4, scale: 0.9,
             facing: 1, alive: true,
+            companionId: this.companionRoster[k % this.companionRoster.length],
+            spriteKey: companionDef(this.companionRoster[k % this.companionRoster.length]).spriteKey,
+            attackAnim: 0, moving: false,
           });
         }
       }
@@ -4189,30 +4205,38 @@ export class SurvivorsSim {
     const temp = this.pets.filter((pt) => pt.tempLife > 0);
     while (perm.length < count) {
       const ang = (perm.length / count) * Math.PI * 2;
-      const mhp = Math.max(20, this.maxHp * hpInh);
+      const cDef = companionDef(this.companionRoster[perm.length % this.companionRoster.length]);
+      const mhp = Math.max(20, this.maxHp * hpInh * cDef.hpMul);
       perm.push({
         x: this.px + Math.cos(ang) * 32,
         y: this.py + Math.sin(ang) * 32,
         hp: mhp,
         maxHp: mhp,
-        radius: 14 * scale,
+        radius: cDef.radius * scale,
         attackCd: 0.1,
         respawnTimer: 0,
         tempLife: 0,
-        damageInherit: dmgInh,
-        hpInherit: hpInh,
+        damageInherit: dmgInh * cDef.damageMul,
+        hpInherit: hpInh * cDef.hpMul,
         scale,
         facing: 1,
         alive: true,
+        companionId: cDef.id,
+        spriteKey: cDef.spriteKey,
+        attackAnim: 0,
+        moving: false,
       });
     }
     for (let i = 0; i < count; i++) {
       const pt = perm[i];
-      pt.damageInherit = dmgInh;
-      pt.hpInherit = hpInh;
+      const cDef = companionDef(pt.companionId ?? this.companionRoster[i % this.companionRoster.length]);
+      pt.companionId = cDef.id;
+      pt.spriteKey = cDef.spriteKey;
+      pt.damageInherit = dmgInh * cDef.damageMul;
+      pt.hpInherit = hpInh * cDef.hpMul;
       pt.scale = scale;
-      pt.radius = 14 * scale;
-      pt.maxHp = Math.max(20, this.maxHp * hpInh);
+      pt.radius = cDef.radius * scale;
+      pt.maxHp = Math.max(20, this.maxHp * hpInh * cDef.hpMul);
       if (pt.hp > pt.maxHp) pt.hp = pt.maxHp;
     }
     this.pets = [...perm.slice(0, count), ...temp];
@@ -4247,6 +4271,7 @@ export class SurvivorsSim {
 
     let nextPets: Pet[] = [];
     for (const pt of this.pets) {
+      if (pt.attackAnim && pt.attackAnim > 0) pt.attackAnim = Math.max(0, pt.attackAnim - dt);
       if (pt.tempLife > 0) {
         pt.tempLife -= dt;
         if (pt.tempLife <= 0) continue;
@@ -4289,7 +4314,8 @@ export class SurvivorsSim {
           pt.x += (dx / d) * petSpeed * dt;
           pt.y += (dy / d) * petSpeed * dt;
         } else if (pt.attackCd <= 0) {
-          pt.attackCd = biteCd;
+          pt.attackCd = biteCd * companionDef(pt.companionId).attackCdMul;
+          pt.attackAnim = 0.34;
           const markMul = this.synergies.has('alphaPredator') && best.markTime > 0 ? 1.3 : 1;
           const prevCrit = this.critProcCd;
           const prevSrc = this.curSrc;

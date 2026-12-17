@@ -245,6 +245,8 @@ export interface ClassDefinition {
   // --- identity
   affinityTags: DamageTag[];
   dash: DashDefinition;
+  /** Default data-driven companion roster cycled when pets spawn. */
+  defaultCompanions?: string[];
   /** 3 starters, one per spec (spec.startingAbilityId). The spec picks it; the rest join the draft pool. */
   starters: [string, string, string];
   /** Class-locked draft abilities beyond the starters. */
@@ -447,6 +449,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     allowedArmorFamilies: ['medium'],
     allowedMainhandTypes: ['bow'],
     allowedOffhandTypes: ['quiver'],
+    defaultCompanions: ['wolf', 'bear'],
     affinityTags: ['physical', 'poison', 'projectile', 'aoe', 'dot'],
     dash: { id: 'disengage' },
     resource: {

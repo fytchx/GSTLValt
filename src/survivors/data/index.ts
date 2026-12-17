@@ -12,3 +12,4 @@ export * from './crates';
 export * from './vfx';
 export * from './balanceConfig';
 export * from './runEvents';
+export * from './companions';

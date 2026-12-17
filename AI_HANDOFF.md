@@ -1,7 +1,7 @@
 # AI HANDOFF — read this first
 
 Any AI (or human) continuing this project: start here. Updated at the end of
-every batch. Last update: 2026-12-12 10:23 PST (Gemini).
+every batch. Last update: 2026-12-17 08:15 PST (Gemini).
 
 ## >>> PICK UP HERE (2026-12-12, Active Tracker) <<<
 Start every session like this:
@@ -21,9 +21,15 @@ Start every session like this:
   - **Engine & Renderer (`sim.ts`, `renderer.ts`, `CampfireScene.tsx`, `vfx.ts`, `icons.ts`):** Implemented `Pet` AI (60% damage / 50% HP inherit, 10s respawn, utility targeting, `commandPetsSlam`), `Trap` arm/detonate/chain/stun/burn, `poison` DoT + `markTime`, `disengage`/`packRush`/`trapRoll` dashes, canvas rendering for pets & traps, and `HERO_ART_READY` fallback (`warrior`) until dedicated Hunter master art is added.
   - **Tests & Sim Lab (`tests/survivors.test.ts`, `scripts/balance-sim.ts`):** Added unit tests for Hound, Snare Trap, Serpent Sting poison, and Disengage; updated `--class=all` to iterate `CLASS_ORDER`. Verified Sim Lab: Lv 0 `smart` median `5:23` (Win `0%`, Warden `25%`), Lv 10 Rare + Tree Win `100%`, with `Beastmaster` (`10:51`), `Marksman` (`11:05`), and `Trapwright` (`11:00`) all within ~2% parity.
 
+- **Batch 8 (current commit — Full Hunter Art, Sprite Animations & Data-Driven Companions)**:
+  - **Static Hero & UI Art:** Added `public/assets/heroes/hunter_{camp,full,bust}.webp`, `companion_{wolf,bear}.webp`, `src/survivors/ui/kit/portrait_hunter.png`, `screens/crest_hunter{,_dim}.png`, `screens/splash_hunter.jpg`, `screens/tree_hunter.jpg`, and `icons/bannerHunter.png`.
+  - **Ability, Spec & Dash Icons:** Added 12 custom icons in `src/survivors/ui/icons/` (`spec_beastmaster`, `spec_marksman`, `spec_trapwright`, `companionHound`, `aimedShot`, `snareTrap`, `multiShot`, `serpentSting`, `explosiveShot`, `disengage`, `packRush`, `trapRoll`), removed temporary aliases in `icons.ts`, and added the 6 spell icons to `SPELL_IDS`.
+  - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
+  - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
+
 ### What's Left (Next Batches in Order)
-1. **Hunter Dedicated Art & Polish (Optional / When Ready):**
-   - Add dedicated Hunter hero model/portrait/crest/splash assets and wire `HERO_ART_READY.hunter = true` in `CampfireScene.tsx`, plus custom pixel icons for Hunter abilities/talents.
+1. **Revamp Warrior, Mage & Paladin In-Game Models/Animations (Top Priority Art Follow-Up):**
+   - Regenerate Warrior, Mage, and Paladin animated sprite strips using the same magenta-keyed workflow and quality bar as Hunter/Wolf/Bear.
 2. **Rogue Class (Planned Later):**
    - Medium armor, 1H dagger + tome, dual-wield 2nd dagger unlocked at Spec 3, shares `poison` tag & tome offense pool.
 

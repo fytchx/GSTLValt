@@ -47,18 +47,6 @@ const ALIAS: Record<string, string> = {
   radiantDamage: 'radiant',
   poisonDamage: 'bloodLeech',
   poison: 'bloodLeech',
-  companionHound: 'furyEnrage',
-  aimedShot: 'crit',
-  snareTrap: 'leySnare',
-  multiShot: 'boneVolley',
-  serpentSting: 'rend',
-  explosiveShot: 'fireball',
-  disengage: 'blink',
-  packRush: 'moveSpeed',
-  trapRoll: 'charge',
-  spec_beastmaster: 'furyEnrage',
-  spec_marksman: 'crit',
-  spec_trapwright: 'leySnare',
   venomousVolley: 'boneVolley',
   explosiveSnare: 'fireball',
   alphaPredator: 'crit',
@@ -117,6 +105,7 @@ const SPELL_IDS = new Set([
   'bloodLeech', 'leySnare', 'seismicShatter', 'thunderAxes', 'arcaneMeteor', 'slotEmpty', 'slotLocked',
   'zealotStrike', 'hallowedGround', 'judgment', 'brandOfFaith', 'blessedBanner', 'purgingFlame',
   'sanctifiedShield', 'martyrsVow', 'wrathOfTheSpire',
+  'companionHound', 'aimedShot', 'snareTrap', 'multiShot', 'serpentSting', 'explosiveShot',
 ]);
 export const isSpellIcon = (id: string) => SPELL_IDS.has(id);
 

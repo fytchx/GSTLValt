@@ -1443,18 +1443,31 @@ export class SurvivorsRenderer {
     for (const pt of sim.pets) {
       if (!pt.alive) continue;
       if (pt.x < left || pt.x > right || pt.y < top || pt.y > bottom) continue;
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.scale(pt.facing, 1);
-      ctx.fillStyle = pt.tempLife > 0 ? 'rgba(126, 230, 149, 0.65)' : '#7ee695';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, pt.radius, pt.radius * 0.72, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#18241d';
-      ctx.beginPath();
-      ctx.arc(pt.radius * 0.45, -2, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const petKey = pt.spriteKey ?? 'wolf';
+      const petAnim = pt.attackAnim && pt.attackAnim > 0 ? 'attack' : 'walk';
+      const petFrames = art ? (this.atlas.frames(petKey, petAnim) ?? this.atlas.frames(petKey, 'idle')) : null;
+      if (petFrames && petFrames.length) {
+        const fps = petAnim === 'attack' ? 12 : 8;
+        const fr = petFrames[((sim.time * fps) | 0) % petFrames.length];
+        const ph = (petKey === 'bear' ? 58 : 44) * pt.scale;
+        ctx.save();
+        if (pt.tempLife > 0) ctx.globalAlpha = 0.72;
+        this.atlas.draw(ctx, fr, pt.x, pt.y + pt.radius * 0.6, ph, pt.facing < 0, false, petKey);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.scale(pt.facing, 1);
+        ctx.fillStyle = pt.tempLife > 0 ? 'rgba(126, 230, 149, 0.65)' : '#7ee695';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.radius, pt.radius * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#18241d';
+        ctx.beginPath();
+        ctx.arc(pt.radius * 0.45, -2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       if (pt.hp < pt.maxHp) {
         const bw = 24;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
