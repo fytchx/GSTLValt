@@ -1,75 +1,75 @@
-"""Pack art/frames/*.png + floor tiles into one atlas for the game.
-Writes src/survivors/canvas/art/atlas.png and atlasData.ts.
+"""Pack art/frames/*.png + art/frames2/*.png + floor tiles into one atlas for the game.
+Pillow-only (no numpy). Writes src/survivors/canvas/art/atlas.png and atlasData.ts.
 
-Usage: python3 scripts/art/extract.py && python3 scripts/art/pack.py
+Usage: python3 scripts/art/pack.py
 """
-import json, os
-import numpy as np
-from PIL import Image
+import json
+import os
+from PIL import Image, ImageChops
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FR = os.path.join(ROOT, 'art', 'frames')
 OUT = os.path.join(ROOT, 'src', 'survivors', 'canvas', 'art')
 
 # animation names -> frame indices in each sheet (reading order)
-# (Old art v2 / extract_v2.py retired 2026-12-09.)
-# art/frames/v2.json). Pickups still come from the v1 sheet.
+# Pickups still include the v1 sheet entries (gem, gold, scrap).
 ANIMS = {
     'pickups': {'gem': [0], 'gold': [1], 'scrap': [2]},
 }
-# characters, floor, props and the new pickups: master asset pack
-# (scripts/art/extract_pack.py -> art/frames2/pack.json)
+# characters, floor, props and the new pickups: master asset pack + recovered hunter/wolf/bear
 FR2 = os.path.join(ROOT, 'art', 'frames2')
 V2 = json.load(open(os.path.join(FR2, 'pack.json')))
 # white effect shapes (tinted at runtime) go in their own small atlas
 FX = {'slash': [0, 1, 2], 'nova': [3, 4, 5], 'axe': [6, 7, 8], 'ball': [9], 'fireball': [10], 'ring': [11], 'arrow': [12], 'streak': [13], 'star': [14]}
 
-# floor sheet tile grid (x0, x1) / (y0, y1) measured from art/source/floor.jpg
-FLOOR_GRID = 4
 TILE = 64
 # 1 px dark outline around every sprite so characters pop off the dark floor.
-# The atlas grows each frame by OUTLINE px on every side; atlas.ts compensates
-# so on-screen sizes stay the same.
 OUTLINE = 1
 OUTLINE_RGBA = (14, 10, 18, 255)
 
 
 def outline(im):
-    """Pad by OUTLINE and paint a dark ring (8-neighbour) under the sprite."""
+    """Pad by OUTLINE and paint a dark ring (8-neighbour) under the sprite. Pillow-only."""
     if OUTLINE <= 0:
         return im
-    a = np.array(im)
-    alpha = a[..., 3] > 96
-    h, w = alpha.shape
+    im = im.convert('RGBA')
+    w, h = im.size
     o = OUTLINE
-    pad = np.zeros((h + 2 * o, w + 2 * o), bool)
+    # Threshold alpha > 96 to binary mask
+    alpha = im.split()[3].point(lambda p: 255 if p > 96 else 0)
+    padded_w, padded_h = w + 2 * o, h + 2 * o
+    dilated = Image.new('L', (padded_w, padded_h), 0)
     for dy in range(-o, o + 1):
         for dx in range(-o, o + 1):
-            pad[o + dy:o + dy + h, o + dx:o + dx + w] |= alpha
-    out = np.zeros((h + 2 * o, w + 2 * o, 4), np.uint8)
-    out[pad] = OUTLINE_RGBA
-    inner = out[o:o + h, o:o + w]
-    keep = a[..., 3] > 96
-    inner[keep] = a[keep]
-    inner[keep, 3] = 255
-    return Image.fromarray(out, 'RGBA')
+            layer = Image.new('L', (padded_w, padded_h), 0)
+            layer.paste(alpha, (o + dx, o + dy))
+            dilated = ImageChops.lighter(dilated, layer)
+    out = Image.new('RGBA', (padded_w, padded_h), (0, 0, 0, 0))
+    ring = Image.new('RGBA', (padded_w, padded_h), OUTLINE_RGBA)
+    out.paste(ring, (0, 0), dilated)
+    # Composite inner sprite where alpha > 96 with full opacity
+    inner = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    inner.paste(im, (0, 0))
+    inner.putalpha(alpha)
+    out.paste(inner, (o, o), inner)
+    return out
+
+
+def pad_to_cell(im, cw, ch):
+    """Center horizontally and bottom-align into a fixed cw x ch canvas."""
+    im = im.convert('RGBA')
+    if im.size == (cw, ch):
+        return im
+    canvas = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
+    dx = (cw - im.width) // 2
+    dy = ch - im.height
+    canvas.paste(im, (dx, dy))
+    return canvas
 
 
 def floor_tiles():
     # pack tiles are 32 px; the floor draws 64 px cells, so double them (nearest)
     return [Image.open(os.path.join(FR2, f)).convert('RGBA').resize((TILE, TILE), Image.NEAREST) for f in V2['floor']]
-
-
-def floor_tiles_v1():
-    src = Image.open(os.path.join(ROOT, 'art', 'source', 'floor.jpg')).convert('RGB')
-    cw, ch = src.width // FLOOR_GRID, src.height // FLOOR_GRID
-    tiles = []
-    for gy in range(FLOOR_GRID):
-        for gx in range(FLOOR_GRID):
-            t = src.crop((gx * cw, gy * ch, (gx + 1) * cw, (gy + 1) * ch)).resize((TILE, TILE), Image.BOX)
-            t = t.quantize(colors=20, method=Image.Quantize.MEDIANCUT).convert('RGBA')
-            tiles.append(t)
-    return tiles
 
 
 def shelf(items, W):
@@ -91,20 +91,48 @@ def shelf(items, W):
 def main():
     os.makedirs(OUT, exist_ok=True)
     items = []  # (key, image)
+    cells = {}  # sheet -> [w, h] (including OUTLINE)
+    pivots = {}  # sheet -> [px, py] (bottom-center feet in cell coords)
+
+    # Pickups: v1 + v2 combined into one fixed cell
+    pickup_raw = []
     for sheet, anims in ANIMS.items():
         for anim, idxs in anims.items():
             for k, i in enumerate(idxs):
-                items.append((f'{sheet}.{anim}.{k}', outline(Image.open(os.path.join(FR, f'{sheet}_{i}.png')).convert('RGBA'))))
+                pickup_raw.append((f'{sheet}.{anim}.{k}', Image.open(os.path.join(FR, f'{sheet}_{i}.png')).convert('RGBA')))
+    for name, f in V2['pickups'].items():
+        pickup_raw.append((f'pickups.{name}.0', Image.open(os.path.join(FR2, f)).convert('RGBA')))
+    pw = max(im.width for _, im in pickup_raw)
+    ph = max(im.height for _, im in pickup_raw)
+    if pw % 2 == 1:
+        pw += 1
+    if ph % 2 == 1:
+        ph += 1
+    for key, im in pickup_raw:
+        items.append((key, outline(pad_to_cell(im, pw, ph))))
+    cells['pickups'] = [pw + 2 * OUTLINE, ph + 2 * OUTLINE]
+    pivots['pickups'] = [pw // 2 + OUTLINE, ph + OUTLINE]
+
+    # Characters, enemies, elites, NPCs, landmarks (fixed cells per sheet)
     for char, anims in V2['anims'].items():
+        all_files = [f for files in anims.values() for f in files]
+        raw_imgs = {f: Image.open(os.path.join(FR2, f)).convert('RGBA') for f in all_files}
+        cw = max(im.width for im in raw_imgs.values())
+        ch = max(im.height for im in raw_imgs.values())
+        if cw % 2 == 1:
+            cw += 1
+        if ch % 2 == 1:
+            ch += 1
+        cells[char] = [cw + 2 * OUTLINE, ch + 2 * OUTLINE]
+        pivots[char] = [cw // 2 + OUTLINE, ch + OUTLINE]
         for anim, files in anims.items():
             for k, f in enumerate(files):
-                items.append((f'{char}.{anim}.{k}', outline(Image.open(os.path.join(FR2, f)).convert('RGBA'))))
-    for name, f in V2['pickups'].items():
-        items.append((f'pickups.{name}.0', outline(Image.open(os.path.join(FR2, f)).convert('RGBA'))))
+                items.append((f'{char}.{anim}.{k}', outline(pad_to_cell(raw_imgs[f], cw, ch))))
+
     for i, f in enumerate(V2['props']):
-        # props match the doubled floor tiles
         im = Image.open(os.path.join(FR2, f)).convert('RGBA')
         items.append((f'prop.{i}', im.resize((im.width * 2, im.height * 2), Image.NEAREST)))
+
     fx_items = []
     for anim, idxs in FX.items():
         for k, i in enumerate(idxs):
@@ -119,6 +147,7 @@ def main():
         anim, k = key.split('.')
         fx_data.setdefault(anim, []).append((int(k), list(r)))
     fx_data = {a: [r for _, r in sorted(v)] for a, v in fx_data.items()}
+
     for i, t in enumerate(floor_tiles()):
         items.append((f'floor.{i}', t))
 
@@ -139,16 +168,23 @@ def main():
     data = {'w': W, 'h': H, 'sprites': {}}
     data['floor'] = [list(rects[f'floor.{i}']) for i in range(len(V2['floor']))]
     data['props'] = [list(rects[f'prop.{i}']) for i in range(len(V2['props']))]
-    # art px height of each character's standing frame: every frame of a
-    # character is drawn at one px scale (world height / ref) so poses line up
     data['ref'] = V2['ref']
+    data['cells'] = cells
+    data['pivots'] = pivots
     for sheet, a in anims.items():
         data['sprites'][sheet] = {anim: [list(r) for _, r in sorted(frames)] for anim, frames in a.items()}
     ts = (
         '// GENERATED by scripts/art/pack.py. Do not edit by hand.\n'
         '// Frame rects are [x, y, w, h] in atlas.png. Sprites face RIGHT.\n'
         'export type Rect = [number, number, number, number];\n'
-        'export interface AtlasData { w: number; h: number; floor: Rect[]; props: Rect[]; ref: Record<string, number>; sprites: Record<string, Record<string, Rect[]>> }\n'
+        'export interface AtlasData {\n'
+        '  w: number; h: number;\n'
+        '  floor: Rect[]; props: Rect[];\n'
+        '  ref: Record<string, number>;\n'
+        '  cells?: Record<string, [number, number]>;\n'
+        '  pivots?: Record<string, [number, number]>;\n'
+        '  sprites: Record<string, Record<string, Rect[]>>;\n'
+        '}\n'
         f'/** Dark outline padding (px) baked around every sprite frame. */\nexport const OUTLINE = {OUTLINE};\n'
         f'export const ATLAS: AtlasData = {json.dumps(data)};\n'
         '/** White FX shapes in fx.png, tinted at runtime. Shapes point RIGHT. */\n'
