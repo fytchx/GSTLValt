@@ -27,11 +27,16 @@ Start every session like this:
   - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
-### What's Left (Next Batches in Order)
-1. **Revamp Warrior, Mage & Paladin In-Game Models/Animations (Top Priority Art Follow-Up):**
-   - Regenerate Warrior, Mage, and Paladin animated sprite strips using the same magenta-keyed workflow and quality bar as Hunter/Wolf/Bear.
-2. **Rogue Class (Planned Later):**
-   - Medium armor, 1H dagger + tome, dual-wield 2nd dagger unlocked at Spec 3, shares `poison` tag & tome offense pool.
+### Roles (owner, 2026-12-17)
+- **Gemini = art only**: sprites, animation strips, icons, UI frames, VFX. Each art drop ships with its Pillow-only cut/pack script and manifest, then STOPS. No gameplay, UI or engine code.
+- **Hark = everything else**: wiring art into the game, gameplay, UI code, balance, saves, tests.
+- The owner pulls bundles from both. Gemini: always `git fetch && git reset --hard origin/main` before starting.
+
+### What's Left (owner order, 2026-12-17)
+1. **Polish Hunter.** Gemini: Hunter animation set to `docs/CLASS_ANIM_SPEC.md` (ranged bow attack), plus Wolf/Bear walk/attack/hit/death on the same 96px cell rules, and missing level-up card icons. Hark: companion offset/y-sort (the wolf currently draws on top of the hero), class outline thickness, empty level-up icon fallback, arrow readability.
+2. **Rogue class.** Hark: kit, specs, talents and code (medium armor, 1H dagger + tome, dual-wield 2nd dagger at Spec 3, shares the `poison` tag). Gemini: Rogue master/camp/bust art and the full animation set to spec from day one.
+3. **Polish all classes.** Gemini: Mage and Paladin redo like the Warrior (8ec4419), then a Warrior check against the spec. Hark: wiring and pose maps.
+4. **Gameplay + content expansion** (Acts 2+, Warden phases, Altar Tree, secrets).
 
 ## What this is
 Dreadspire: The Ley-Vaults — portrait mobile web survivors-like
