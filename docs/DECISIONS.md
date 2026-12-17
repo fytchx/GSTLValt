@@ -2,6 +2,20 @@
 
 The owner's decisions, newest first. When a decision changes, rewrite its entry instead of adding a contradicting line. Specs (CLASS_ITEM_ECONOMY_SPEC, SURVIVORS_MASTER_HANDOFF) say what was proposed. This file says what was chosen.
 
+## 2026-12-17: Master Spec (`docs/master/08_OWNER_DECISIONS.md`) — approved recommendations
+All recommendations in `docs/master/08_OWNER_DECISIONS.md` are adopted as approved unless changed by the owner. Key decisions relied on in Phases 1–2:
+- **#1 World buffer width:** 270 px virtual width for the world (×4 integer upscale on Galaxy A15 1080 px); UI layer stays 360 (×3). `WORLD_TO_PX = 0.625` (270 vpx = 432 world units).
+- **#2 Safe area:** draw world under the status/gesture bars; camera centred in the safe rect.
+- **#3 Hero rim:** class-coloured 1 px rim on heroes always on (integer offset, replacing sub-pixel 0.8 px outline).
+- **#4–#5 Class colours:** Warrior red, Paladin gold, Mage blue-violet, Hunter green, Rogue deep violet/black with chartreuse poison `#9be34a`. (Palette recolouring lands in Phases 3–4.)
+- **#9 Hit-freeze:** 40 ms on crits, elite kills, and bursts (Phase 6).
+- **#25 Pet HP & stats:** 75% base HP inherit (bear keeps ×1.45), 12 s respawn, 320u leash.
+- **#26 Hunter names:** Backleap, Keen Sight, Viper Barb, Quarry Mark, Solitary Draw (no WoW names).
+- **#28 Paladin level-up fix:** add `ABILITY_LEVEL_EFFECTS` for all 6 Paladin abilities per `03_CLASSES.md` §6.4; keep current scalar 1.08 until tuned.
+- **#40 Enemy damage scaling:** flat in Act 1; `×(1 + 0.06 × minutes past 10:00)` in Endless; remove unused `dmgScalePerMinute: 0.16`.
+- **#44 Seeded end-of-run loot:** end-of-run Gear Chest rolls use the run seed (`lootRng`).
+- **#51 Secret-seal unlocks:** the 4 undraftable shared abilities (`chainFrost`, `soulHarvest`, `spireBolt`, `cinderRing`) unlock through secret seals.
+
 ## 2026-12-09: Crafting, slots, menus
 
 ### Gear
