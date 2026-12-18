@@ -2,7 +2,7 @@ import { spawnRateBalanced, xpToNextBalanced } from './balanceConfig';
 
 // Prison enemies and the 10-minute run arc.
 
-export type EnemyKind = 'thrall' | 'stalker' | 'hexer' | 'warden';
+export type EnemyKind = 'thrall' | 'stalker' | 'hexer' | 'brute' | 'volatile' | 'imp' | 'warden';
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -28,6 +28,9 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'hexer', name: 'Ash Hexer', hp: 26, speed: 60, radius: 12, contactDamage: 4, xp: 3, color: '#a676e0',
     keepMin: 170, keepMax: 250, shotCooldown: 2.8, shotDamage: 10,
   },
+  brute: { kind: 'brute', name: 'Iron Brute', hp: 78, speed: 40, radius: 17, contactDamage: 12, xp: 4, color: '#9ab0c8' },
+  volatile: { kind: 'volatile', name: 'Blight Husk', hp: 22, speed: 94, radius: 11, contactDamage: 4, xp: 3, color: '#ff7a38' },
+  imp: { kind: 'imp', name: 'Rift Imp', hp: 12, speed: 128, radius: 8, contactDamage: 3, xp: 1, color: '#f05c84' },
   warden: { kind: 'warden', name: 'The Warden', hp: 82000, speed: 58, radius: 34, contactDamage: 88, xp: 0, color: '#eb5757', boss: true },
 };
 

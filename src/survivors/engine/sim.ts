@@ -1560,6 +1560,12 @@ export class SurvivorsSim {
       for (const o of this.queryCopy(e.x, e.y, 55)) if (o !== e) this.hurtEnemy(o, burst, false, false, false);
       this.inCorpseBurst = false;
     }
+    if (e.kind === 'volatile' && !this.inCorpseBurst) {
+      // Blight Husk pops in a fiery shockwave on death (pushes player to kite)
+      this.pushFx('nova', e.x, e.y, 0, 0, 56, '#ff7a38', 0.34);
+      const d = Math.hypot(this.px - e.x, this.py - e.y);
+      if (d <= 56 && this.hp > 0) this.hurtPlayer(Math.max(6, Math.round(ENEMIES[e.kind].contactDamage * 2.2)));
+    }
     if (this.enhancers.has('beaconOfZeal') && this.hp > 0 && this.rng.eventRng() < 0.08) {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.03 * this.base.healMul);
     }
@@ -1594,7 +1600,7 @@ export class SurvivorsSim {
     this.dropGem(e.x, e.y, ENEMIES[e.kind].xp);
     const gc = BALANCE_CONFIG.dropWeights.goldChance[e.kind] ?? 0;
     if (this.rng.lootRng() < gc) {
-      const baseGold = 1 + (e.kind === 'hexer' ? 1 : 0);
+      const baseGold = 1 + (e.kind === 'hexer' || e.kind === 'brute' ? 1 : 0);
       this.goldFound += Math.max(1, Math.round(baseGold * (this.mutator?.goldMul ?? 1)));
     }
     // Cinderheart: queue (never recurse into queries mid-iteration)

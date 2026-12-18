@@ -135,20 +135,21 @@ export const ACTS: Record<ActId, ActDefinition> = {
     floor: 'floor',
     // a wave shift every 2:30
     waves: [
+      // Wave 1 kept identical for seeded parity guard (0..90s), no Hexers in Wave 1
       { from: 0, name: 'The Cells', spawnMul: 1, mix: { thrall: 85, stalker: 15 } },
-      { from: 150, name: 'The Yard', spawnMul: 1.05, mix: { thrall: 62, stalker: 28, hexer: 10 } },
-      { from: 300, name: 'The Pits', spawnMul: 1.1, mix: { thrall: 52, stalker: 32, hexer: 16 } },
-      { from: 450, name: 'The Deep Block', spawnMul: 1.15, mix: { thrall: 45, stalker: 35, hexer: 20 } },
+      { from: 150, name: 'The Yard', spawnMul: 1.08, mix: { thrall: 42, stalker: 20, imp: 18, volatile: 10, hexer: 10 } },
+      { from: 300, name: 'The Pits', spawnMul: 1.14, mix: { thrall: 30, stalker: 20, imp: 16, brute: 12, volatile: 10, hexer: 12 } },
+      { from: 450, name: 'The Deep Block', spawnMul: 1.2, mix: { thrall: 22, stalker: 20, imp: 18, brute: 14, volatile: 12, hexer: 14 } },
     ],
     timeline: [
       { at: 150, type: 'elite', elite: 'jailerKrag' },
-      { at: 200, type: 'random', kind: 'mimic', chance: 0.65 },
-      { at: 240, type: 'random', kind: 'cursedObelisk', chance: 0.6 },
+      { at: 200, type: 'random', kind: 'mimic', chance: 1 },
+      { at: 240, type: 'random', kind: 'cursedObelisk', chance: 1 },
       { at: 300, type: 'elite', elite: 'vexIronBound' },
-      { at: 340, type: 'random', kind: 'wanderingPriest', chance: 0.55 },
-      { at: 380, type: 'random', kind: 'darkTrader', chance: 0.55 },
+      { at: 340, type: 'random', kind: 'wanderingPriest', chance: 1 },
+      { at: 380, type: 'random', kind: 'darkTrader', chance: 1 },
       { at: 450, type: 'elite', elite: 'pyreKeeperVane' },
-      { at: 490, type: 'random', kind: 'leyStormSurge', chance: 0.6 },
+      { at: 490, type: 'random', kind: 'leyStormSurge', chance: 1 },
       { at: 600, type: 'boss', boss: 'warden' },
     ],
     elites: {
