@@ -247,6 +247,8 @@ export interface ClassDefinition {
   dash: DashDefinition;
   /** Default data-driven companion roster cycled when pets spawn. */
   defaultCompanions?: string[];
+  /** Optional 3-layer burst VFX textures (under public/assets/vfx/). Data-driven. */
+  burstVfx?: { seal: string; pillar: string; orb: string };
   /** 3 starters, one per spec (spec.startingAbilityId). The spec picks it; the rest join the draft pool. */
   starters: [string, string, string];
   /** Class-locked draft abilities beyond the starters. */
@@ -436,6 +438,7 @@ export const CLASSES: Record<ClassId, ClassDefinition> = {
     color: '#d8433a',
     resourceColor: '#f0d27a',
     auraColor: '#ffd27a',
+    burstVfx: { seal: 'paladin_seal.png', pillar: 'paladin_pillar.png', orb: 'paladin_mace.png' },
   },
   hunter: {
     id: 'hunter',

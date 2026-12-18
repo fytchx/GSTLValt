@@ -27,6 +27,12 @@ Start every session like this:
   - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
+### Unified Hero Model + Campfire Cards + HUD Fixes (2026-12-17, base `b6a7f2a`)
+- **Universal hero scale (`HERO_HEIGHT = 41`, exact Mage reference size):** Measured real standing idle body heights (`warrior: 86, mage: 58, paladin: 60, hunter: 76`) in `art/frames2/pack.json` and repacked `atlas.png`, eliminating the ~40% Warrior/Hunter size drift.
+- **Data-driven class architecture:** Added `ClassDefinition.burstVfx` (`data/classes.ts`), replaced hardcoded `drawPaladinBurst` with generic `drawClassBurst` in `renderer.ts`, cleared per-class `POSE_BY_ID` / `POSE_BY_KIND` tables to enforce one 4-state contract (`idle`, `walk`, `attack`, `cast`).
+- **Campfire framed class cards:** Saved 5 Style #7 framed cards in `public/assets/cards/{warrior,mage,paladin,hunter,rogue}.webp`; `CampfireShowcase` now shows always-visible cards in the snap-scroll deck (zero phasing in/out).
+- **UI bug fixes:** Fixed top HUD timer overlap (`hud.css`) and Settings `ULTRA` preset button clipping (`uiPack.css`).
+
 ### Style #7 Hero Sheets Wired + Perf Tweak (2026-12-17, base `673aa39`)
 - **Style #7 (Angular Geometric Dark-Fantasy Cartoon)** locked as the game's art direction (`art/masters/style7_{warrior,mage,hunter,rogue}.webp`).
 - **Cut & packed into `atlas.png` (`2.08 MB`, Pillow-only `pack.py`):**

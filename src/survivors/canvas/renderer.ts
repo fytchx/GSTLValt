@@ -919,11 +919,11 @@ export class SurvivorsRenderer {
   zoom = 1;
   /** Reusable y-sort buffer (avoids per-frame object allocations). */
   private drawPool: { fy: number; kind: 0 | 1 | 2; idx: number }[] = [];
-  private paladinVfx: { seal: HTMLImageElement; mace: HTMLImageElement; pillar: HTMLImageElement } | null = null;
-  private paladinStormT = -1;
-  private paladinStormDur = 1.15;
-  private paladinStormCooldown = 0;
-  private lastPaladinCaps = -1;
+  private burstCache = new Map<string, { seal: HTMLImageElement; pillar: HTMLImageElement; orb: HTMLImageElement }>();
+  private burstT = -1;
+  private burstDur = 1.15;
+  private burstCooldown = 0;
+  private lastCaps = -1;
 
   constructor() {
     this.floor = buildFloor();
@@ -938,19 +938,7 @@ export class SurvivorsRenderer {
     this.shadow = shadowSprite();
     this.fxa = getFxAtlas();
     this.digits = digitSprite();
-    if (typeof Image !== 'undefined') {
-      const base = (import.meta.env?.BASE_URL ?? '/');
-      const loadImg = (name: string) => {
-        const im = new Image();
-        im.src = `${base}assets/vfx/${name}`;
-        return im;
-      };
-      this.paladinVfx = {
-        seal: loadImg('paladin_seal.png'),
-        mace: loadImg('paladin_mace.png'),
-        pillar: loadImg('paladin_pillar.png'),
-      };
-    }
+    // Class burst VFX textures load lazily from sim.cls.burstVfx (data-driven).
   }
 
   draw(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, cssW: number, cssH: number, dpr: number, frameDt = 1 / 60): void {
@@ -1716,7 +1704,7 @@ export class SurvivorsRenderer {
     // sprite VFX (cast / hit / blink clips queued by the sim)
     this.vfx.consume(sim, this.reducedFx);
     this.vfx.draw(ctx, Math.min(100, frameDt * 1000));
-    this.drawPaladinBurst(ctx, sim, frameDt);
+    this.drawClassBurst(ctx, sim, frameDt);
     ctx.restore();
     ctx.globalAlpha = 1;
 
@@ -1868,29 +1856,40 @@ export class SurvivorsRenderer {
   }
 
 
-  /** Multilayered Paladin Zealotry / Tempest VFX: rotating seal + 4f slam pillar + 3 orbiting sun-maces. */
-  private drawPaladinBurst(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, frameDt: number): void {
-    const pv = this.paladinVfx;
-    if (!pv || sim.cls.id !== 'paladin') return;
-    if (this.paladinStormCooldown > 0) this.paladinStormCooldown = Math.max(0, this.paladinStormCooldown - frameDt);
-    if (this.lastPaladinCaps === -1) this.lastPaladinCaps = sim.resourceCaps;
-    const isFullBurst = sim.resourceCaps > this.lastPaladinCaps;
-    this.lastPaladinCaps = sim.resourceCaps;
-    if (isFullBurst) {
-      this.paladinStormT = 0;
-      this.paladinStormDur = 1.25;
-      this.paladinStormCooldown = 0.6;
-    } else if (this.paladinStormT < 0 && this.paladinStormCooldown <= 0 && sim.castFlash > 0.14) {
-      this.paladinStormT = 0;
-      this.paladinStormDur = 0.72;
-      this.paladinStormCooldown = 2.6;
+  /** Generic data-driven 3-layer class burst VFX (reads sim.cls.burstVfx from classes.ts). */
+  private drawClassBurst(ctx: CanvasRenderingContext2D, sim: SurvivorsSim, frameDt: number): void {
+    const cfg = sim.cls.burstVfx;
+    if (!cfg || typeof Image === 'undefined') return;
+    let pv = this.burstCache.get(sim.cls.id);
+    if (!pv) {
+      const base = import.meta.env?.BASE_URL ?? '/';
+      const loadImg = (name: string) => {
+        const im = new Image();
+        im.src = `${base}assets/vfx/${name}`;
+        return im;
+      };
+      pv = { seal: loadImg(cfg.seal), pillar: loadImg(cfg.pillar), orb: loadImg(cfg.orb) };
+      this.burstCache.set(sim.cls.id, pv);
     }
-    if (this.paladinStormT < 0) return;
-    const t = this.paladinStormT;
-    const dur = this.paladinStormDur;
-    this.paladinStormT += frameDt;
-    if (this.paladinStormT >= dur) {
-      this.paladinStormT = -1;
+    if (this.burstCooldown > 0) this.burstCooldown = Math.max(0, this.burstCooldown - frameDt);
+    if (this.lastCaps === -1) this.lastCaps = sim.resourceCaps;
+    const isFullBurst = sim.resourceCaps > this.lastCaps;
+    this.lastCaps = sim.resourceCaps;
+    if (isFullBurst) {
+      this.burstT = 0;
+      this.burstDur = 1.25;
+      this.burstCooldown = 0.6;
+    } else if (this.burstT < 0 && this.burstCooldown <= 0 && sim.castFlash > 0.14) {
+      this.burstT = 0;
+      this.burstDur = 0.72;
+      this.burstCooldown = 2.6;
+    }
+    if (this.burstT < 0) return;
+    const t = this.burstT;
+    const dur = this.burstDur;
+    this.burstT += frameDt;
+    if (this.burstT >= dur) {
+      this.burstT = -1;
       return;
     }
     const p = t / dur;
@@ -1899,7 +1898,6 @@ export class SurvivorsRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Layer 1: rotating golden sun-seal ring under the Paladin
     if (pv.seal.complete && pv.seal.naturalWidth > 0) {
       const sz = 112 + p * 68;
       ctx.save();
@@ -1910,8 +1908,6 @@ export class SurvivorsRenderer {
       ctx.drawImage(pv.seal, -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
     }
-
-    // Layer 2: 4-frame vertical golden slam pillar burst
     if (pv.pillar.complete && pv.pillar.naturalWidth > 0 && t < 0.58) {
       const fi = Math.min(3, Math.floor((t / 0.58) * 4));
       const pw = 160;
@@ -1919,9 +1915,7 @@ export class SurvivorsRenderer {
       ctx.globalAlpha = Math.min(1, (1 - t / 0.58) * 1.4) * fxAlpha;
       ctx.drawImage(pv.pillar, fi * 256, 0, 256, 256, sim.px - pw / 2, sim.py + 18 - ph, pw, ph);
     }
-
-    // Layer 3: 3 orbiting sun-maces spinning around the Paladin
-    if (pv.mace.complete && pv.mace.naturalWidth > 0 && t >= 0.06) {
+    if (pv.orb.complete && pv.orb.naturalWidth > 0 && t >= 0.06) {
       const orbitR = 34 + Math.sin(Math.min(1, p * 1.6) * Math.PI * 0.5) * 42;
       const count = dur > 1 ? 3 : 2;
       const ms = dur > 1 ? 52 : 42;
@@ -1933,7 +1927,7 @@ export class SurvivorsRenderer {
         ctx.save();
         ctx.translate(mx, my);
         ctx.rotate(ang + Math.PI / 2);
-        ctx.drawImage(pv.mace, -ms / 2, -ms / 2, ms, ms);
+        ctx.drawImage(pv.orb, -ms / 2, -ms / 2, ms, ms);
         ctx.restore();
       }
     }
@@ -2344,7 +2338,7 @@ export class SurvivorsRenderer {
   weapon = 'w2';
   setWeapon(name: string | undefined, classId?: ClassId): void {
     if (!name) {
-      this.weapon = classId === 'paladin' ? 'w6' : classId === 'mage' ? 'w1' : 'w2';
+      void classId; this.weapon = 'w2';
       return;
     }
     let h = 0;
@@ -2377,7 +2371,8 @@ const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> =
 
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = {
-  warrior: 44, mage: 44, paladin: 47, hunter: 44, thrall: 36, stalker: 30, hexer: 36, warden: 84,
+  // All hero classes share ONE universal visual height (41 world px, matching Mage reference).
+  warrior: 41, mage: 41, paladin: 41, hunter: 41, rogue: 41, thrall: 36, stalker: 30, hexer: 36, warden: 84,
   // elites with their own bodies (about their old scaled-base size), the Mimic and the Dark Trader
   krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44, altar: 44,
 };
@@ -2388,16 +2383,9 @@ const POSE_FPS = 15;
  * Which pose strip a cast plays, per hero sheet: by ability id first, then by
  * ability kind, else the sheet's 'attack' strip. New abilities fall back cleanly.
  */
-const POSE_BY_ID: Record<string, Record<string, string>> = {
-  paladin: { judgment: 'overhead', blessedBanner: 'cast', ironAegis: 'cast', purgingFlame: 'slam', brandOfFaith: 'slam' },
-  warrior: { thunderClap: 'slam', battleShout: 'cast' },
-  mage: { arcaneOrb: 'orb', chainLightning: 'staff', frostNova: 'cast', boneVolley: 'staff' },
-};
-const POSE_BY_KIND: Record<string, Record<string, string>> = {
-  paladin: { nova: 'slam', shout: 'cast', aegis: 'cast' },
-  warrior: { nova: 'slam', shout: 'cast', aegis: 'cast' },
-  mage: { orb: 'orb', nova: 'cast', chain: 'staff', volley: 'staff', aegis: 'cast' },
-};
+// Unified 4-state contract: all classes share idle / walk / attack / cast via ability metadata.
+const POSE_BY_ID: Record<string, Record<string, string>> = {};
+const POSE_BY_KIND: Record<string, Record<string, string>> = {};
 function poseFor(sheet: string, abilityId: string): string {
   const id = POSE_BY_ID[sheet]?.[abilityId];
   if (id) return id;

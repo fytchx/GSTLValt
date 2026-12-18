@@ -4,6 +4,7 @@ import { V2Sheet } from './V2';
 import { SpritePreview } from './OrnateUI';
 import { classBanner } from './icons';
 import { UI_PACK } from './uiTheme';
+const heroCard = (id: ClassId) => `${import.meta.env.BASE_URL}assets/cards/${id}.webp`;
 
 interface CampfireSceneProps {
   selectedClass: ClassId;
@@ -270,7 +271,7 @@ export const CampfireShowcase: React.FC<{
 
       <div className="v2-car-track" ref={track} onScroll={onScroll}>
         {list.map((id, i) => {
-          const near = Math.abs(i - sel) <= ART_RANGE;
+          const near = true;
           const on = i === sel;
           return (
             <button
@@ -285,7 +286,8 @@ export const CampfireShowcase: React.FC<{
                 {near ? (
                   <img
                     className={`v2-hero-art${on ? '' : ' v2-car-dim'}`}
-                    src={campMissing.has(id) ? heroFull(id) : heroCamp(id)}
+                    src={heroCard(id)}
+                    style={{ borderRadius: '10px', objectFit: 'contain' }}
                     onError={(e) => {
                       if (campMissing.has(id)) return;
                       campMissing.add(id);

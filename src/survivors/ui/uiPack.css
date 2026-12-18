@@ -1196,12 +1196,15 @@
 }
 .ui-seg-row {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .ui-seg-btn {
-  flex: 1;
-  padding: 5px 8px !important;
-  font-size: 11px !important;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 4px !important;
+  font-size: 10px !important;
+  white-space: nowrap;
 }
 .ui-set-row {
   display: flex;

@@ -514,9 +514,9 @@
     }
   },
   "ref": {
-    "paladin": 61,
-    "warrior": 64,
-    "mage": 63,
+    "paladin": 60,
+    "warrior": 86,
+    "mage": 58,
     "thrall": 60,
     "stalker": 62,
     "hexer": 61,
@@ -528,7 +528,7 @@
     "trader": 63,
     "altar": 94,
     "portal": 94,
-    "hunter": 64,
+    "hunter": 76,
     "wolf": 46,
     "bear": 58
   },
