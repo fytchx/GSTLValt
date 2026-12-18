@@ -6,6 +6,7 @@ export type GraphicsPreset = 'battery' | 'balanced' | 'crisp' | 'ultra' | 'custo
 export type CameraZoom = 430 | 500 | 560;
 export type DprScale = 1 | 1.25 | 1.5 | 2;
 export type FogLevel = 'off' | 'low' | 'high';
+export type HudPreset = 'minimal' | 'optimal' | 'full';
 
 export interface Settings {
   /** floating: appears where you touch. dynamic: also follows your thumb.
@@ -22,6 +23,10 @@ export interface Settings {
   leftHanded: boolean;
   /** Scale factor for bottom HUD Health Globe & Manual Ability Medallion (0.8..1.35). */
   hudControlScale: number;
+  /** Bottom taskbar preset: minimal, optimal (default), or full. */
+  hudPreset: HudPreset;
+  /** Move Gold / Ley Gems / Kills from bottom taskbar up to the top bar. */
+  hudCurrencyTop: boolean;
   damageNumbers: boolean;
   /** reduced hides decorative ability flashes (enemy warnings stay). */
   effects: 'full' | 'reduced';
@@ -58,6 +63,8 @@ export const DEFAULT_SETTINGS: Settings = {
   fullSpeed: false,
   leftHanded: false,
   hudControlScale: 1,
+  hudPreset: 'optimal',
+  hudCurrencyTop: false,
   damageNumbers: true,
   effects: 'full',
   quality: 'medium',
@@ -109,6 +116,8 @@ function sanitize(s: Settings): Settings {
     stickSize: clamp(s.stickSize, 36, 90, DEFAULT_SETTINGS.stickSize),
     stickOpacity: clamp(s.stickOpacity, 0.15, 1, DEFAULT_SETTINGS.stickOpacity),
     hudControlScale: clamp(s.hudControlScale, 0.8, 1.35, DEFAULT_SETTINGS.hudControlScale),
+    hudPreset: (['minimal', 'optimal', 'full'].includes(s.hudPreset) ? s.hudPreset : DEFAULT_SETTINGS.hudPreset) as HudPreset,
+    hudCurrencyTop: typeof s.hudCurrencyTop === 'boolean' ? s.hudCurrencyTop : DEFAULT_SETTINGS.hudCurrencyTop,
     effects: s.effects === 'reduced' ? 'reduced' : 'full',
     quality: s.quality in QUALITY_DPR ? s.quality : DEFAULT_SETTINGS.quality,
     sfx: typeof s.sfx === 'boolean' ? s.sfx : DEFAULT_SETTINGS.sfx,

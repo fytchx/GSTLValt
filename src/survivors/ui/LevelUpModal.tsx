@@ -3,8 +3,15 @@ import { ABILITIES } from '../data/index';
 import type { Choice } from '../engine/sim';
 import { iconFor, TAG_ICON } from './icons';
 import { CURRENCY_ICONS } from './uiTheme';
-import { V2Button, V2Frame } from './V2';
-import type { V2Key } from './uiV2.gen';
+
+export interface LevelUpStats {
+  crit: number;
+  haste: number;
+  attackSpeed: number;
+  armorDr: number;
+  movePct: number;
+  multicast: number;
+}
 
 interface Props {
   level: number;
@@ -12,39 +19,49 @@ interface Props {
   rerolls: number;
   banishesLeft: number;
   pinnedId: string | null;
+  stats?: LevelUpStats;
   onPick: (i: number) => void;
   onReroll: () => void;
   onBanish: (i: number) => void;
   onPin: (i: number) => void;
 }
 
-function tallCardFrame(c: Choice): V2Key {
-  if (c.completesSynergy) return 'frame_card_tall_legendary';
-  if (c.rarity === 'epic') return 'frame_card_tall_epic';
-  if (c.rarity === 'rare' || c.type === 'unlock') return 'frame_card_tall_rare';
-  return 'frame_card_tall_common';
-}
+const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-/** Pause-on-level-up draft: pick 1 of 3 tall v2 cards, with synergy badges, Pin & Banish. */
+/** Pause-on-level-up draft reskinned with the gothic forged-iron & ley-crystal menu kit. */
 export const LevelUpModal: React.FC<Props> = ({
   level,
   choices,
   rerolls,
   banishesLeft,
   pinnedId,
+  stats,
   onPick,
   onReroll,
   onBanish,
   onPin,
 }) => (
   <div className="sv-modal v2-modal-backdrop">
-    <V2Frame frame="frame_window_thin" className="v2-modal-win v2-draft-win sv-enter-anim">
-      <div className="v2-modal-head">
+    <div className="hg-lu-win sv-enter-anim">
+      <div className="hg-lu-head">
         <h2>Level {level}</h2>
         <p>{choices[0]?.type === 'stat' ? 'Choose a stat blessing' : 'Choose an ability or upgrade'}</p>
       </div>
 
-      <div className="v2-draft-grid">
+      {stats && (
+        <div className="hg-lu-stats" aria-label="Current run stats">
+          <span>Crit <b>{pct(stats.crit)}</b></span>
+          <span>Haste <b>{pct(stats.haste)}</b></span>
+          <span>Atk <b>{pct(stats.attackSpeed)}</b></span>
+          <span>DR <b>{pct(stats.armorDr)}</b></span>
+          <span>Move <b>{stats.movePct >= 0 ? `+${pct(stats.movePct)}` : pct(stats.movePct)}</b></span>
+          {stats.multicast > 0 && <span>Multi <b>{pct(stats.multicast)}</b></span>}
+        </div>
+      )}
+
+      <div className="hg-divider" />
+
+      <div className="hg-lu-grid">
         {choices.map((c, i) => {
           const isPinned = pinnedId === c.id;
           const canBanish = banishesLeft > 0 && (c.type === 'unlock' || c.type === 'upgrade');
@@ -58,10 +75,9 @@ export const LevelUpModal: React.FC<Props> = ({
               : `Lv ${c.level}`;
 
           return (
-            <V2Frame
+            <div
               key={c.type + c.id}
-              frame={tallCardFrame(c)}
-              className={`v2-draft-card${c.completesSynergy ? ' syn-ready' : ''}${isPinned ? ' pinned' : ''}`}
+              className={`hg-lu-card${c.completesSynergy ? ' syn-ready' : ''}${isPinned ? ' pinned' : ''}`}
               onClick={() => onPick(i)}
             >
               <div
@@ -130,17 +146,17 @@ export const LevelUpModal: React.FC<Props> = ({
                   )}
                 </div>
               </div>
-            </V2Frame>
+            </div>
           );
         })}
       </div>
 
       {rerolls > 0 && (
-        <V2Button size="wide" tone="gold" className="v2-draft-reroll" onClick={onReroll}>
+        <button type="button" className="hg-lu-reroll" onClick={onReroll}>
           <img src={CURRENCY_ICONS.rerollTokens.src} alt="" />
           <span>Reroll Draft ({rerolls})</span>
-        </V2Button>
+        </button>
       )}
-    </V2Frame>
+    </div>
   </div>
 );

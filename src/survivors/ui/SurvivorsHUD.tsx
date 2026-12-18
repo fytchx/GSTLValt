@@ -243,7 +243,7 @@ export const SurvivorsHUD: React.FC<{
       hudT += dt;
       if (hudT > 0.2) {
         hudT = 0;
-        if (hpText.current) hpText.current.textContent = `${Math.ceil(sim.hp)}`;
+        if (hpText.current) hpText.current.textContent = `${Math.ceil(sim.hp)} / ${Math.round(sim.maxHp)}`;
         if (lvRef.current) lvRef.current.textContent = `Lv ${sim.level}`;
         if (xpTextRef.current) {
           const pct = Math.min(100, Math.round((sim.xp / Math.max(1, sim.xpNext)) * 100));
@@ -470,21 +470,25 @@ export const SurvivorsHUD: React.FC<{
         <div ref={stickKnob} className="sv-stick-knob" />
       </div>
 
-      {/* Top Gothic Bar: Gold, Ley Gems, Kills | Timer | Pause */}
-      <div className="hg-top">
+      {/* Top Bar: slim timer + pause (plus Gold/Gems/Kills when Currency at Top is enabled) */}
+      <div className={`hg-top${settings.hudPreset !== 'minimal' && settings.hudCurrencyTop ? ' has-top-bar' : ''}`}>
         <div className="hg-top-left">
-          <span className="hg-stat hg-stat-gold" title="Gold">
-            <img src="/assets/hud-gothic/ic_gold.webp" alt="" />
-            <span ref={goldRef}>0</span>
-          </span>
-          <span className="hg-stat hg-stat-gem" title="Ley Gems">
-            <img src="/assets/hud-gothic/ic_leygem.webp" alt="" />
-            <span ref={teRef}>0</span>
-          </span>
-          <span className="hg-stat hg-stat-kills" title="Kills">
-            <img src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
-            <span ref={killsRef}>0</span>
-          </span>
+          {settings.hudPreset !== 'minimal' && settings.hudCurrencyTop && (
+            <>
+              <span className="hg-stat hg-stat-gold" title="Gold">
+                <img src="/assets/hud-gothic/ic_gold.webp" alt="" />
+                <span ref={goldRef}>0</span>
+              </span>
+              <span className="hg-stat hg-stat-gem" title="Ley Gems">
+                <img src="/assets/hud-gothic/ic_leygem.webp" alt="" />
+                <span ref={teRef}>0</span>
+              </span>
+              <span className="hg-stat hg-stat-kills" title="Kills">
+                <img src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
+                <span ref={killsRef}>0</span>
+              </span>
+            </>
+          )}
         </div>
 
         <span ref={timeRef} className="hg-top-timer">10:00</span>
@@ -513,29 +517,44 @@ export const SurvivorsHUD: React.FC<{
 
       {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps-hg" />}
 
-      {/* Modular Bottom Cockpit: Health Globe + XP/1-5 Hotbar + Manual Medallion */}
+      {/* Modular Bottom Taskbar: Health Globe | XP -> Currency -> 1-5 Hotbar -> Resource | Manual Medallion */}
       <div
         className={`hg-cockpit${settings.leftHanded ? ' hg-left-handed' : ''}`}
         style={{ '--hg-scale': String(settings.hudControlScale ?? 1) } as React.CSSProperties}
       >
-        {/* Health Globe */}
+        {/* Health Globe + crisp readout below */}
         <div className="hg-globe-wrap" aria-label="Health">
           <div className="hg-globe">
             <div ref={hpRef} className="hg-globe-liquid" />
             <div className="hg-globe-shine" />
-            <div className="hg-globe-text">
-              <span ref={hpText}>{Math.ceil(sim.hp)}</span>
-              <span className="hg-globe-sub">HP</span>
-            </div>
           </div>
+          <span ref={hpText} className="hg-globe-hp">{Math.ceil(sim.hp)} / {Math.round(sim.maxHp)}</span>
         </div>
 
-        {/* Center XP Bar + Dynamic 1-5 Ability Cooldown Hotbar */}
+        {/* Center Taskbar Stack */}
         <div className="hg-center">
           <div className="hg-xp-bar">
             <div ref={xpRef} className="hg-xp-fill" />
             <span ref={xpTextRef} className="hg-xp-text">LV {sim.level} · 0%</span>
           </div>
+
+          {settings.hudPreset !== 'minimal' && !settings.hudCurrencyTop && (
+            <div className="hg-bottom-cur">
+              <span className="hg-stat hg-stat-gold" title="Gold">
+                <img src="/assets/hud-gothic/ic_gold.webp" alt="" />
+                <span ref={goldRef}>0</span>
+              </span>
+              <span className="hg-stat hg-stat-gem" title="Ley Gems">
+                <img src="/assets/hud-gothic/ic_leygem.webp" alt="" />
+                <span ref={teRef}>0</span>
+              </span>
+              <span className="hg-stat hg-stat-kills" title="Kills">
+                <img src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
+                <span ref={killsRef}>0</span>
+              </span>
+            </div>
+          )}
+
           <div ref={chipsRef} className="hg-hotbar" data-n={abilityCount}>
             {sim.abilities.map((a) => (
               <div key={a.def.id} className="hg-slot">
@@ -549,6 +568,12 @@ export const SurvivorsHUD: React.FC<{
               </div>
             ))}
           </div>
+
+          {settings.hudPreset !== 'minimal' && sim.cls.resource && (
+            <div ref={resWrap} className="hg-res-bar" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
+              <div ref={resRef} className="hg-res-fill" style={{ background: sim.cls.resourceColor }} />
+            </div>
+          )}
         </div>
 
         {/* Manual Ability Medallion */}
@@ -616,6 +641,14 @@ export const SurvivorsHUD: React.FC<{
           rerolls={sim.rerolls}
           banishesLeft={sim.banishesLeft}
           pinnedId={sim.pinnedChoice?.id ?? null}
+          stats={{
+            crit: sim.critChance,
+            haste: sim.haste,
+            attackSpeed: sim.attackSpeed,
+            armorDr: sim.base.armorDr,
+            movePct: sim.speedMul - 1,
+            multicast: sim.multicast,
+          }}
           onPick={pick}
           onReroll={() => {
             sim.reroll();
