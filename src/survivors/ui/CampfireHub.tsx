@@ -32,7 +32,7 @@ import {
 } from '../engine/statCalc';
 import { AltarTab } from './AltarTab';
 import { ArmoryOverlay, type ArmoryActions } from './ArmoryOverlay';
-import { CampfireShowcase } from './CampfireScene';
+import { CampfireLiveScene } from './CampfireLiveScene';
 import { ClassSelectorBar } from './ClassSelectorBar';
 import { DEV_MENU } from './DevMenu';
 import { fmtDelta, fmtStat, fmtTime } from './format';
@@ -343,7 +343,7 @@ export const CampfireHub: React.FC<HubProps> = ({
   };
 
   return (
-    <div className={`sv-screen sv-hub v2-hub ${bgClass}`}>
+    <div className={`sv-screen sv-hub v2-hub ${bgClass}${tab === "hero" || tab === "settings" ? " cf-live-hub" : ""}`}>
       <UiTopBar
         title={TAB_TITLE[tab === 'settings' ? 'hero' : tab]}
         onBack={handleBack}
@@ -372,25 +372,69 @@ export const CampfireHub: React.FC<HubProps> = ({
         }
       />
 
-      <main className="v2-body">
+      <main className={tab === 'hero' || tab === 'settings' ? 'cf-live-main' : 'v2-body'}>
         {(tab === 'hero' || tab === 'settings') && (
-          <div className="v2-camp mn-camp sv-enter-anim" key="tab-hero">
-            <button type="button" className="v2-start mn-camp-start" disabled={!ready} onClick={() => setShowActModal(true)}>
-              <span className="v2-start-title">START</span>
-              <span className="v2-start-sub">
-                {save.record.runs > 0
-                  ? `Best ${fmtTime(save.record.bestTime)} · ${save.record.wins}/${save.record.runs} wins`
-                  : 'Act I · The Prison (10:00)'}
-              </span>
-            </button>
-            <div className="mn-camp-hero">
-              <CampfireShowcase
-                selectedClass={setup.classId}
-                onSelectClass={pickClass}
-                onOpen={() => kitRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-                hideTopStrip
-              />
+          <CampfireLiveScene
+            selectedClass={setup.classId}
+            classXp={save.classXp}
+            onSelectClass={pickClass}
+            onLockIn={(id) => {
+              if (id !== setup.classId) pickClass(id);
+              setLockedIn(true);
+            }}
+            onStation={(station) => {
+              if (station === 'portal') setShowActModal(true);
+              else if (station === 'merchant') setTab('merchant');
+              else if (station === 'forge') {
+                setArmorySub('forge');
+                setTab('armory');
+              } else if (station === 'altar') setTab('altar');
+            }}
+          />
+        )}
 
+        {tab === 'armory' && (
+          <div className="v2-view sv-enter-anim" key="tab-armory">
+            <V2Tabs value={armorySub} options={[['gear', 'Gear', '/assets/ui-pixel/icon_gear.png'], ['forge', 'Forge', '/assets/ui-pixel/icon_forge.png']]} onChange={setArmorySub} />
+            <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} specIds={activeSpecs} onSelectClass={pickClass} actions={armory} />
+          </div>
+        )}
+
+        {tab === 'altar' && (
+          <div className="v2-view sv-enter-anim" key="tab-altar">
+            <V2Frame frame="frame_window_thin" className="v2-window v2-seals">
+              <AltarTab save={save} onOffer={onOfferAltar} />
+            </V2Frame>
+          </div>
+        )}
+
+        {tab === 'merchant' && (
+          <div className="v2-view sv-enter-anim" key="tab-merchant">
+            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
+          </div>
+        )}
+      </main>
+
+      {tab !== "hero" && tab !== "settings" && (
+      <nav className="v2-dock v2-dock-strip" aria-label="Campfire stations">
+        {dock.map((d) => {
+          const on = d.id === tab;
+          return (
+            <button key={d.id} type="button" className={`v2-dock-btn${on ? ' on' : ''}`} onClick={() => setTab(d.id)}>
+              <img src={d.icon} alt="" aria-hidden="true" />
+              <span>{d.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+      )}
+
+      {lockedIn && (tab === "hero" || tab === "settings") && (
+        <div className="cf-loadout-backdrop" onClick={() => setLockedIn(false)}>
+          <div className="cf-loadout-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="cf-loadout-head">
+              <span className="v2-sheet-lbl" style={{ margin: 0, color: cls.color }}>{cls.name} Loadout</span>
+              <V2IconButton className="v2-pop-close" glyph="✕" aria-label="Close Loadout" onClick={() => setLockedIn(false)} />
             </div>
             <V2Frame frame="frame_window_thin" className="mn-camp-kit">
               <div className="mn-class-meta">
@@ -535,43 +579,12 @@ export const CampfireHub: React.FC<HubProps> = ({
                 )}
               </div>
             </V2Frame>
+            <div className="cf-loadout-actions">
+              <V2Button size="wide" tone="gold" disabled={!ready} onClick={() => { setLockedIn(false); setShowActModal(true); }}>DESCENT PORTAL</V2Button>
+            </div>
           </div>
-        )}
-
-        {tab === 'armory' && (
-          <div className="v2-view sv-enter-anim" key="tab-armory">
-            <V2Tabs value={armorySub} options={[['gear', 'Gear', '/assets/ui-pixel/icon_gear.png'], ['forge', 'Forge', '/assets/ui-pixel/icon_forge.png']]} onChange={setArmorySub} />
-            <ArmoryOverlay embedded mode={armorySub} save={save} classId={setup.classId} specIds={activeSpecs} onSelectClass={pickClass} actions={armory} />
-          </div>
-        )}
-
-        {tab === 'altar' && (
-          <div className="v2-view sv-enter-anim" key="tab-altar">
-            <V2Frame frame="frame_window_thin" className="v2-window v2-seals">
-              <AltarTab save={save} onOffer={onOfferAltar} />
-            </V2Frame>
-          </div>
-        )}
-
-        {tab === 'merchant' && (
-          <div className="v2-view sv-enter-anim" key="tab-merchant">
-            <MerchantTab save={save} classId={setup.classId} buyCache={armory.buyCache} onBuyToken={onBuyToken} onClaimDaily={onClaimDaily} />
-          </div>
-        )}
-      </main>
-
-      <nav className="v2-dock v2-dock-strip" aria-label="Campfire stations">
-        {dock.map((d) => {
-          const on = d.id === tab || (d.id === 'hero' && tab === 'settings');
-          return (
-            <button key={d.id} type="button" className={`v2-dock-btn${on ? ' on' : ''}`} onClick={() => setTab(d.id)}>
-              <img src={d.icon} alt="" aria-hidden="true" />
-              <span>{d.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
+        </div>
+      )}
 
       <V2Sheet open={showSettings} onClose={() => setShowSettings(false)} title="Settings">
         <SettingsModal embedded />

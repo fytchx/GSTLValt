@@ -1,0 +1,585 @@
+/* Live multi-dimensional Halls-of-Torment-style Campfire Lobby */
+
+.cf-live-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, #131c26 0%, #070a0f 75%, #040508 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* Portrait 9:16 stage fills viewport height cleanly while preserving alignment */
+.cf-live-stage {
+  position: relative;
+  height: 100%;
+  width: min(100vw, calc(100dvh * 9 / 16));
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 0 80px rgba(0, 0, 0, 0.85);
+}
+
+/* On wider desktop screens or very tall narrow phones, cover gracefully */
+@media (max-aspect-ratio: 9 / 16) {
+  .cf-live-stage {
+    width: 100vw;
+    height: auto;
+    min-height: 100%;
+  }
+}
+
+.cf-live-bg {
+  position: absolute;
+  inset: -1.5%;
+  width: 103%;
+  height: 103%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  animation: cf-scene-breathe 14s ease-in-out infinite;
+  transform-origin: 50% 48%;
+}
+
+@keyframes cf-scene-breathe {
+  0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
+  50% { transform: scale(1.018) translate3d(0, -0.4%, 0); }
+}
+
+/* Subtle vignette for atmospheric depth */
+.cf-live-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 48%, transparent 48%, rgba(4, 6, 12, 0.58) 100%),
+    linear-gradient(180deg, rgba(4, 6, 11, 0.52) 0%, transparent 16%, transparent 86%, rgba(4, 6, 11, 0.65) 100%);
+  z-index: 2;
+}
+
+/* Animated 4-frame Ley Portal Vortex inside top gothic archway */
+.cf-portal-vortex {
+  position: absolute;
+  left: 50%;
+  top: 23.6%;
+  width: 21.5%;
+  aspect-ratio: 133 / 248;
+  transform: translate(-50%, -50%);
+  background-image: url('/assets/campfire/portal_vortex.webp');
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 3;
+  -webkit-mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000 58%, transparent 100%);
+  animation: cf-strip-4 0.72s steps(4) infinite, cf-portal-pulse 3.6s ease-in-out infinite;
+}
+
+@keyframes cf-strip-4 {
+  from { background-position: 0% 0%; }
+  to { background-position: 133.333% 0%; }
+}
+
+@keyframes cf-portal-pulse {
+  0%, 100% { filter: brightness(0.95) saturate(1.05); }
+  50% { filter: brightness(1.18) saturate(1.22); }
+}
+
+/* Portal aura spillover onto top steps */
+.cf-portal-aura {
+  position: absolute;
+  left: 50%;
+  top: 25.5%;
+  width: 44%;
+  height: 24%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(86, 214, 255, 0.28) 0%, rgba(56, 152, 224, 0.12) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 2;
+  animation: cf-aura-breathe 4.1s ease-in-out infinite;
+}
+
+@keyframes cf-aura-breathe {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+}
+
+/* Flickering ambient firelights on braziers, lanterns, forge coals, candles */
+.cf-light-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 4;
+  animation: cf-flicker ease-in-out infinite alternate;
+}
+
+@keyframes cf-flicker {
+  0% { opacity: calc(var(--cf-op, 0.45) * 0.78); transform: translate(-50%, -50%) scale(0.94); }
+  50% { opacity: var(--cf-op, 0.45); transform: translate(-50%, -50%) scale(1.04); }
+  100% { opacity: calc(var(--cf-op, 0.45) * 0.85); transform: translate(-50%, -50%) scale(0.98); }
+}
+
+/* Pulsing rune light cast by center Ley campfire onto flagstones */
+.cf-fire-pool {
+  position: absolute;
+  left: 50%;
+  top: 56.5%;
+  width: 68%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(96, 224, 255, 0.34) 0%,
+    rgba(130, 96, 255, 0.16) 36%,
+    rgba(255, 160, 72, 0.06) 58%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 3;
+  animation: cf-fire-pool-pulse 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes cf-fire-pool-pulse {
+  0% { opacity: 0.74; transform: translate(-50%, -50%) scale(0.96); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+}
+
+/* Animated 4-frame Ley campfire flames */
+.cf-ley-fire {
+  position: absolute;
+  left: 50%;
+  top: 51.2%;
+  width: 19.5%;
+  aspect-ratio: 115 / 208;
+  transform: translate(-50%, -50%);
+  background-image: url('/assets/campfire/ley_fire.webp');
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.96;
+  pointer-events: none;
+  z-index: 12;
+  animation: cf-strip-4 0.56s steps(4) infinite;
+  filter: drop-shadow(0 0 12px rgba(96, 212, 255, 0.45));
+}
+
+/* Clickable Courtyard Stations (Portal, Merchant, Forge, Altar) */
+.cf-station-hit {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  z-index: 10;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cf-station-hit:active .cf-station-pill,
+.cf-station-hit:hover .cf-station-pill {
+  filter: brightness(1.3);
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.cf-station-npc {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  z-index: 6;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.7));
+  animation: cf-hero-breathe 4.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.cf-station-npc img {
+  display: block;
+  height: 100%;
+  width: auto;
+  pointer-events: none;
+}
+
+.cf-station-npc-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 72%;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 0%, transparent 72%);
+  z-index: -1;
+}
+
+.cf-station-pill {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(16, 20, 30, 0.86), rgba(8, 10, 16, 0.92));
+  border: 1px solid color-mix(in srgb, var(--cf-st-color, #9ccfff) 65%, transparent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 12px color-mix(in srgb, var(--cf-st-color, #9ccfff) 28%, transparent);
+  color: #f3eee4;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 22;
+  transition: transform 0.16s ease, filter 0.16s ease;
+  animation: cf-pill-float 3.4s ease-in-out infinite;
+}
+
+.cf-station-pill::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cf-st-color, #9ccfff);
+  box-shadow: 0 0 6px var(--cf-st-color, #9ccfff);
+}
+
+.cf-station-pill.portal {
+  font-size: 11px;
+  padding: 4px 13px;
+  border-width: 1.5px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8), 0 0 18px rgba(103, 216, 255, 0.42);
+}
+
+@keyframes cf-pill-float {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+  50% { transform: translate(-50%, -50%) translateY(-2.5px); }
+}
+
+/* Heroes standing around the campfire */
+.cf-hero {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+  transform-origin: 50% 100%;
+  z-index: 15;
+}
+
+.cf-hero-sprite-wrap {
+  position: relative;
+  height: 100%;
+  width: auto;
+  animation: cf-hero-breathe 3.8s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.cf-hero-sprite-wrap img {
+  display: block;
+  height: 100%;
+  width: auto;
+  pointer-events: none;
+  transition: filter 0.22s ease, opacity 0.22s ease;
+}
+
+@keyframes cf-hero-breathe {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  50% { transform: scaleY(1.018) translateY(-1px); }
+}
+
+.cf-hero-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 78%;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72) 0%, transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Unselected: dimmed with subtle class-colored outline */
+.cf-hero:not(.selected) .cf-hero-sprite-wrap img {
+  filter:
+    brightness(0.76)
+    saturate(0.8)
+    drop-shadow(0 0 2px color-mix(in srgb, var(--cf-cls-color, #fff) 62%, transparent))
+    drop-shadow(0 0 7px color-mix(in srgb, var(--cf-cls-color, #fff) 28%, transparent));
+}
+
+/* Selected: crisp, full brightness, luminous class-colored halo */
+.cf-hero.selected {
+  transform: translate(-50%, -100%) scale(1.05);
+  z-index: 30;
+}
+
+.cf-hero.selected .cf-hero-sprite-wrap img {
+  filter:
+    brightness(1.1)
+    saturate(1.12)
+    drop-shadow(0 0 2.5px var(--cf-cls-color, #fff))
+    drop-shadow(0 0 11px color-mix(in srgb, var(--cf-cls-color, #fff) 72%, transparent));
+}
+
+/* Active ring painted underneath selected hero's feet */
+.cf-hero-ring {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 82%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1.5px solid var(--cf-cls-color, #fff);
+  box-shadow: 0 0 12px var(--cf-cls-color, #fff), inset 0 0 8px color-mix(in srgb, var(--cf-cls-color, #fff) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.cf-hero.selected .cf-hero-ring {
+  opacity: 0.9;
+  animation: cf-ring-pulse 2s ease-in-out infinite;
+}
+
+@keyframes cf-ring-pulse {
+  0%, 100% { transform: translateX(-50%) scale(0.95); opacity: 0.72; }
+  50% { transform: translateX(-50%) scale(1.05); opacity: 1; }
+}
+
+/* Floating hero nameplate shown when tapped */
+.cf-nameplate {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 10px 6px;
+  min-width: 112px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(16, 20, 30, 0.92), rgba(7, 9, 14, 0.96));
+  border: 1.5px solid color-mix(in srgb, var(--cf-cls-color, #fff) 80%, transparent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), 0 0 14px color-mix(in srgb, var(--cf-cls-color, #fff) 32%, transparent);
+  pointer-events: auto;
+  z-index: 40;
+  animation: cf-plate-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cf-plate-pop {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.92); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+.cf-np-top {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.cf-np-name {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cf-cls-color, #fff);
+  letter-spacing: 0.06em;
+}
+
+.cf-np-lv {
+  font-size: 10px;
+  font-weight: 700;
+  color: #e8e1d5;
+  opacity: 0.85;
+}
+
+.cf-np-role {
+  font-size: 9px;
+  color: #b7c2d0;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.cf-np-cta {
+  margin-top: 3px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #0b0e14;
+  background: linear-gradient(180deg, #ffe29a 0%, #d4a13c 100%);
+  box-shadow: 0 2px 8px rgba(212, 161, 60, 0.45);
+  white-space: nowrap;
+}
+
+/* Rising ambient ember particles (GPU-only transform + opacity) */
+.cf-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+  overflow: hidden;
+}
+
+.cf-ember {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+  animation: cf-ember-rise linear infinite;
+}
+
+@keyframes cf-ember-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  18% {
+    opacity: 0.92;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cf-drift, 14px), var(--cf-rise, -180px), 0) scale(0.2);
+  }
+}
+
+/* Drifting cool foreground fog wisps for multi-dimensional depth */
+.cf-fog {
+  position: absolute;
+  bottom: -4%;
+  left: -25%;
+  width: 150%;
+  height: 36%;
+  pointer-events: none;
+  z-index: 19;
+  opacity: 0.34;
+  background:
+    radial-gradient(ellipse 36% 45% at 24% 62%, rgba(132, 168, 198, 0.38), transparent 72%),
+    radial-gradient(ellipse 40% 50% at 68% 58%, rgba(108, 142, 184, 0.3), transparent 72%),
+    radial-gradient(ellipse 32% 40% at 50% 80%, rgba(164, 190, 214, 0.24), transparent 74%);
+  animation: cf-fog-drift 22s ease-in-out infinite alternate;
+}
+
+@keyframes cf-fog-drift {
+  0% { transform: translate3d(-4%, 0, 0); }
+  100% { transform: translate3d(5%, -3%, 0); }
+}
+
+/* Slide-up class loadout drawer (only opens after locking in a hero) */
+.cf-loadout-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 5, 9, 0.56);
+  backdrop-filter: blur(2px);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  animation: cf-fade-in 0.16s ease;
+}
+
+@keyframes cf-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.cf-loadout-sheet {
+  width: min(100vw, 480px);
+  max-height: 68dvh;
+  overflow-y: auto;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(180deg, rgba(16, 20, 30, 0.97) 0%, rgba(9, 11, 17, 0.99) 100%);
+  border-top: 1.5px solid rgba(154, 184, 218, 0.42);
+  box-shadow: 0 -14px 48px rgba(0, 0, 0, 0.85);
+  padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  animation: cf-sheet-up 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cf-sheet-up {
+  from { transform: translateY(36px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.cf-loadout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cf-loadout-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Minimal full-bleed hub layout override for the live campfire screen */
+.cf-live-hub {
+  position: relative;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.cf-live-hub .ui-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: linear-gradient(180deg, rgba(5, 7, 12, 0.82) 0%, rgba(5, 7, 12, 0.28) 72%, transparent 100%) !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
+
+.cf-live-main {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Hint strip tucked softly at very bottom safe zone */
+.cf-live-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(8, 10, 16, 0.72);
+  border: 1px solid rgba(154, 184, 218, 0.25);
+  color: rgba(232, 225, 213, 0.82);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 25;
+}
