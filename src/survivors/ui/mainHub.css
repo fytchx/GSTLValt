@@ -22,6 +22,8 @@
   background-repeat: no-repeat;
   z-index: 0;
   pointer-events: none;
+  filter: brightness(0.72) saturate(0.72) blur(1.4px);
+  transform: scale(1.03);
   transition: background-image 0.28s ease;
 }
 
@@ -30,23 +32,26 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 80% 70% at 30% 42%, transparent 32%, rgba(4, 6, 10, 0.72) 100%),
-    linear-gradient(180deg, rgba(4, 6, 10, 0.62) 0%, transparent 18%, transparent 66%, rgba(4, 6, 10, 0.92) 100%);
+    radial-gradient(ellipse 52% 48% at 28% 46%, color-mix(in srgb, var(--mh-cls-color, #9ccfff) 22%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 80% 70% at 30% 42%, transparent 30%, rgba(4, 6, 10, 0.78) 100%),
+    linear-gradient(180deg, rgba(4, 6, 10, 0.68) 0%, transparent 16%, transparent 64%, rgba(4, 6, 10, 0.94) 100%);
 }
 
 /* Oversized Class Emblem behind portrait, shifted slightly off the left edge */
 .mh-big-emblem {
   position: absolute;
-  left: -14%;
-  top: 9%;
-  height: 58%;
+  left: -11%;
+  top: 11%;
+  height: 52%;
   width: auto;
   max-width: none;
   object-fit: contain;
-  opacity: 0.76;
+  opacity: 0.34;
   pointer-events: none;
   z-index: 2;
-  filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.85));
+  filter: brightness(0.76) saturate(0.68) blur(0.6px) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.9));
+  -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.85) 68%, transparent 100%);
+  mask-image: linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.85) 68%, transparent 100%);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -54,16 +59,20 @@
 /* Even LARGER Hero Portrait dominating the left side in front of emblem */
 .mh-big-portrait {
   position: absolute;
-  left: -6%;
-  bottom: 16%;
-  height: 62%;
+  left: -1%;
+  bottom: 17%;
+  height: 58%;
   width: auto;
-  max-width: 78%;
+  max-width: 74%;
   object-fit: contain;
   object-position: left bottom;
   pointer-events: none;
   z-index: 4;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.92));
+  filter:
+    brightness(1.06)
+    saturate(1.08)
+    drop-shadow(0 14px 26px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 18px color-mix(in srgb, var(--mh-cls-color, #fff) 22%, transparent));
   user-select: none;
   -webkit-user-select: none;
 }
@@ -173,6 +182,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: brightness(1.16) contrast(1.06);
 }
 
 /* ---------- OVERLAPPING 85%-OPACITY CLASS CARD (Right Side) ---------- */
@@ -382,6 +392,11 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.14em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 2px;
+  line-height: 1;
   text-shadow: 0 2px 8px #000, 0 0 12px rgba(164, 152, 255, 0.55);
   cursor: pointer;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85));
