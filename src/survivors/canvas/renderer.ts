@@ -1201,9 +1201,16 @@ export class SurvivorsRenderer {
       ctx.restore();
     }
 
-    // gems
+    // gems (revamped high-contrast gothic shards)
     for (const g of sim.gems) {
       if (g.x < left || g.x > right || g.y < top || g.y > bottom) continue;
+      const gImg = this.puIcon(g.value >= 3 ? 'xp_large' : 'xp_small');
+      if (gImg) {
+        const gh = g.value >= 3 ? 19 : 13;
+        const gw = (gImg.naturalWidth / Math.max(1, gImg.naturalHeight)) * gh;
+        ctx.drawImage(gImg, g.x - gw / 2, g.y - gh / 2, gw, gh);
+        continue;
+      }
       if (art) {
         const fr = this.atlas.frames('pickups', 'gem');
         if (fr) {
@@ -1279,7 +1286,12 @@ export class SurvivorsRenderer {
         ctx.ellipse(c.x, c.y + 8, 16, 6, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
-        if (fr) this.atlas.draw(ctx, fr[0], c.x, c.y + 8 + bob, 22, false, false);
+        const chImg = this.puIcon('chest');
+        if (chImg) {
+          const ch = 28;
+          const cw = (chImg.naturalWidth / Math.max(1, chImg.naturalHeight)) * ch;
+          ctx.drawImage(chImg, c.x - cw / 2, c.y + 8 + bob - ch, cw, ch);
+        } else if (fr) this.atlas.draw(ctx, fr[0], c.x, c.y + 8 + bob, 22, false, false);
         else {
           ctx.fillStyle = '#8a5a24';
           ctx.fillRect(c.x - 10, c.y - 6 + bob, 20, 14);
@@ -1322,8 +1334,8 @@ export class SurvivorsRenderer {
         if (img) {
           // pack proc icons are tiny pixel art: draw at 2x, crisp
           const px = img.naturalHeight <= 32;
-          const ih = px ? img.naturalHeight * 1.25 : 18;
-          const iw = px ? img.naturalWidth * 1.25 : 18;
+          const ih = px ? img.naturalHeight * 1.25 : 22;
+          const iw = px ? img.naturalWidth * 1.25 : (img.naturalWidth / Math.max(1, img.naturalHeight)) * 22;
           ctx.drawImage(img, Math.round(pu.x - iw / 2), Math.round(pu.y + 6 - ih), Math.round(iw), Math.round(ih));
         } else {
           ctx.fillStyle = def.color;
@@ -2152,13 +2164,31 @@ export class SurvivorsRenderer {
     return true;
   }
 
+  private static readonly GOTHIC_PICKUPS: Record<string, string> = {
+    xp_small: '/assets/pickups/xp_small.webp',
+    xp_large: '/assets/pickups/xp_large.webp',
+    gold: '/assets/pickups/gold.webp',
+    scrap: '/assets/pickups/scrap.webp',
+    ley_gem: '/assets/pickups/ley_gem.webp',
+    leyGem: '/assets/pickups/ley_gem.webp',
+    potion: '/assets/pickups/potion.webp',
+    heal: '/assets/pickups/potion.webp',
+    vitality: '/assets/pickups/potion.webp',
+    magnet: '/assets/pickups/magnet.webp',
+    pull: '/assets/pickups/magnet.webp',
+    fury: '/assets/pickups/fury.webp',
+    power: '/assets/pickups/fury.webp',
+    haste: '/assets/pickups/haste.webp',
+    swiftness: '/assets/pickups/haste.webp',
+    chest: '/assets/pickups/chest.webp',
+  };
   private puIcons = new Map<string, HTMLImageElement | null>();
   private puIcon(id: string): HTMLImageElement | null {
     if (this.puIcons.has(id)) {
       const im = this.puIcons.get(id)!;
       return im && im.complete && im.naturalWidth ? im : null;
     }
-    const url = iconFor(id);
+    const url = SurvivorsRenderer.GOTHIC_PICKUPS[id] ?? iconFor(id);
     if (!url || typeof Image === 'undefined') {
       this.puIcons.set(id, null);
       return null;
@@ -2244,6 +2274,29 @@ export class SurvivorsRenderer {
     if (!walk) return false;
     const foot = sim.py + 14;
     ctx.drawImage(this.shadow, sim.px - 15, foot - 5, 30, 10);
+    // In-world class resource aura ring (replaces HUD resource bar)
+    const resDef = sim.cls.resource;
+    if (resDef && resDef.max > 0) {
+      const rPct = Math.max(0, Math.min(1, sim.resource / resDef.max));
+      const bursting = sim.burstTime > 0;
+      const rCol = sim.cls.resourceColor || '#70b8ff';
+      ctx.save();
+      ctx.translate(sim.px, foot - 1);
+      ctx.scale(1, 0.42);
+      ctx.lineWidth = bursting ? 4.5 : 3;
+      ctx.strokeStyle = 'rgba(10, 14, 22, 0.55)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      if (rPct > 0.01 || bursting) {
+        ctx.strokeStyle = bursting ? '#fff6c2' : rCol;
+        ctx.globalAlpha = bursting ? 0.85 + 0.15 * Math.sin(sim.time * 18) : 0.72;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (bursting ? 1 : rPct));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     const wind = a.frames(sheet, 'windup');
     const atk = a.frames(sheet, 'attack');
     const idle = a.frames(sheet, 'idle');

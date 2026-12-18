@@ -130,7 +130,16 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
           onChange={(v) => setSettings({ stickOpacity: v })}
         />
         <ToggleRow label="Always full speed" hint="Any push past the dead zone runs at top speed." k="fullSpeed" s={s} />
-        <ToggleRow label="Left-handed" hint="Dash button on the left." k="leftHanded" s={s} />
+        <ToggleRow label="Left-handed" hint="Swaps Manual Ability (left) and Health Globe (right)." k="leftHanded" s={s} />
+        <SliderRow
+          label="Globe & Ability Size"
+          value={s.hudControlScale}
+          min={0.8}
+          max={1.35}
+          step={0.05}
+          fmt={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => setSettings({ hudControlScale: v })}
+        />
       </UiCard>
 
       <UiCard variant="medium" className="ui-set-card">

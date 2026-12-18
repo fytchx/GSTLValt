@@ -3,6 +3,7 @@ import { playSfx, unlockAudio } from '../audio/sfx';
 // the canvas and HUD bars are written directly each frame, and React only
 // re-renders when the run state changes (level-up, pause, death, victory).
 
+import './hudGothic.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { ABILITIES, ELITE_RULES, MAX_ABILITY_LEVEL, SYNERGIES } from '../data/index';
 import { STEP, SurvivorsSim, type Choice, type SimBanner, type TraderOffer } from '../engine/sim';
@@ -218,7 +219,7 @@ export const SurvivorsHUD: React.FC<{
       // HUD writes (cheap; no React)
       const hpPct = (sim.hp / sim.maxHp) * MAX_HP_W;
       const hpQ = Math.round(hpPct * 4);
-      if (hpQ !== lastHp && hpRef.current) hpRef.current.style.width = `${hpQ / 4}%`;
+      if (hpQ !== lastHp && hpRef.current) hpRef.current.style.height = `${Math.max(0, Math.min(100, hpQ / 4))}%`;
       lastHp = hpQ;
       const xpQ = Math.round((sim.xp / sim.xpNext) * 400);
       if (xpQ !== lastXp && xpRef.current) xpRef.current.style.width = `${xpQ / 4}%`;
@@ -236,16 +237,17 @@ export const SurvivorsHUD: React.FC<{
       if (cdQ !== lastCd) {
         if (chargeFill.current) chargeFill.current.style.height = `${cdQ}%`;
         chargeBtn.current?.classList.toggle('sv-charge-ready', cdQ <= 0);
+        chargeBtn.current?.parentElement?.classList.toggle('ready', cdQ <= 0);
       }
       lastCd = cdQ;
       hudT += dt;
       if (hudT > 0.2) {
         hudT = 0;
-        if (hpText.current) hpText.current.textContent = `${Math.ceil(sim.hp)} / ${sim.maxHp}`;
+        if (hpText.current) hpText.current.textContent = `${Math.ceil(sim.hp)}`;
         if (lvRef.current) lvRef.current.textContent = `Lv ${sim.level}`;
         if (xpTextRef.current) {
           const pct = Math.min(100, Math.round((sim.xp / Math.max(1, sim.xpNext)) * 100));
-          xpTextRef.current.textContent = `Lv ${sim.level} · ${sim.xp}/${sim.xpNext} XP (${pct}%)`;
+          xpTextRef.current.textContent = `LV ${sim.level} · ${pct}%`;
         }
         if (timeRef.current) {
           timeRef.current.textContent = sim.wardenSpawned ? 'THE WARDEN' : fmtTime(sim.act.duration - sim.time);
@@ -468,116 +470,106 @@ export const SurvivorsHUD: React.FC<{
         <div ref={stickKnob} className="sv-stick-knob" />
       </div>
 
-      {/* Top Cockpit HUD */}
-      <div className={`sv-hud-top sv-cls-${sim.cls.id}`}>
-        <div className="sv-cockpit-top">
-          <span ref={waveRef} className="sv-wave">{sim.wave.name}</span>
-          <span ref={timeRef} className="sv-time">10:00</span>
-          <div className="sv-cockpit-telemetry">
-            <span className="sv-hud-stat sv-kills" title="Kills">
-              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
-              <span ref={killsRef}>0</span>
-            </span>
-            <span className="sv-hud-stat sv-gold" title="Gold">
-              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gold.png`} alt="" />
-              <span ref={goldRef}>0</span>
-            </span>
-            <span className="sv-hud-stat sv-te" title="Talent Essence">
-              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_gem.png`} alt="" />
-              <span ref={teRef}>0</span>
-            </span>
-            <span className="sv-hud-stat sv-chests" title="Gear Chests">
-              <img className="sv-hud-ic" src={`${HUD_BASE}assets/hud/ic_chest.png`} alt="" />
-              <span ref={chestRef}>0</span>
-            </span>
-            <span className="sv-hud-stat sv-satchel" title="Carried satchel: claimed only if you survive" style={{ display: 'none' }}>
-              <SatchelIcon spanRef={satIcRef} />
-              <span ref={satRef}>0</span>
-            </span>
-            {DEV_MENU && (
-              <button
-                className="sv-dev-chip sv-dev-chip-hud"
-                onClick={() => setDevOpen(true)}
-                aria-label="Developer Menu"
-              >
-                DEV
-              </button>
-            )}
+      {/* Top Gothic Bar: Gold, Ley Gems, Kills | Timer | Pause */}
+      <div className="hg-top">
+        <div className="hg-top-left">
+          <span className="hg-stat hg-stat-gold" title="Gold">
+            <img src="/assets/hud-gothic/ic_gold.webp" alt="" />
+            <span ref={goldRef}>0</span>
+          </span>
+          <span className="hg-stat hg-stat-gem" title="Ley Gems">
+            <img src="/assets/hud-gothic/ic_leygem.webp" alt="" />
+            <span ref={teRef}>0</span>
+          </span>
+          <span className="hg-stat hg-stat-kills" title="Kills">
+            <img src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
+            <span ref={killsRef}>0</span>
+          </span>
+        </div>
+
+        <span ref={timeRef} className="hg-top-timer">10:00</span>
+
+        <div className="hg-top-right">
+          {DEV_MENU && (
             <button
-              className="sv-pause"
-              aria-label="Pause"
-              onClick={() => {
-                setConfirmAbandon(false);
-                setPaused(true);
-              }}
+              className="sv-dev-chip sv-dev-chip-hud"
+              onClick={() => setDevOpen(true)}
+              aria-label="Developer Menu"
             >
-              <img className="sv-pause-ic" src={`${HUD_BASE}assets/ui-pixel/icons/ui/ui_pause.png`} alt="" aria-hidden="true" />
+              DEV
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            className="hg-pause-btn"
+            aria-label="Pause"
+            onClick={() => {
+              setConfirmAbandon(false);
+              setPaused(true);
+            }}
+          />
         </div>
-
-        <div className="sv-cockpit-vitals">
-          <div className="sv-lv-core">
-            <span ref={lvRef} className="sv-lv">Lv 1</span>
-          </div>
-          <div className="sv-cockpit-bars">
-            <div className="sv-hp-wrap">
-              <div className="sv-hp">
-                <div ref={hpRef} className="sv-hp-fill" />
-                <span ref={hpText} className="sv-hp-text">{sim.hp} / {sim.maxHp}</span>
-              </div>
-            </div>
-            <div className="sv-xp-wrap">
-              <div className="sv-xp">
-                <div ref={xpRef} className="sv-xp-fill" />
-                <span ref={xpTextRef} className="sv-xp-text">Lv {sim.level} · 0/{sim.xpNext} XP (0%)</span>
-              </div>
-            </div>
-            {sim.cls.resource && (
-              <div ref={resWrap} className="sv-res" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
-                <div ref={resRef} className="sv-res-fill" style={{ background: sim.cls.resourceColor }} />
-                <span className="sv-res-name">{sim.cls.resource.name}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps" />}
       </div>
 
-      {/* Auto-cast ability chips */}
-      <div ref={chipsRef} className={`sv-chips${settings.leftHanded ? ' sv-left' : ''}`} data-n={abilityCount}>
-        {sim.abilities.map((a) => (
-          <div key={a.def.id} className="sv-chip" style={{ borderColor: a.def.color }}>
-            <div className="sv-chip-cd" />
-            {iconFor(a.def.id) ? (
-              <img src={iconFor(a.def.id)!} alt="" />
-            ) : (
-              <span style={{ color: a.def.color }}>{a.def.glyph}</span>
-            )}
-            <small>{a.level >= MAX_ABILITY_LEVEL ? 'MAX' : `Lv${a.level}`}</small>
-          </div>
-        ))}
-      </div>
+      {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps-hg" />}
 
-      {/* Manual Charge / Spec Ability button */}
-      <button
-        ref={chargeBtn}
-        className={`sv-charge sv-charge-ready${settings.leftHanded ? ' sv-left' : ''}${isMedallionIcon(sim.move.id) ? ' sv-charge-medallion' : ''}${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          sim.input.dash = true;
-          buzz(15);
-        }}
-        aria-label={sim.move.name}
-        style={{ borderColor: sim.move.color, color: sim.move.color }}
+      {/* Modular Bottom Cockpit: Health Globe + XP/1-5 Hotbar + Manual Medallion */}
+      <div
+        className={`hg-cockpit${settings.leftHanded ? ' hg-left-handed' : ''}`}
+        style={{ '--hg-scale': String(settings.hudControlScale ?? 1) } as React.CSSProperties}
       >
-        {!isMedallionIcon(sim.move.id) && (
-          <img src="/assets/hud/ring_slot.png" alt="" aria-hidden="true" className="sv-charge-gothic-ring" />
-        )}
-        <div ref={chargeFill} className="sv-charge-cd" />
-        {moveIcon && <img src={moveIcon} alt="" className="sv-charge-icon" aria-hidden="true" />}
-      </button>
+        {/* Health Globe */}
+        <div className="hg-globe-wrap" aria-label="Health">
+          <div className="hg-globe">
+            <div ref={hpRef} className="hg-globe-liquid" />
+            <div className="hg-globe-shine" />
+            <div className="hg-globe-text">
+              <span ref={hpText}>{Math.ceil(sim.hp)}</span>
+              <span className="hg-globe-sub">HP</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Center XP Bar + Dynamic 1-5 Ability Cooldown Hotbar */}
+        <div className="hg-center">
+          <div className="hg-xp-bar">
+            <div ref={xpRef} className="hg-xp-fill" />
+            <span ref={xpTextRef} className="hg-xp-text">LV {sim.level} · 0%</span>
+          </div>
+          <div ref={chipsRef} className="hg-hotbar" data-n={abilityCount}>
+            {sim.abilities.map((a) => (
+              <div key={a.def.id} className="hg-slot">
+                <div className="hg-slot-cd" />
+                {iconFor(a.def.id) ? (
+                  <img src={iconFor(a.def.id)!} alt="" />
+                ) : (
+                  <span style={{ color: a.def.color, fontSize: 14, fontWeight: 700 }}>{a.def.glyph}</span>
+                )}
+                <small>{a.level >= MAX_ABILITY_LEVEL ? 'MAX' : a.level}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Manual Ability Medallion */}
+        <div className="hg-manual-wrap ready">
+          <button
+            ref={chargeBtn}
+            type="button"
+            className={`hg-manual sv-charge-ready${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              sim.input.dash = true;
+              buzz(15);
+            }}
+            aria-label={sim.move.name}
+          >
+            <div ref={chargeFill} className="hg-manual-cd" />
+            {moveIcon && <img src={moveIcon} alt="" className="hg-manual-icon" aria-hidden="true" />}
+          </button>
+          <div className="hg-manual-glow" aria-hidden="true" />
+        </div>
+      </div>
 
       {banner && <div className="sv-banner">{banner}</div>}
       {eliteBanner && (

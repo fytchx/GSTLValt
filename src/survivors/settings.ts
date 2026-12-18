@@ -20,6 +20,8 @@ export interface Settings {
   fullSpeed: boolean;
   /** Charge/Blink button on the left, fixed stick on the right. */
   leftHanded: boolean;
+  /** Scale factor for bottom HUD Health Globe & Manual Ability Medallion (0.8..1.35). */
+  hudControlScale: number;
   damageNumbers: boolean;
   /** reduced hides decorative ability flashes (enemy warnings stay). */
   effects: 'full' | 'reduced';
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stickOpacity: 0.6,
   fullSpeed: false,
   leftHanded: false,
+  hudControlScale: 1,
   damageNumbers: true,
   effects: 'full',
   quality: 'medium',
@@ -105,6 +108,7 @@ function sanitize(s: Settings): Settings {
     deadzone: clamp(s.deadzone, 0, 0.3, DEFAULT_SETTINGS.deadzone),
     stickSize: clamp(s.stickSize, 36, 90, DEFAULT_SETTINGS.stickSize),
     stickOpacity: clamp(s.stickOpacity, 0.15, 1, DEFAULT_SETTINGS.stickOpacity),
+    hudControlScale: clamp(s.hudControlScale, 0.8, 1.35, DEFAULT_SETTINGS.hudControlScale),
     effects: s.effects === 'reduced' ? 'reduced' : 'full',
     quality: s.quality in QUALITY_DPR ? s.quality : DEFAULT_SETTINGS.quality,
     sfx: typeof s.sfx === 'boolean' ? s.sfx : DEFAULT_SETTINGS.sfx,
