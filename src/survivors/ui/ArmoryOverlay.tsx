@@ -36,7 +36,7 @@ import { type SaveData } from '../engine/persistence';
 import { enhancedValue, estimateItemPower } from '../engine/statCalc';
 import { fmtBaseDelta, fmtBaseStat, fmtDelta, fmtStat } from './format';
 import { iconFor } from './icons';
-import { heroFull } from './CampfireScene';
+import { heroFull } from './heroArt';
 import { GearIcon, UiGlyph } from './OrnateUI';
 import { ClassSelectorBar } from './ClassSelectorBar';
 import { kit } from './screenArt';

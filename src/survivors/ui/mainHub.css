@@ -1,0 +1,522 @@
+/* Single-Screen Gothic Main Menu (Static Dark Neutral Backdrop, Split Portrait Left / Info Right) */
+
+.mh-root {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 75% 55% at 28% 36%, rgba(44, 52, 74, 0.34) 0%, transparent 65%),
+    radial-gradient(ellipse 90% 80% at 50% 50%, #141720 0%, #090b10 72%, #050609 100%);
+  color: #f0ebe0;
+  font-family: 'Crimson Pro', Georgia, serif;
+}
+
+/* ---------- TOP BAR ---------- */
+.mh-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) 12px 6px;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.mh-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mh-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1.5px solid #4f586b;
+  background: rgba(12, 15, 22, 0.88);
+  color: #e6dfd2;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mh-icon-btn img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.mh-currencies {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.82);
+  border: 1px solid rgba(118, 134, 168, 0.32);
+}
+
+.mh-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mh-cur img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.mh-cur.gold { color: #f6cf7a; }
+.mh-cur.scrap { color: #c79bff; }
+.mh-cur.gem { color: #8ec4ff; }
+
+/* ---------- SPLIT STAGE: PORTRAIT LEFT / CLASS INFO RIGHT ---------- */
+.mh-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px 4px 4px;
+  overflow: hidden;
+}
+
+.mh-portrait-col {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.mh-portrait-glow {
+  position: absolute;
+  bottom: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 82%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--mh-cls-color, #9ccfff) 38%, transparent) 0%, transparent 72%);
+  pointer-events: none;
+}
+
+.mh-portrait-img {
+  position: relative;
+  max-width: 100%;
+  max-height: 98%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+.mh-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 6px 2px 6px 4px;
+  scrollbar-width: none;
+}
+
+.mh-info-col::-webkit-scrollbar {
+  display: none;
+}
+
+.mh-cls-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mh-cls-name {
+  margin: 0;
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: clamp(18px, 5vw, 24px);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--mh-cls-color, #f6eedc);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.mh-cls-lv {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e6dfd2;
+  white-space: nowrap;
+}
+
+.mh-cls-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  color: #b7c2d4;
+}
+
+.mh-xp-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 2px;
+  background: #080a0f;
+  border: 1px solid #485060;
+  overflow: hidden;
+}
+
+.mh-xp-bar i {
+  display: block;
+  height: 100%;
+  background: url('/assets/hud-gothic/bar_xp_fill.webp') left center / cover no-repeat;
+}
+
+.mh-sec-lbl {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8f9db5;
+  margin-top: 2px;
+}
+
+.mh-spec-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.mh-spec-btn {
+  padding: 5px 4px;
+  border-radius: 4px;
+  border: 1px solid #454d5e;
+  background: rgba(12, 15, 22, 0.9);
+  color: #d6deeb;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mh-spec-btn.on {
+  border-color: var(--mh-cls-color, #9ccfff);
+  background: color-mix(in srgb, var(--mh-cls-color, #9ccfff) 18%, #0f131d);
+  color: #fff;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mh-cls-color, #9ccfff) 32%, transparent);
+}
+
+.mh-spec-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.mh-spec-desc {
+  font-size: 12px;
+  line-height: 1.25;
+  color: #c8d2e2;
+  background: rgba(8, 10, 16, 0.7);
+  border: 1px solid rgba(110, 126, 158, 0.25);
+  border-radius: 4px;
+  padding: 5px 7px;
+}
+
+.mh-move-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mh-move-slot {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  background: url('/assets/menu-gothic/slot_frame.webp') center / 100% 100% no-repeat;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.62;
+}
+
+.mh-move-slot.on {
+  opacity: 1;
+  filter: drop-shadow(0 0 7px var(--mh-cls-color, #9ccfff));
+}
+
+.mh-move-slot:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.mh-move-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.mh-move-info {
+  font-size: 11.5px;
+  color: #b7c2d4;
+  line-height: 1.2;
+}
+
+.mh-descend-btn {
+  width: 100%;
+  height: 40px;
+  margin-top: 2px;
+  background: url('/assets/menu-gothic/btn_primary.webp') center / 100% 100% no-repeat;
+  border: 0;
+  color: #faf5ff;
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 6px #000;
+  cursor: pointer;
+}
+
+.mh-descend-btn:active {
+  transform: scale(0.97);
+}
+
+/* ---------- 6 POPUP BUTTONS (3x2 COMPACT GRID) ---------- */
+.mh-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 4px 10px 6px;
+  flex-shrink: 0;
+}
+
+.mh-nav-btn {
+  height: 34px;
+  background: url('/assets/menu-gothic/btn_secondary.webp') center / 100% 100% no-repeat;
+  border: 0;
+  color: #e4eaf5;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px #000;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mh-nav-btn:active {
+  transform: scale(0.96);
+  filter: brightness(1.18);
+}
+
+/* ---------- BOTTOM SLIDING CLASS TRAY ---------- */
+.mh-tray-wrap {
+  flex-shrink: 0;
+  padding: 4px 10px max(8px, env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(6, 8, 12, 0.25) 0%, rgba(5, 6, 10, 0.94) 100%);
+  border-top: 1px solid rgba(118, 134, 168, 0.26);
+}
+
+.mh-tray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.mh-tray::-webkit-scrollbar {
+  display: none;
+}
+
+.mh-tray-slot {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 5px;
+  background: url('/assets/menu-gothic/slot_frame.webp') center / 100% 100% no-repeat;
+  border: 0;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: transform 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
+}
+
+.mh-tray-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 3px;
+  display: block;
+}
+
+.mh-tray-slot.on {
+  opacity: 1;
+  transform: translateY(-3px) scale(1.06);
+  filter: drop-shadow(0 0 9px var(--mh-cls-color, #9ccfff));
+}
+
+.mh-tray-lv {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(5, 7, 12, 0.9);
+  color: #f3ede2;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* ---------- GOTHIC MODAL POPUP (OVER MAIN SCREEN) ---------- */
+.mh-modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 4, 8, 0.68);
+  backdrop-filter: blur(2px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.mh-modal-win {
+  width: min(calc(100vw - 16px), 460px);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  border-style: solid;
+  border-width: 16px;
+  border-image-source: url('/assets/menu-gothic/panel_frame.webp');
+  border-image-slice: 60 fill;
+  border-image-repeat: stretch;
+  background: #0e1118;
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.92);
+  overflow: hidden;
+}
+
+.mh-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 6px;
+  flex-shrink: 0;
+}
+
+.mh-modal-head h2 {
+  margin: 0;
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: 16px;
+  color: #f6eedc;
+  letter-spacing: 0.06em;
+}
+
+.mh-modal-close {
+  width: 30px;
+  height: 30px;
+  background: url('/assets/menu-gothic/btn_close.webp') center / contain no-repeat;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mh-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: thin;
+}
+
+/* Progression & Quests compact rows */
+.mh-prog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mh-prog-card {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: rgba(8, 10, 16, 0.8);
+  border: 1px solid rgba(118, 134, 168, 0.3);
+  font-size: 12px;
+}
+
+.mh-prog-card b {
+  display: block;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 15px;
+  color: #f6cf7a;
+}
+
+.mh-mile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 5px;
+  border-radius: 4px;
+  background: rgba(10, 13, 20, 0.82);
+  border: 1px solid rgba(110, 126, 158, 0.28);
+  font-size: 12.5px;
+}
+
+.mh-mile-row.done {
+  border-color: rgba(124, 214, 160, 0.55);
+  color: #d6f5e2;
+}
+
+.mh-quest-btn {
+  height: 28px;
+  padding: 0 12px;
+  background: url('/assets/menu-gothic/btn_primary.webp') center / 100% 100% no-repeat;
+  border: 0;
+  color: #fff;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mh-quest-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

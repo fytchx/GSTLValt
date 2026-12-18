@@ -470,29 +470,10 @@ export const SurvivorsHUD: React.FC<{
         <div ref={stickKnob} className="sv-stick-knob" />
       </div>
 
-      {/* Top Bar: slim timer + pause (plus Gold/Gems/Kills when Currency at Top is enabled) */}
-      <div className={`hg-top${settings.hudPreset !== 'minimal' && settings.hudCurrencyTop ? ' has-top-bar' : ''}`}>
-        <div className="hg-top-left">
-          {settings.hudPreset !== 'minimal' && settings.hudCurrencyTop && (
-            <>
-              <span className="hg-stat hg-stat-gold" title="Gold">
-                <img src="/assets/hud-gothic/ic_gold.webp" alt="" />
-                <span ref={goldRef}>0</span>
-              </span>
-              <span className="hg-stat hg-stat-gem" title="Ley Gems">
-                <img src="/assets/hud-gothic/ic_leygem.webp" alt="" />
-                <span ref={teRef}>0</span>
-              </span>
-              <span className="hg-stat hg-stat-kills" title="Kills">
-                <img src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
-                <span ref={killsRef}>0</span>
-              </span>
-            </>
-          )}
-        </div>
-
+      {/* Top Bar: custom gothic timer plaque + pause button */}
+      <div className="hg-top">
+        <div className="hg-top-left" />
         <span ref={timeRef} className="hg-top-timer">10:00</span>
-
         <div className="hg-top-right">
           {DEV_MENU && (
             <button
@@ -517,83 +498,75 @@ export const SurvivorsHUD: React.FC<{
 
       {(debug || settings.showFps) && <span ref={fpsRef} className="sv-fps-hg" />}
 
-      {/* Modular Bottom Taskbar: Health Globe | XP -> Currency -> 1-5 Hotbar -> Resource | Manual Medallion */}
-      <div
-        className={`hg-cockpit${settings.leftHanded ? ' hg-left-handed' : ''}`}
-        style={{ '--hg-scale': String(settings.hudControlScale ?? 1) } as React.CSSProperties}
-      >
-        {/* Health Globe + crisp readout below */}
-        <div className="hg-globe-wrap" aria-label="Health">
-          <div className="hg-globe">
-            <div ref={hpRef} className="hg-globe-liquid" />
-            <div className="hg-globe-shine" />
-          </div>
-          <span ref={hpText} className="hg-globe-hp">{Math.ceil(sim.hp)} / {Math.round(sim.maxHp)}</span>
-        </div>
-
-        {/* Center Taskbar Stack */}
-        <div className="hg-center">
-          <div className="hg-xp-bar">
-            <div ref={xpRef} className="hg-xp-fill" />
-            <span ref={xpTextRef} className="hg-xp-text">LV {sim.level} · 0%</span>
+      {/* Clean Baseline Bottom Taskbar using dedicated forged-iron bezels */}
+      <div className={`hg-cockpit${settings.leftHanded ? ' hg-left-handed' : ''}`}>
+        <div className="hg-cockpit-main">
+          {/* Health Globe with dedicated forged-iron bezel */}
+          <div className="hg-globe-wrap" aria-label="Health">
+            <div className="hg-globe">
+              <div ref={hpRef} className="hg-globe-liquid" />
+              <div className="hg-globe-shine" />
+              <div className="hg-globe-bezel" aria-hidden="true" />
+            </div>
+            <span ref={hpText} className="hg-globe-hp">{Math.ceil(sim.hp)} / {Math.round(sim.maxHp)}</span>
           </div>
 
-          {settings.hudPreset !== 'minimal' && !settings.hudCurrencyTop && (
+          {/* Center Stack: XP Frame -> 3 Matching Pills -> Divider -> 1-5 Ability Slots */}
+          <div className="hg-center">
+            <div className="hg-xp-bar">
+              <div ref={xpRef} className="hg-xp-fill" />
+              <span ref={xpTextRef} className="hg-xp-text">LV {sim.level} · 0%</span>
+            </div>
+
             <div className="hg-bottom-cur">
-              <span className="hg-stat hg-stat-gold" title="Gold">
-                <img src="/assets/hud-gothic/ic_gold.webp" alt="" />
-                <span ref={goldRef}>0</span>
-              </span>
-              <span className="hg-stat hg-stat-gem" title="Ley Gems">
-                <img src="/assets/hud-gothic/ic_leygem.webp" alt="" />
-                <span ref={teRef}>0</span>
-              </span>
-              <span className="hg-stat hg-stat-kills" title="Kills">
-                <img src={`${HUD_BASE}assets/hud/ic_kills.png`} alt="" />
-                <span ref={killsRef}>0</span>
-              </span>
+              <span className="hg-pill gold" title="Gold"><span ref={goldRef}>0</span></span>
+              <span className="hg-pill gem" title="Ley Gems"><span ref={teRef}>0</span></span>
+              <span className="hg-pill kills" title="Kills"><span ref={killsRef}>0</span></span>
             </div>
-          )}
 
-          <div ref={chipsRef} className="hg-hotbar" data-n={abilityCount}>
-            {sim.abilities.map((a) => (
-              <div key={a.def.id} className="hg-slot">
-                <div className="hg-slot-cd" />
-                {iconFor(a.def.id) ? (
-                  <img src={iconFor(a.def.id)!} alt="" />
-                ) : (
-                  <span style={{ color: a.def.color, fontSize: 14, fontWeight: 700 }}>{a.def.glyph}</span>
-                )}
-                <small>{a.level >= MAX_ABILITY_LEVEL ? 'MAX' : a.level}</small>
-              </div>
-            ))}
+            <div className="hg-center-div" aria-hidden="true" />
+
+            <div ref={chipsRef} className="hg-hotbar" data-n={abilityCount}>
+              {sim.abilities.map((a) => (
+                <div key={a.def.id} className="hg-slot">
+                  <div className="hg-slot-cd" />
+                  {iconFor(a.def.id) ? (
+                    <img src={iconFor(a.def.id)!} alt="" />
+                  ) : (
+                    <span style={{ color: a.def.color, fontSize: 14, fontWeight: 700 }}>{a.def.glyph}</span>
+                  )}
+                  <small>{a.level >= MAX_ABILITY_LEVEL ? 'MAX' : a.level}</small>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {settings.hudPreset !== 'minimal' && sim.cls.resource && (
-            <div ref={resWrap} className="hg-res-bar" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
-              <div ref={resRef} className="hg-res-fill" style={{ background: sim.cls.resourceColor }} />
-            </div>
-          )}
+          {/* Manual Ability Medallion with dedicated bezel & true-alpha ready ring */}
+          <div className="hg-manual-wrap ready">
+            <div className="hg-manual-glow" aria-hidden="true" />
+            <button
+              ref={chargeBtn}
+              type="button"
+              className={`hg-manual sv-charge-ready${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                sim.input.dash = true;
+                buzz(15);
+              }}
+              aria-label={sim.move.name}
+            >
+              <div ref={chargeFill} className="hg-manual-cd" />
+              {moveIcon && <img src={moveIcon} alt="" className="hg-manual-icon" aria-hidden="true" />}
+              <div className="hg-manual-bezel" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        {/* Manual Ability Medallion */}
-        <div className="hg-manual-wrap ready">
-          <button
-            ref={chargeBtn}
-            type="button"
-            className={`hg-manual sv-charge-ready${sim.pyroRush || sim.barrier > 0 || sim.enrageTime > 0 || sim.shieldWallTime > 0 || sim.rootTime > 0 || sim.sprintTime > 0 ? ' sv-charge-on' : ''}`}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              sim.input.dash = true;
-              buzz(15);
-            }}
-            aria-label={sim.move.name}
-          >
-            <div ref={chargeFill} className="hg-manual-cd" />
-            {moveIcon && <img src={moveIcon} alt="" className="hg-manual-icon" aria-hidden="true" />}
-          </button>
-          <div className="hg-manual-glow" aria-hidden="true" />
-        </div>
+        {sim.cls.resource && (
+          <div ref={resWrap} className="hg-res-bar" title={`${sim.cls.resource.name}: ${sim.cls.resource.burst.description}`}>
+            <div ref={resRef} className="hg-res-fill" style={{ background: sim.cls.resourceColor }} />
+          </div>
+        )}
       </div>
 
       {banner && <div className="sv-banner">{banner}</div>}

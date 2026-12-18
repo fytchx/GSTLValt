@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { CLASS_ORDER, CLASSES, type ClassId } from '../data/index';
 import { classXpProgress } from '../data/altar';
 import type { SaveData } from '../engine/persistence';
-import { heroBust } from './CampfireScene';
+import { heroBust } from './heroArt';
 
 interface ClassSelectorBarProps {
   save: SaveData;

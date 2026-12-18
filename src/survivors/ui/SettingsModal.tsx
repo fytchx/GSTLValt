@@ -131,34 +131,6 @@ export const SettingsModal: React.FC<{ onClose?: () => void; embedded?: boolean 
         />
         <ToggleRow label="Always full speed" hint="Any push past the dead zone runs at top speed." k="fullSpeed" s={s} />
         <ToggleRow label="Left-handed" hint="Swaps Manual Ability (left) and Health Globe (right)." k="leftHanded" s={s} />
-        <div className="ui-set-row">
-          <div>
-            <div className="ui-set-label">HUD Layout</div>
-            <div className="ui-set-hint">Minimal hides currency & resource bar; Optimal is default.</div>
-          </div>
-          <div className="ui-seg">
-            {(['minimal', 'optimal', 'full'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={s.hudPreset === p ? 'on' : ''}
-                onClick={() => setSettings({ hudPreset: p })}
-              >
-                {p[0].toUpperCase() + p.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <ToggleRow label="Currency at Top" hint="Moves Gold, Ley Gems & Kills from the bottom taskbar to the top bar." k="hudCurrencyTop" s={s} />
-        <SliderRow
-          label="Globe & Ability Size"
-          value={s.hudControlScale}
-          min={0.8}
-          max={1.35}
-          step={0.05}
-          fmt={(v) => `${Math.round(v * 100)}%`}
-          onChange={(v) => setSettings({ hudControlScale: v })}
-        />
       </UiCard>
 
       <UiCard variant="medium" className="ui-set-card">
