@@ -210,7 +210,6 @@
   position: absolute;
   inset: -14%;
   background: url('/assets/hud-gothic/ready_ring.webp') center / contain no-repeat;
-  mix-blend-mode: screen;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease;
@@ -252,9 +251,10 @@
 
 .hg-manual-icon {
   position: relative;
-  width: 68%;
-  height: 68%;
-  object-fit: contain;
+  width: 86%;
+  height: 86%;
+  object-fit: cover;
+  border-radius: 50%;
   z-index: 2;
   pointer-events: none;
 }
