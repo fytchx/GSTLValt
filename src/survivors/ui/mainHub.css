@@ -1,4 +1,4 @@
-/* Single-Screen Gothic Main Menu (Static Dark Neutral Backdrop, Split Portrait Left / Info Right) */
+/* Single-Screen Gothic Main Menu — Class Backdrop + Oversized Left Emblem & Portrait + 85% Overlapping Card */
 
 .mh-root {
   position: relative;
@@ -8,22 +8,76 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(ellipse 75% 55% at 28% 36%, rgba(44, 52, 74, 0.34) 0%, transparent 65%),
-    radial-gradient(ellipse 90% 80% at 50% 50%, #141720 0%, #090b10 72%, #050609 100%);
+  background: #07090d;
   color: #f0ebe0;
   font-family: 'Crimson Pro', Georgia, serif;
 }
 
+/* Full-bleed class-specific moody backdrop */
+.mh-backdrop {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  z-index: 0;
+  pointer-events: none;
+  transition: background-image 0.28s ease;
+}
+
+.mh-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 70% at 30% 42%, transparent 32%, rgba(4, 6, 10, 0.72) 100%),
+    linear-gradient(180deg, rgba(4, 6, 10, 0.62) 0%, transparent 18%, transparent 66%, rgba(4, 6, 10, 0.92) 100%);
+}
+
+/* Oversized Class Emblem behind portrait, shifted slightly off the left edge */
+.mh-big-emblem {
+  position: absolute;
+  left: -14%;
+  top: 9%;
+  height: 58%;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.76;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.85));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Even LARGER Hero Portrait dominating the left side in front of emblem */
+.mh-big-portrait {
+  position: absolute;
+  left: -6%;
+  bottom: 16%;
+  height: 62%;
+  width: auto;
+  max-width: 78%;
+  object-fit: contain;
+  object-position: left bottom;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.92));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* ---------- TOP BAR ---------- */
 .mh-top {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: max(8px, env(safe-area-inset-top, 0px)) 12px 6px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) 12px 4px;
   flex-shrink: 0;
-  z-index: 10;
+  z-index: 20;
 }
 
 .mh-top-left {
@@ -33,23 +87,24 @@
 }
 
 .mh-icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 6px;
-  border: 1.5px solid #4f586b;
-  background: rgba(12, 15, 22, 0.88);
-  color: #e6dfd2;
-  font-size: 14px;
+  border: 1.5px solid #596378;
+  background: rgba(10, 12, 18, 0.86);
+  color: #f0ebe0;
+  font-size: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.75);
 }
 
 .mh-icon-btn img {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   object-fit: contain;
 }
 
@@ -57,10 +112,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: rgba(10, 12, 18, 0.82);
-  border: 1px solid rgba(118, 134, 168, 0.32);
+  border: 1.5px solid rgba(118, 134, 168, 0.38);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
 }
 
 .mh-cur {
@@ -68,80 +124,91 @@
   align-items: center;
   gap: 4px;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.mh-cur img {
-  width: 15px;
-  height: 15px;
-  object-fit: contain;
-}
-
+.mh-cur img { width: 15px; height: 15px; object-fit: contain; }
 .mh-cur.gold { color: #f6cf7a; }
 .mh-cur.scrap { color: #c79bff; }
 .mh-cur.gem { color: #8ec4ff; }
 
-/* ---------- SPLIT STAGE: PORTRAIT LEFT / CLASS INFO RIGHT ---------- */
-.mh-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 44% 56%;
-  gap: 6px;
-  align-items: center;
-  padding: 0 10px 0 4px;
-  overflow: hidden;
-}
-
-.mh-portrait-col {
-  position: relative;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.mh-portrait-glow {
+/* ---------- TOP-RIGHT VERTICAL ICON STRIP (Progression / Quests / Shop) ---------- */
+.mh-side-strip {
   position: absolute;
-  bottom: 10%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 82%;
-  height: 22%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--mh-cls-color, #9ccfff) 38%, transparent) 0%, transparent 72%);
-  pointer-events: none;
-}
-
-.mh-portrait-img {
-  position: relative;
-  max-width: 100%;
-  max-height: 98%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
-  user-select: none;
-  -webkit-user-select: none;
-  pointer-events: none;
-}
-
-.mh-info-col {
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 44px);
+  right: 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
-  max-height: 100%;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgba(10, 12, 18, 0.82);
+  border: 1.5px solid rgba(124, 140, 178, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.82);
+  z-index: 22;
+}
+
+.mh-strip-btn {
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  background: url('/assets/menu-gothic/slot_frame.webp') center / 100% 100% no-repeat;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.mh-strip-btn:active {
+  transform: scale(0.92);
+  filter: brightness(1.22);
+}
+
+.mh-strip-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ---------- OVERLAPPING 85%-OPACITY CLASS CARD (Right Side) ---------- */
+.mh-card-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px 0 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.mh-class-card {
+  width: min(58%, 256px);
+  max-height: 92%;
   overflow-y: auto;
-  padding: 6px 2px 6px 4px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 12px;
+  border-radius: 6px;
+  background: rgba(12, 14, 21, 0.84);
+  backdrop-filter: blur(2px);
+  border: 1.5px solid #6b768e;
+  box-shadow:
+    inset 0 0 0 1px rgba(154, 178, 255, 0.18),
+    inset 0 0 28px rgba(0, 0, 0, 0.65),
+    0 12px 32px rgba(0, 0, 0, 0.88);
   scrollbar-width: none;
 }
 
-.mh-info-col::-webkit-scrollbar {
+.mh-class-card::-webkit-scrollbar {
   display: none;
 }
 
@@ -155,34 +222,34 @@
 .mh-cls-name {
   margin: 0;
   font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
-  font-size: clamp(18px, 5vw, 24px);
+  font-size: clamp(18px, 5vw, 23px);
   font-weight: 700;
   line-height: 1.05;
   color: var(--mh-cls-color, #f6eedc);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
 }
 
 .mh-cls-lv {
   font-family: 'Cinzel', Georgia, serif;
   font-size: 11px;
   font-weight: 700;
-  color: #e6dfd2;
+  color: #efe8da;
   white-space: nowrap;
 }
 
 .mh-cls-desc {
   margin: 0;
   font-size: 13px;
-  line-height: 1.25;
-  color: #b7c2d4;
+  line-height: 1.24;
+  color: #c2cce0;
 }
 
 .mh-xp-bar {
   position: relative;
-  height: 10px;
+  height: 9px;
   border-radius: 2px;
-  background: #080a0f;
-  border: 1px solid #485060;
+  background: #07090e;
+  border: 1px solid #4f586b;
   overflow: hidden;
 }
 
@@ -198,25 +265,25 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #8f9db5;
+  color: #9aa8c0;
   margin-top: 2px;
 }
 
 .mh-spec-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  gap: 3px;
 }
 
 .mh-spec-btn {
   padding: 5px 2px;
   border-radius: 4px;
-  border: 1px solid #454d5e;
-  background: rgba(12, 15, 22, 0.9);
+  border: 1px solid #4a5366;
+  background: rgba(10, 12, 18, 0.88);
   color: #d6deeb;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 8.2px;
-  letter-spacing: -0.01em;
+  font-size: 7.8px;
+  letter-spacing: -0.02em;
   font-weight: 700;
   cursor: pointer;
   text-align: center;
@@ -225,45 +292,45 @@
 
 .mh-spec-btn.on {
   border-color: var(--mh-cls-color, #9ccfff);
-  background: color-mix(in srgb, var(--mh-cls-color, #9ccfff) 18%, #0f131d);
+  background: color-mix(in srgb, var(--mh-cls-color, #9ccfff) 20%, #0f131d);
   color: #fff;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--mh-cls-color, #9ccfff) 32%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--mh-cls-color, #9ccfff) 35%, transparent);
 }
 
 .mh-spec-btn:disabled {
-  opacity: 0.42;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .mh-spec-desc {
   font-size: 12px;
   line-height: 1.25;
-  color: #c8d2e2;
-  background: rgba(8, 10, 16, 0.7);
-  border: 1px solid rgba(110, 126, 158, 0.25);
+  color: #cfd8e8;
+  background: rgba(7, 9, 14, 0.72);
+  border: 1px solid rgba(118, 134, 168, 0.25);
   border-radius: 4px;
-  padding: 5px 7px;
+  padding: 6px 7px;
 }
 
 .mh-move-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
 .mh-move-slot {
   position: relative;
-  width: 36px;
-  height: 36px;
-  padding: 4px;
+  width: 34px;
+  height: 34px;
+  padding: 3px;
   background: url('/assets/menu-gothic/slot_frame.webp') center / 100% 100% no-repeat;
   border: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.62;
+  opacity: 0.58;
 }
 
 .mh-move-slot.on {
@@ -272,7 +339,7 @@
 }
 
 .mh-move-slot:disabled {
-  opacity: 0.3;
+  opacity: 0.28;
   cursor: not-allowed;
 }
 
@@ -285,125 +352,121 @@
 
 .mh-move-info {
   font-size: 11.5px;
-  color: #b7c2d4;
+  color: #bec9db;
   line-height: 1.2;
 }
 
-.mh-descend-btn {
-  width: 100%;
-  height: 40px;
-  margin-top: 2px;
-  background: url('/assets/menu-gothic/btn_primary.webp') center / 100% 100% no-repeat;
-  border: 0;
-  color: #faf5ff;
-  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-shadow: 0 2px 6px #000;
-  cursor: pointer;
+/* ---------- LOWER STACK: LARGE PLAY -> 3-BUTTON CLASS BAR -> EMBLEM SLIDER ---------- */
+.mh-bottom-dock {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 12px max(8px, env(safe-area-inset-bottom, 0px));
+  z-index: 20;
 }
 
-.mh-descend-btn:active {
+.mh-play-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mh-play-btn {
+  width: min(60%, 248px);
+  height: 48px;
+  background: url('/assets/menu-gothic/btn_primary.webp') center / 100% 100% no-repeat;
+  border: 0;
+  color: #fff9ff;
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 8px #000, 0 0 12px rgba(164, 152, 255, 0.55);
+  cursor: pointer;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85));
+}
+
+.mh-play-btn:active {
   transform: scale(0.97);
 }
 
-/* ---------- 6 POPUP BUTTONS (3x2 COMPACT GRID) ---------- */
-.mh-nav-grid {
+.mh-class-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  padding: 4px 10px 6px;
-  flex-shrink: 0;
+  gap: 6px;
 }
 
-.mh-nav-btn {
-  height: 34px;
+.mh-bar-btn {
+  height: 36px;
   background: url('/assets/menu-gothic/btn_secondary.webp') center / 100% 100% no-repeat;
   border: 0;
-  color: #e4eaf5;
+  color: #e8edf7;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-shadow: 0 1px 3px #000;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.mh-nav-btn:active {
+.mh-bar-btn:active {
   transform: scale(0.96);
   filter: brightness(1.18);
 }
 
-/* ---------- BOTTOM SLIDING CLASS TRAY ---------- */
-.mh-tray-wrap {
-  flex-shrink: 0;
-  padding: 4px 10px max(8px, env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, rgba(6, 8, 12, 0.25) 0%, rgba(5, 6, 10, 0.94) 100%);
-  border-top: 1px solid rgba(118, 134, 168, 0.26);
-}
-
+/* Sliding class emblem selector — emblem ONLY with class-colored outline */
 .mh-tray {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px 0;
+  padding: 4px 2px 2px;
 }
 
 .mh-tray::-webkit-scrollbar {
   display: none;
 }
 
-.mh-tray-slot {
+.mh-emblem-slot {
   position: relative;
-  width: 56px;
-  height: 56px;
+  width: 54px;
+  height: 54px;
   flex-shrink: 0;
-  padding: 5px;
-  background: url('/assets/menu-gothic/slot_frame.webp') center / 100% 100% no-repeat;
-  border: 0;
+  padding: 6px;
+  border-radius: 6px;
+  background: rgba(10, 12, 18, 0.88);
+  border: 2px solid color-mix(in srgb, var(--mh-cls-color, #8898b4) 55%, #2d3444);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
   cursor: pointer;
-  opacity: 0.65;
-  transition: transform 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
+  opacity: 0.7;
+  transition: transform 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.mh-tray-slot img {
+.mh-emblem-slot img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  border-radius: 3px;
+  object-fit: contain;
   display: block;
 }
 
-.mh-tray-slot.on {
+.mh-emblem-slot.on {
   opacity: 1;
   transform: translateY(-3px) scale(1.06);
-  filter: drop-shadow(0 0 9px var(--mh-cls-color, #9ccfff));
+  border-color: var(--mh-cls-color, #fff);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--mh-cls-color, #fff) 65%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--mh-cls-color, #fff) 22%, transparent);
 }
 
-.mh-tray-lv {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: rgba(5, 7, 12, 0.9);
-  color: #f3ede2;
-  font-size: 8.5px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-/* ---------- GOTHIC MODAL POPUP (OVER MAIN SCREEN) ---------- */
+/* ---------- GOTHIC MODAL POPUP (Fixed non-warping border frame!) ---------- */
 .mh-modal-bg {
   position: fixed;
   inset: 0;
-  background: rgba(3, 4, 8, 0.68);
+  background: rgba(3, 4, 8, 0.72);
   backdrop-filter: blur(2px);
   z-index: 100;
   display: flex;
@@ -417,13 +480,13 @@
   max-height: 86dvh;
   display: flex;
   flex-direction: column;
-  border-style: solid;
-  border-width: 16px;
-  border-image-source: url('/assets/menu-gothic/panel_frame.webp');
-  border-image-slice: 60 fill;
-  border-image-repeat: stretch;
-  background: #0e1118;
-  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.92);
+  padding: 14px 14px 12px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(16, 19, 28, 0.98) 0%, rgba(9, 11, 17, 0.99) 100%);
+  border: 2px solid #6b768e;
+  box-shadow:
+    inset 0 0 0 1px rgba(154, 178, 255, 0.2),
+    0 18px 54px rgba(0, 0, 0, 0.94);
   overflow: hidden;
 }
 
@@ -432,7 +495,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 4px 6px;
+  padding: 0 2px 6px;
   flex-shrink: 0;
 }
 
@@ -520,27 +583,31 @@
   cursor: not-allowed;
 }
 
-/* Clean gothic reskin overrides inside MainHub popups */
+/* Clean embedded modal overrides */
 .mh-modal-body .ui-subscreen-banner,
 .mh-modal-body .ui-set-header,
 .mh-modal-body .v2-sheet-head {
   display: none !important;
 }
+
 .mh-modal-body .ui-set-card {
   background: rgba(10, 13, 20, 0.85) !important;
   border: 1px solid rgba(124, 140, 178, 0.35) !important;
   box-shadow: none !important;
 }
+
 .mh-modal-body .v2-spec-btn {
   overflow: hidden !important;
   font-size: 9px !important;
   padding: 4px 6px !important;
   white-space: nowrap !important;
 }
+
 .mh-modal-body .v2-spec-active,
 .mh-modal-body .v2-spec-badge {
   display: none !important;
 }
+
 .mh-modal-body .v2-tabs button,
 .mh-modal-body .v2-altar-tabs button {
   font-size: 9px !important;

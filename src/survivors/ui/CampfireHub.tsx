@@ -97,25 +97,36 @@ function saveSetup(s: RunPick): void {
   }
 }
 
-const PORTRAIT_BY_CLASS: Partial<Record<ClassId, string>> = {
+const BACKDROP_BY_CLASS: Record<string, string> = {
+  warrior: '/assets/class-bg/warrior.webp',
+  mage: '/assets/class-bg/mage.webp',
+  paladin: '/assets/class-bg/paladin.webp',
+  hunter: '/assets/class-bg/hunter.webp',
+  rogue: '/assets/class-bg/rogue.webp',
+};
+
+const EMBLEM_BY_CLASS: Record<string, string> = {
+  warrior: '/assets/emblems/warrior.webp',
+  mage: '/assets/emblems/mage.webp',
+  paladin: '/assets/emblems/paladin.webp',
+  hunter: '/assets/emblems/hunter.webp',
+  rogue: '/assets/emblems/rogue.webp',
+};
+
+const PORTRAIT_BY_CLASS: Record<string, string> = {
   warrior: '/assets/heroes-menu/hero_warrior.webp',
   mage: '/assets/heroes-menu/hero_mage.webp',
   paladin: '/assets/heroes-menu/hero_paladin.webp',
   hunter: '/assets/heroes-menu/hero_hunter.webp',
+  rogue: '/assets/heroes-menu/hero_rogue.webp',
 };
 
-const TRAY_ICON_BY_CLASS: Partial<Record<ClassId, string>> = {
-  warrior: '/assets/cards/warrior.webp',
-  mage: '/assets/cards/mage.webp',
-  paladin: '/assets/cards/paladin.webp',
-  hunter: '/assets/cards/hunter.webp',
-};
-
-const CLASS_BLURB: Partial<Record<ClassId, string>> = {
+const CLASS_BLURB: Record<string, string> = {
   warrior: 'Relentless iron vanguard built to cleave through swarms head-on.',
   mage: 'Arcane conduit channeling fire, frost, and volatile ley energy.',
   paladin: 'Inquisitor of the spire wielding radiant shields and zealotry.',
   hunter: 'Stalking ranger paired with loyal beasts, snares, and piercing bolts.',
+  rogue: 'Shadowed blade-dancer striking swiftly with frost-forged daggers.',
 };
 
 interface HubProps {
@@ -224,11 +235,13 @@ export const CampfireHub: React.FC<HubProps> = ({
     onStart(finalPick);
   };
 
+  const backdropUrl = BACKDROP_BY_CLASS[setup.classId] ?? BACKDROP_BY_CLASS.warrior;
+  const emblemUrl = EMBLEM_BY_CLASS[setup.classId];
   const portraitUrl = PORTRAIT_BY_CLASS[setup.classId];
 
   const POPUP_TITLE: Record<Exclude<PopupId, null>, string> = {
     armory: 'Armory',
-    tree: `${cls.name} · Class Tree`,
+    tree: `${cls.name} · Skill Tree`,
     altar: 'Altar of Seals',
     progression: 'Progression',
     quests: 'Daily Quests',
@@ -239,7 +252,16 @@ export const CampfireHub: React.FC<HubProps> = ({
 
   return (
     <div className="mh-root" style={{ '--mh-cls-color': cls.color } as React.CSSProperties}>
-      {/* Top Bar */}
+      {/* Full-bleed class-specific moody backdrop */}
+      <div className="mh-backdrop" style={{ backgroundImage: `url('${backdropUrl}')` }} aria-hidden="true" />
+
+      {/* Oversized reusable class emblem positioned slightly off the left edge */}
+      {emblemUrl && <img src={emblemUrl} alt="" className="mh-big-emblem" draggable={false} aria-hidden="true" />}
+
+      {/* Large full-body hero portrait overlapping the emblem */}
+      {portraitUrl && <img src={portraitUrl} alt={cls.name} className="mh-big-portrait" draggable={false} />}
+
+      {/* Minimal Top Bar */}
       <header className="mh-top">
         <div className="mh-top-left">
           <button type="button" className="mh-icon-btn" aria-label="Back to Title" onClick={onBackTitle}>
@@ -252,27 +274,33 @@ export const CampfireHub: React.FC<HubProps> = ({
           </div>
         </div>
         <div className="mh-top-left">
-          <button type="button" className="mh-icon-btn" aria-label="Settings" onClick={() => setPopup('settings')}>
-            <img src={UI_PACK.icons.nav.settings} alt="" />
-          </button>
           {onDev && (
             <button type="button" className="sv-dev-chip sv-dev-chip-inline" onClick={onDev}>
               DEV
             </button>
           )}
+          <button type="button" className="mh-icon-btn" aria-label="Settings" onClick={() => setPopup('settings')}>
+            <img src={UI_PACK.icons.nav.settings} alt="" />
+          </button>
         </div>
       </header>
 
-      {/* Main Split Stage: Transparent Portrait Left · All Class Info Right */}
-      <main className="mh-stage">
-        <div className="mh-portrait-col">
-          <div className="mh-portrait-glow" aria-hidden="true" />
-          {portraitUrl && (
-            <img src={portraitUrl} alt={cls.name} className="mh-portrait-img" draggable={false} />
-          )}
-        </div>
+      {/* Top-Right Vertical Icon Strip: Progression / Quests / Shop */}
+      <aside className="mh-side-strip" aria-label="Quick menus">
+        <button type="button" className="mh-strip-btn" title="Progression" aria-label="Progression" onClick={() => setPopup('progression')}>
+          <img src="/assets/menu-gothic/ic_progression.webp" alt="" />
+        </button>
+        <button type="button" className="mh-strip-btn" title="Quests" aria-label="Quests" onClick={() => setPopup('quests')}>
+          <img src="/assets/menu-gothic/ic_quests.webp" alt="" />
+        </button>
+        <button type="button" className="mh-strip-btn" title="Shop" aria-label="Shop" onClick={() => setPopup('shop')}>
+          <img src="/assets/menu-gothic/ic_shop.webp" alt="" />
+        </button>
+      </aside>
 
-        <section className="mh-info-col">
+      {/* Overlapping ~85%-Opacity Class Card on the right */}
+      <main className="mh-card-wrap">
+        <section className="mh-class-card">
           <div className="mh-cls-head">
             <h1 className="mh-cls-name">{cls.name}</h1>
             <span className="mh-cls-lv">Lv {xpProg.level}</span>
@@ -306,7 +334,7 @@ export const CampfireHub: React.FC<HubProps> = ({
             <div className="mh-spec-desc">
               <b style={{ color: cls.color }}>{activeSpec.name}</b> — {activeSpec.passiveDescription}
               {ABILITIES[activeSpec.startingAbilityId] && (
-                <div style={{ marginTop: 2, opacity: 0.9 }}>
+                <div style={{ marginTop: 2, opacity: 0.92 }}>
                   Starter: <b>{ABILITIES[activeSpec.startingAbilityId].name}</b>
                 </div>
               )}
@@ -337,51 +365,47 @@ export const CampfireHub: React.FC<HubProps> = ({
           <div className="mh-move-info">
             <b style={{ color: activeMove.color }}>{activeMove.name}</b> · {activeMove.cooldown}s cooldown
           </div>
-
-          <button type="button" className="mh-descend-btn" disabled={activeSpecs.length < 1} onClick={() => setPopup('descent')}>
-            DESCEND
-          </button>
         </section>
       </main>
 
-      {/* 6 Popup Buttons (Always visible right over the main screen) */}
-      <nav className="mh-nav-grid" aria-label="Menu windows">
-        <button type="button" className="mh-nav-btn" onClick={() => setPopup('armory')}>Armory</button>
-        <button type="button" className="mh-nav-btn" onClick={() => setPopup('tree')}>Class Tree</button>
-        <button type="button" className="mh-nav-btn" onClick={() => setPopup('altar')}>Altar Tree</button>
-        <button type="button" className="mh-nav-btn" onClick={() => setPopup('progression')}>Progression</button>
-        <button type="button" className="mh-nav-btn" onClick={() => setPopup('quests')}>Quests</button>
-        <button type="button" className="mh-nav-btn" onClick={() => setPopup('shop')}>Shop</button>
-      </nav>
+      {/* Bottom Stack: Large PLAY -> 3-Button Class Bar -> Emblem-Only Sliding Selector */}
+      <footer className="mh-bottom-dock">
+        <div className="mh-play-row">
+          <button type="button" className="mh-play-btn" disabled={activeSpecs.length < 1} onClick={() => setPopup('descent')}>
+            PLAY
+          </button>
+        </div>
 
-      {/* Bottom Sliding Class Tray (Scales smoothly to 10+ classes) */}
-      <footer className="mh-tray-wrap">
+        <nav className="mh-class-bar" aria-label="Class menus">
+          <button type="button" className="mh-bar-btn" onClick={() => setPopup('armory')}>Armory</button>
+          <button type="button" className="mh-bar-btn" onClick={() => setPopup('tree')}>Skill Tree</button>
+          <button type="button" className="mh-bar-btn" onClick={() => setPopup('altar')}>Altar</button>
+        </nav>
+
         <div className="mh-tray" role="tablist" aria-label="Classes">
           {CLASS_ORDER.map((cid) => {
             const c = CLASSES[cid];
             const on = cid === setup.classId;
-            const xp = classXpProgress(save.classXp[cid] ?? 0);
-            const icon = TRAY_ICON_BY_CLASS[cid] ?? PORTRAIT_BY_CLASS[cid];
+            const em = EMBLEM_BY_CLASS[cid];
             return (
               <button
                 key={cid}
                 type="button"
                 role="tab"
                 aria-selected={on}
-                aria-label={`${c.name} Level ${xp.level}`}
-                className={`mh-tray-slot${on ? ' on' : ''}`}
+                aria-label={c.name}
+                className={`mh-emblem-slot${on ? ' on' : ''}`}
                 style={{ '--mh-cls-color': c.color } as React.CSSProperties}
                 onClick={() => pickClass(cid)}
               >
-                {icon ? <img src={icon} alt={c.name} draggable={false} /> : <span>{c.name[0]}</span>}
-                <span className="mh-tray-lv">{xp.level}</span>
+                {em ? <img src={em} alt={c.name} draggable={false} /> : <span>{c.name[0]}</span>}
               </button>
             );
           })}
         </div>
       </footer>
 
-      {/* Unified Gothic Popup Modal Window (keeps Main Screen visible underneath) */}
+      {/* Unified Gothic Popup Modal (Non-warped clean border frame) */}
       {popup && (
         <div className="mh-modal-bg" onClick={() => setPopup(null)}>
           <div className="mh-modal-win" onClick={(e) => e.stopPropagation()}>
