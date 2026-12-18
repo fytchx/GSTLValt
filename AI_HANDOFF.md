@@ -27,6 +27,16 @@ Start every session like this:
   - **In-Game Animated Sprites (`atlas.png` + `atlasData.ts`):** Cut and packed `hunter` (`idle` 4f, `walk` 6f, `attack` 6f, `cast` 4f, `death` 5f), `wolf` (`walk` 4f, `attack` 4f, `idle`), and `bear` (`walk` 4f, `attack` 4f, `idle`) into `atlas.png` (`1024×2175`, zero existing coordinates changed).
   - **100% Data-Driven Companion Registry (`data/companions.ts`, `classes.ts`, `sim.ts`, `renderer.ts`, `CampfireScene.tsx`):** Added `COMPANIONS` (`wolf`, `bear`), `ClassDefinition.defaultCompanions`, `SimOptions.companionIds`, animated atlas sprite rendering for pets (falling back to ellipse if unloaded), and 4-class arc positioning in `CampfireScene.tsx`.
 
+### Style #7 Hero Sheets Wired + Perf Tweak (2026-12-17, base `673aa39`)
+- **Style #7 (Angular Geometric Dark-Fantasy Cartoon)** locked as the game's art direction (`art/masters/style7_{warrior,mage,hunter,rogue}.webp`).
+- **Cut & packed into `atlas.png` (`2.08 MB`, Pillow-only `pack.py`):**
+  - **Paladin:** new deep-violet & gold inquisitor (`idle`, `cast`, `overhead`). *(Needs 3-frame Movement + Slam strip to finish.)*
+  - **Mage:** combined Sheet 1 + Sheet 2 (`idle`, `walk`, `attack`, `cast`, `orb`, `staff`).
+  - **Warrior:** combined Sheet 1 + Sheet 2 (`idle`, `walk`, `attack`, `cast`, `slam`).
+  - **Hunter:** 9-frame strip with gentle magenta key (`idle`, `walk`, `attack`, `cast`).
+- **Rogue staged:** 9-frame strip saved in `art/rogue/frame_0..8.png` ready for Phase 8.
+- **Perf tweak:** `imageSmoothingQuality = 'low'` in `renderer.ts` (faster on Mali GPU at `500` zoom).
+
 ### Perf & Style Direction Update (2026-12-17, base `faaecbc`)
 - **Single direct canvas + `QUALITY_DPR` restored** (`renderer.ts`, `SurvivorsHUD.tsx`): removed `pix`/`glowBuf` double buffers and full-screen 2.53M px additive blit that stalled the Galaxy A15. Kept all Phase 1 structural wins (fixed-cell foot pivots, recovered `hunter`/`wolf`/`bear`, Pillow-only `pack.py`, uniform `0.5` `FLOOR_SCALE`, unified foot-y sort, pet follow offset, no pickup/chest bob or `squashY`).
 - **Zero-GC y-sort pool:** replaced per-frame `{ fy, kind, idx }` allocations and `Array.sort` with a reused `drawPool` + insertion sort.

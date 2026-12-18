@@ -983,7 +983,7 @@ export class SurvivorsRenderer {
     ctx.fillRect(0, 0, Math.round(cssW * dpr), Math.round(cssH * dpr));
     ctx.setTransform(s, 0, 0, s, -cx * s, -cy * s);
     ctx.imageSmoothingEnabled = this.smoothing === 'smooth';
-    if (this.smoothing === 'smooth') ctx.imageSmoothingQuality = 'high';
+    if (this.smoothing === 'smooth') ctx.imageSmoothingQuality = 'low';
     const art = this.atlas.ready;
     if (art && !this.floorIsArt) {
       this.chunks.clear();
