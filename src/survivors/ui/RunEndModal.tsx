@@ -123,9 +123,10 @@ export const RunEndModal: React.FC<Props> = ({ won, stats, rewards, synergies, s
           </>
         )}
 
-        <div className="v2-runend-actions">
-          <V2Button size="wide" tone="gold" onClick={onRestart}>Run Again</V2Button>
-          <V2Button size="wide" tone="dark" onClick={onCampfire}>Campfire</V2Button>
+        <div className="hg-divider" />
+        <div className="hg-modal-btn-row">
+          <button type="button" className="hg-btn-primary-wide" onClick={onRestart}>Run Again</button>
+          <button type="button" className="hg-btn-secondary-wide" onClick={onCampfire}>Main Menu</button>
         </div>
       </V2Frame>
 

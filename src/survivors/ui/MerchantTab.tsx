@@ -72,46 +72,6 @@ export const MerchantTab: React.FC<Props> = ({ save, classId, buyCache, onBuyTok
         </V2Button>
       </V2Frame>
 
-      <div className="v2-daily-head">
-        {iconFor('questScroll') && <img src={iconFor('questScroll')!} alt="" />}
-        <b>Daily Quests</b>
-        <span>Resets in {resetIn()}</span>
-      </div>
-      <div className="v2-bottom-scroll v2-daily-list">
-      {(() => {
-        const day = utcDayKey();
-        const sameDay = save.daily.day === day;
-        return dailyQuestsFor(day).map((q) => {
-          const prog = sameDay ? save.daily.progress[q.id] ?? 0 : 0;
-          const done = prog >= q.target;
-          const claimed = sameDay && save.daily.claimed.includes(q.id);
-          const shown = q.metric === 'survive' ? `${Math.floor(Math.min(prog, q.target) / 60)}:${String(Math.floor(Math.min(prog, q.target) % 60)).padStart(2, '0')}` : Math.min(prog, q.target).toLocaleString();
-          const goal = q.metric === 'survive' ? `${Math.floor(q.target / 60)}:${String(q.target % 60).padStart(2, '0')}` : q.target.toLocaleString();
-          return (
-            <V2Frame key={q.id} frame="frame_list_row" className="v2-shelf v2-daily">
-              <div className="v2-shelf-copy">
-                <b>{q.text}</b>
-                <span>
-                  {shown} / {goal}
-                </span>
-                <span className="v2-rollbar">
-                  <i style={{ width: `${Math.round((Math.min(prog, q.target) / q.target) * 100)}%` }} />
-                </span>
-              </div>
-              <V2Button tone={done && !claimed ? 'gold' : 'dark'} disabled={!done || claimed} onClick={() => onClaimDaily(q.id)}>
-                {claimed ? (
-                  'Claimed'
-                ) : (
-                  <>
-                    <img src={CURRENCY_ICONS.gold.src} alt="" /> {q.gold} <img src={CURRENCY_ICONS.leyGems.src} alt="" /> {DAILY_QUEST_GEMS}
-                  </>
-                )}
-              </V2Button>
-            </V2Frame>
-          );
-        });
-      })()}
-      </div>
     </div>
   );
 };

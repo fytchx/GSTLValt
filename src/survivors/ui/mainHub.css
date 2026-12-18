@@ -91,7 +91,7 @@
   grid-template-columns: 44% 56%;
   gap: 6px;
   align-items: center;
-  padding: 4px 10px 4px 4px;
+  padding: 0 10px 0 4px;
   overflow: hidden;
 }
 
@@ -209,19 +209,18 @@
 }
 
 .mh-spec-btn {
-  padding: 5px 4px;
+  padding: 5px 2px;
   border-radius: 4px;
   border: 1px solid #454d5e;
   background: rgba(12, 15, 22, 0.9);
   color: #d6deeb;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 9.5px;
+  font-size: 8.2px;
+  letter-spacing: -0.01em;
   font-weight: 700;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mh-spec-btn.on {
@@ -519,4 +518,32 @@
 .mh-quest-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Clean gothic reskin overrides inside MainHub popups */
+.mh-modal-body .ui-subscreen-banner,
+.mh-modal-body .ui-set-header,
+.mh-modal-body .v2-sheet-head {
+  display: none !important;
+}
+.mh-modal-body .ui-set-card {
+  background: rgba(10, 13, 20, 0.85) !important;
+  border: 1px solid rgba(124, 140, 178, 0.35) !important;
+  box-shadow: none !important;
+}
+.mh-modal-body .v2-spec-btn {
+  overflow: hidden !important;
+  font-size: 9px !important;
+  padding: 4px 6px !important;
+  white-space: nowrap !important;
+}
+.mh-modal-body .v2-spec-active,
+.mh-modal-body .v2-spec-badge {
+  display: none !important;
+}
+.mh-modal-body .v2-tabs button,
+.mh-modal-body .v2-altar-tabs button {
+  font-size: 9px !important;
+  padding: 4px 6px !important;
+  white-space: nowrap !important;
 }

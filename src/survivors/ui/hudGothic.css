@@ -104,15 +104,15 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 74px;
+  width: min(112px, 28vw);
   flex-shrink: 0;
   pointer-events: none;
 }
 
 .hg-globe {
   position: relative;
-  width: 72px;
-  height: 72px;
+  width: min(112px, 28vw);
+  height: min(112px, 28vw);
   border-radius: 50%;
   overflow: hidden;
   background: radial-gradient(circle at 35% 30%, #241016 0%, #090609 78%);
@@ -167,7 +167,7 @@
   color: #f3ece4;
   font-family: 'Cinzel', Georgia, serif;
   font-variant-numeric: tabular-nums;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-shadow: 0 1px 4px #000, 0 0 6px #000;
@@ -178,8 +178,8 @@
 /* ---------- MANUAL ABILITY MEDALLION (Dedicated manual_bezel.webp + ready_ring.webp) ---------- */
 .hg-manual-wrap {
   position: relative;
-  width: 78px;
-  height: 78px;
+  width: min(120px, 30vw);
+  height: min(120px, 30vw);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -210,8 +210,8 @@
 
 .hg-manual {
   position: relative;
-  width: 68px;
-  height: 68px;
+  width: min(104px, 26vw);
+  height: min(104px, 26vw);
   border-radius: 50%;
   border: 0;
   background: radial-gradient(circle at 50% 42%, #1d2332 0%, #090b10 85%);
@@ -554,4 +554,121 @@
   text-shadow: 0 1px 3px #000;
   pointer-events: none;
   z-index: 40;
+}
+
+/* ==================== GOTHIC RELIQUARY / PAUSE / RUN-END ==================== */
+.hg-reliq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hg-reliq-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  border-radius: 5px;
+  background: rgba(10, 13, 20, 0.9);
+  border: 1px solid color-mix(in srgb, var(--hg-ac, #9ccfff) 55%, #3d4558);
+  cursor: pointer;
+  color: #f0ebe0;
+}
+
+.hg-reliq-card:active {
+  transform: scale(0.98);
+  filter: brightness(1.15);
+}
+
+.hg-reliq-glyph {
+  width: 38px;
+  height: 38px;
+  border-radius: 5px;
+  border: 1.5px solid;
+  background: url('/assets/menu-gothic/slot_frame.webp') center / 100% 100% no-repeat;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.hg-reliq-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.hg-reliq-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.hg-reliq-top b {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 13px;
+  color: #f6eedc;
+}
+
+.hg-reliq-top em {
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #f6cf7a;
+}
+
+.hg-reliq-desc {
+  font-family: 'Crimson Pro', Georgia, serif;
+  font-size: 13px;
+  color: #b8c4d6;
+  line-height: 1.25;
+}
+
+.hg-modal-btn-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hg-modal-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.hg-btn-primary-wide,
+.hg-btn-secondary-wide,
+.hg-btn-danger-wide {
+  width: 100%;
+  height: 38px;
+  border: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 4px #000;
+  cursor: pointer;
+}
+
+.hg-btn-primary-wide {
+  background: url('/assets/menu-gothic/btn_primary.webp') center / 100% 100% no-repeat;
+  color: #f8f2ff;
+}
+
+.hg-btn-secondary-wide {
+  background: url('/assets/menu-gothic/btn_secondary.webp') center / 100% 100% no-repeat;
+  color: #dce3f0;
+}
+
+.hg-btn-danger-wide {
+  background: url('/assets/menu-gothic/btn_secondary.webp') center / 100% 100% no-repeat;
+  color: #ff9c9c;
+  filter: hue-rotate(-14deg) saturate(1.4);
 }

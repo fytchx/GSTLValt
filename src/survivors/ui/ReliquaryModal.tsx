@@ -1,42 +1,43 @@
 import React from 'react';
 import type { ReliquaryChoiceDef } from '../data/index';
-import { HeaderPlaque, OrnatePanel } from './OrnateUI';
 
 interface Props {
   choices: ReliquaryChoiceDef[];
   onPick: (i: number) => void;
 }
 
-/** Choice-based Mini-Boss Reliquary Chest modal (Chunk 3). */
+/** Choice-based Mini-Boss Reliquary Chest modal styled with the gothic menu kit. */
 export const ReliquaryModal: React.FC<Props> = ({ choices, onPick }) => (
-  <div className="sv-modal">
-    <OrnatePanel className="sv-modal-box sv-enter-anim" accentColor="#e0a040">
-      <HeaderPlaque>
-        <h2 className="sv-plaque-h2">Reliquary Chest</h2>
-      </HeaderPlaque>
-      <p className="sv-modal-sub">Choose your spoils from the fallen Champion</p>
+  <div className="sv-modal v2-modal-backdrop">
+    <div className="hg-lu-win sv-enter-anim">
+      <div className="hg-lu-head">
+        <h2>Reliquary Chest</h2>
+        <p>Choose your spoils from the fallen Champion</p>
+      </div>
+      <div className="hg-divider" />
 
-      <div className="sv-choice-list">
+      <div className="hg-reliq-list">
         {choices.map((c, i) => (
           <button
             key={c.id}
-            className="sv-card"
+            type="button"
+            className="hg-reliq-card"
             onClick={() => onPick(i)}
-            style={{ borderColor: c.color, animationDelay: `${i * 45}ms` }}
+            style={{ '--hg-ac': c.color } as React.CSSProperties}
           >
-            <span className="sv-card-glyph" style={{ color: c.color, borderColor: c.color }}>
+            <span className="hg-reliq-glyph" style={{ color: c.color, borderColor: c.color }}>
               {c.glyph}
             </span>
-            <span className="sv-card-body">
-              <span className="sv-card-name">
-                <span>{c.name}</span>
+            <span className="hg-reliq-body">
+              <span className="hg-reliq-top">
+                <b>{c.name}</b>
                 <em>RELIC</em>
               </span>
-              <span className="sv-card-text">{c.desc}</span>
+              <span className="hg-reliq-desc">{c.desc}</span>
             </span>
           </button>
         ))}
       </div>
-    </OrnatePanel>
+    </div>
   </div>
 );

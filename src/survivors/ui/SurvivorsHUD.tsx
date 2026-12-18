@@ -649,8 +649,8 @@ export const SurvivorsHUD: React.FC<{
 
       {paused && !settingsOpen && !devOpen && runState === 'playing' && (
         <div className="sv-modal v2-modal-backdrop">
-          <V2Frame frame="frame_window_thin" className="v2-modal-win v2-pause-win sv-enter-anim">
-            <div className="v2-modal-head">
+          <div className="hg-lu-win sv-enter-anim">
+            <div className="hg-lu-head">
               <h2>Paused</h2>
               <span className="v2-muted">
                 Seed: <b>{sim.seedCode}</b>{sim.mutator ? ` · ${sim.mutator.name}` : ''}
@@ -685,35 +685,28 @@ export const SurvivorsHUD: React.FC<{
               ))}
             </div>
 
-            <div className="v2-pause-actions">
-              <V2Button size="wide" tone="gold" onClick={() => setPaused(false)}>
-                Resume
-              </V2Button>
-              <div className="v2-pause-row">
-                <V2Button tone="dark" onClick={() => setSettingsOpen(true)}>
-                  Settings
-                </V2Button>
+            <div className="hg-divider" />
+            <div className="hg-modal-btn-col">
+              <button type="button" className="hg-btn-primary-wide" onClick={() => setPaused(false)}>Resume</button>
+              <div className="hg-modal-btn-row">
+                <button type="button" className="hg-btn-secondary-wide" onClick={() => setSettingsOpen(true)}>Settings</button>
                 {DEV_MENU && (
-                  <V2Button tone="dark" onClick={() => setDevOpen(true)}>
-                    Dev Menu
-                  </V2Button>
+                  <button type="button" className="hg-btn-secondary-wide" onClick={() => setDevOpen(true)}>Dev Menu</button>
                 )}
               </div>
               {!confirmAbandon ? (
-                <V2Button size="wide" tone="red" onClick={() => setConfirmAbandon(true)}>
-                  Abandon Run
-                </V2Button>
+                <button type="button" className="hg-btn-danger-wide" onClick={() => setConfirmAbandon(true)}>Abandon Run</button>
               ) : (
                 <div className="v2-pause-confirm">
                   <p className="v2-muted">End this run now and lose unbanked wave progress?</p>
-                  <div className="v2-pause-row">
-                    <V2Button tone="red" onClick={onQuit}>Confirm</V2Button>
-                    <V2Button tone="dark" onClick={() => setConfirmAbandon(false)}>Keep Fighting</V2Button>
+                  <div className="hg-modal-btn-row">
+                    <button type="button" className="hg-btn-danger-wide" onClick={onQuit}>Confirm</button>
+                    <button type="button" className="hg-btn-secondary-wide" onClick={() => setConfirmAbandon(false)}>Keep Fighting</button>
                   </div>
                 </div>
               )}
             </div>
-          </V2Frame>
+          </div>
         </div>
       )}
 
