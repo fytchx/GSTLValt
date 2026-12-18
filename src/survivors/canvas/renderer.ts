@@ -1024,12 +1024,18 @@ export class SurvivorsRenderer {
           const bw = Math.min(vx1, ox + CHUNK_SZ) - ax;
           const bh = Math.min(vy1, oy + CHUNK_SZ) - ay;
           if (bw > 0 && bh > 0) {
-            ctx.drawImage(chunk.canvas, ax - ox, ay - oy, bw, bh, ax, ay, bw, bh);
+            // Draw floor chunks with smoothing OFF + 1px overlap to kill seam lines & boost Mali GPU FPS
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(chunk.canvas, ax - ox, ay - oy, bw, bh, Math.floor(ax), Math.floor(ay), Math.ceil(bw) + 1, Math.ceil(bh) + 1);
           }
           for (const l of chunk.lights) activeLights.push(l);
         }
       }
       this.light.worldLights = activeLights;
+      if (this.smoothing === 'smooth') {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'low';
+      }
     }
 
     const left = cx - 60;
@@ -2372,7 +2378,7 @@ const WEAPON_HOLDERS: Record<string, { hand: [number, number]; grip: number }> =
 /** On-screen height (world px) of each sheet's frames. */
 const ART_HEIGHT: Record<string, number> = {
   // All hero classes share ONE universal visual height (41 world px, matching Mage reference).
-  warrior: 41, mage: 41, paladin: 41, hunter: 41, rogue: 41, thrall: 36, stalker: 30, hexer: 36, warden: 84,
+  warrior: 48, mage: 48, paladin: 48, hunter: 48, rogue: 48, thrall: 36, stalker: 30, hexer: 36, warden: 84,
   // elites with their own bodies (about their old scaled-base size), the Mimic and the Dark Trader
   krag: 54, vex: 46, vane: 54, mimic: 38, trader: 44, altar: 44,
 };

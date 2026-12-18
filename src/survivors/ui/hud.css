@@ -41,7 +41,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 10.5px/1 'Cinzel', serif !important;
+  font: 700 9.5px/1 'Cinzel', serif !important;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #cbb996 !important;
@@ -170,8 +170,8 @@
   flex: 0 0 auto !important;
   position: relative !important;
   width: 100% !important;
-  min-height: 17px !important;
-  height: 17px !important;
+  min-height: 19px !important;
+  height: 19px !important;
   margin: 0 !important;
   background: #0b0507 !important;
   border: 1.5px solid #3c4654 !important;
@@ -220,8 +220,8 @@
   flex: 0 0 auto !important;
   position: relative !important;
   width: 100% !important;
-  min-height: 14px !important;
-  height: 14px !important;
+  min-height: 16px !important;
+  height: 16px !important;
   margin: 0 !important;
   background: #060910 !important;
   border: 1.5px solid #354559 !important;
